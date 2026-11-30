@@ -8,3 +8,4 @@ export * from "./prioridade";
 export * from "./rascunho";
 export * from "./regras";
 export * from "./seguranca";
+export * from "./vencimento";

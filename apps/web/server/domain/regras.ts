@@ -53,6 +53,14 @@ export const REGRAS = {
     nome: "Pedido de atendimento humano",
     texto: "O funcionário pode pedir diretamente um analista ou atendente; relatar um incidente ou citar esse pedido não equivale a solicitá-lo.",
   },
+  "transferencia.vencido": {
+    nome: "Chamado vencido",
+    texto: "Um chamado em foco com prazo de resposta vencido é encaminhado ao Suporte N2; a previsão da fila começa no encaminhamento e preserva o prazo original.",
+  },
+  "transferencia.compromisso": {
+    nome: "Compromisso antes do prazo",
+    texto: "Se o compromisso informado ocorrer antes da resposta prevista, oferecer atendimento humano sem prometer solução antes do prazo.",
+  },
 } as const;
 
 export type RegraId = keyof typeof REGRAS;
