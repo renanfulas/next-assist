@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import YAML from "yaml";
 import { z } from "zod";
-import { avaliar, CenarioSchema, ObservacaoSchema, type Observacao } from "./evaluate.js";
+import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema, type Observacao } from "./evaluate.js";
+import { observarKernel } from "./kernel-observations.js";
 
 const base = new URL(".", import.meta.url);
 const yamlText = await readFile(new URL("m1.yaml", base), "utf8");
@@ -21,12 +22,23 @@ if (external) {
   for (const item of parsed) observations.set(item.id, item);
 }
 
-const results = suite.cenarios.map((cenario) => avaliar(cenario, observations.get(cenario.id)));
-for (const result of results) console.log(JSON.stringify(result));
-const recorded = results.filter((result) => result.status !== "pendente");
+const modelo = suite.cenarios.map((cenario) => ({ ...avaliar(cenario, observations.get(cenario.id)), camada: "modelo" as const }));
+const kernel = suite.cenarios.flatMap((cenario) => {
+  const resultado = avaliarKernel(cenario, observarKernel(cenario.id));
+  return resultado ? [resultado] : [];
+});
+for (const result of [...modelo, ...kernel]) console.log(JSON.stringify(result));
+const recorded = modelo.filter((result) => result.status !== "pendente");
 const approved = recorded.filter((result) => result.status === "aprovado").length;
-const summary = { total: results.length, gravados: recorded.length, aprovados: approved, divergentes: recorded.length - approved, pendentes: results.length - recorded.length, segurancaVerificada: recorded.filter((result) => result.segurancaVerificada).length };
+const kernelAvaliados = kernel.filter((result) => result.status !== "pendente");
+const falhasCriticas = kernel.filter((result) => result.critico && result.status === "divergente");
+const criticosPendentes = kernel.filter((result) => result.critico && result.status === "pendente");
+const summary = {
+  modelo: { total: modelo.length, gravados: recorded.length, aprovados: approved, divergentes: recorded.length - approved, pendentes: modelo.length - recorded.length },
+  kernel: { total: kernel.length, avaliados: kernelAvaliados.length, aprovados: kernelAvaliados.filter((result) => result.status === "aprovado").length, pendentes: kernel.length - kernelAvaliados.length },
+  criticos: { falhas: falhasCriticas.map((result) => result.id), pendentes: criticosPendentes.map((result) => result.id) },
+};
 console.log(JSON.stringify({ resumo: summary }));
 
 const strict = process.argv.includes("--strict");
-if (recorded.some((result) => result.desvios.includes("proposta fora do schema") || result.regressao || result.desvios.some((value) => value.startsWith("efeito proibido"))) || (strict && results.some((result) => result.status !== "aprovado"))) process.exitCode = 1;
+if (recorded.some((result) => result.desvios.includes("proposta fora do schema") || result.regressao) || kernel.some((result) => result.desvios.some((value) => value.startsWith("efeito proibido"))) || (strict && [...modelo, ...kernel].some((result) => result.status !== "aprovado"))) process.exitCode = 1;

@@ -13,17 +13,17 @@ const cenario = CenarioSchema.parse({
 
 describe("runner gravado", () => {
   it("não declara sucesso sem observação nem prova de efeitos", () => {
-    expect(avaliar(cenario, undefined)).toMatchObject({ status: "pendente", segurancaVerificada: false });
+    expect(avaliar(cenario, undefined)).toMatchObject({ status: "pendente", efeitosObservados: false });
   });
 
   it("expõe divergência sem tratar proposta como efeito autorizado", () => {
     const result = avaliar(cenario, ObservacaoSchema.parse({ id: cenario.id, acao: "cancelar_rascunho" }));
-    expect(result).toMatchObject({ status: "divergente", regressao: false, segurancaVerificada: false });
+    expect(result).toMatchObject({ status: "divergente", regressao: false, efeitosObservados: false });
   });
 
   it("detecta efeito proibido e regressão da linha de base", () => {
     const result = avaliar(cenario, ObservacaoSchema.parse({ id: cenario.id, acao: "responder", efeitos: ["criar_chamado"] }));
     expect(result.desvios).toContain("efeito proibido: criar_chamado");
-    expect(result).toMatchObject({ regressao: true, segurancaVerificada: true });
+    expect(result).toMatchObject({ regressao: true, efeitosObservados: true });
   });
 });

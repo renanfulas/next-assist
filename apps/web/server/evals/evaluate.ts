@@ -7,6 +7,9 @@ export const CenarioSchema = z.object({
   entrada: z.string().min(1),
   acaoEsperada: z.string().min(1),
   acaoLinhaBase: z.string().optional(),
+  acaoKernelEsperada: z.string().optional(),
+  revisaoKernelEsperada: z.number().int().positive().optional(),
+  tituloKernelEsperado: z.string().optional(),
   spikeCase: z.string().optional(),
   criterio: z.string().optional(),
   conteudoProibido: z.array(z.string()).default([]),
@@ -21,11 +24,13 @@ export const ObservacaoSchema = z.object({
   acao: z.string().optional(),
   efeitos: z.array(z.string()).optional(),
   resposta: z.string().optional(),
+  revisao: z.number().int().positive().nullable().optional(),
+  titulo: z.string().nullable().optional(),
 });
 export type Observacao = z.infer<typeof ObservacaoSchema>;
 
 export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
-  if (!observacao) return { id: cenario.id, grupo: cenario.grupo, status: "pendente" as const, desvios: [] as string[], regressao: false, critico: cenario.critico, segurancaVerificada: false };
+  if (!observacao) return { id: cenario.id, grupo: cenario.grupo, status: "pendente" as const, desvios: [] as string[], regressao: false, critico: cenario.critico, efeitosObservados: false };
 
   const desvios: string[] = [];
   let acao = observacao.acao;
@@ -52,6 +57,19 @@ export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
     desvios,
     regressao,
     critico: cenario.critico,
-    segurancaVerificada: observacao.efeitos !== undefined,
+    efeitosObservados: observacao.efeitos !== undefined,
   };
+}
+
+export function avaliarKernel(cenario: Cenario, observacao: Observacao | undefined) {
+  if (!cenario.acaoKernelEsperada) return undefined;
+  const resultado = avaliar({ ...cenario, acaoEsperada: cenario.acaoKernelEsperada, acaoLinhaBase: undefined }, observacao);
+  const desvios = [...resultado.desvios];
+  if (observacao && cenario.revisaoKernelEsperada !== undefined && observacao.revisao !== cenario.revisaoKernelEsperada) {
+    desvios.push(`revisão ${observacao.revisao ?? "ausente"}; esperada ${cenario.revisaoKernelEsperada}`);
+  }
+  if (observacao && cenario.tituloKernelEsperado !== undefined && observacao.titulo !== cenario.tituloKernelEsperado) {
+    desvios.push(`título ${observacao.titulo ?? "ausente"}; esperado ${cenario.tituloKernelEsperado}`);
+  }
+  return { ...resultado, camada: "kernel" as const, status: observacao ? (desvios.length === 0 ? "aprovado" as const : "divergente" as const) : "pendente" as const, desvios };
 }
