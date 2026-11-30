@@ -51,4 +51,39 @@ describe("kernel de confirmação M1", () => {
     const decisao = decidir({ ...estado, rascunho: null }, { tipo: "pedir_analista", conversaId, clienteId }, contexto);
     expect(decisao).toMatchObject({ acao: "transferir", estado: { estado: "aguardando_analista" }, operacao: null });
   });
+
+  it("recusa transferência sugerida sem pedido humano, Crítica ou baixa confiança", () => {
+    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809. Só eu estou afetado e não consigo trabalhar." };
+    const propostaDeTransferencia: Proposta = { ...proposta, acao: "transferir", sinais: { confianca: 0.75, motivo: "incidente" } };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: propostaDeTransferencia, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
+    expect(decisao.acao).toBe("rascunho");
+    expect(decisao.estado.estado).toBe("agent");
+    expect(decisao.operacao).toBeNull();
+  });
+
+  it("apresenta rascunho quando o funcionário pede abertura e o modelo sugere resposta", () => {
+    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809. Por favor abra um incidente." };
+    const propostaDeResposta: Proposta = { ...proposta, acao: "responder", sinais: { confianca: 0.8, motivo: "orientar" } };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: propostaDeResposta, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
+    expect(decisao.acao).toBe("rascunho");
+    expect(decisao.regras).toContain("abertura.pedido-explicito");
+    expect(decisao.operacao).toBeNull();
+  });
+
+  it("bloqueia edição e segunda autorização enquanto a revisão já tem operação pendente", () => {
+    const emEnvio: ContextoKernel = { ...contexto, operacaoDoRascunho: { status: "pendente", revisao: 2 } };
+    const edicao: Entrada = { tipo: "editar_rascunho", conversaId, clienteId, rascunhoId: "r-1", revisaoEsperada: 2, campos: { titulo: "VPN mudou" } };
+    expect(decidir(estado, edicao, emEnvio)).toMatchObject({ acao: "rejeitar", estado: { rascunho: { revisao: 2 } }, operacao: null });
+    expect(decidir(estado, clique, emEnvio)).toMatchObject({ acao: "pausado", operacao: null });
+    const mensagem: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Abra outro incidente VPN" };
+    expect(decidir(estado, mensagem, { ...emEnvio, proposta, camposPropostos: { titulo: "Outro" } }).operacao).toBeNull();
+    expect(decidir(estado, mensagem, emEnvio).estado.rascunho?.revisao).toBe(2);
+  });
+
+  it("exige edição após recusa definitiva e libera a nova revisão", () => {
+    const recusada: ContextoKernel = { ...contexto, operacaoDoRascunho: { status: "recusada", revisao: 2 } };
+    expect(decidir(estado, clique, recusada).operacao).toBeNull();
+    const nova = { ...estado, rascunho: { ...estado.rascunho!, revisao: 3 } };
+    expect(decidir(nova, { ...clique, revisao: 3 }, recusada).operacao?.revisao).toBe(3);
+  });
 });

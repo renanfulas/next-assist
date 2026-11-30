@@ -58,6 +58,10 @@ test("confirmação duplicada produz um INC e recupera o recibo após reload", a
   await expect(page.getByText(/Chamado INC-\d+ criado/)).toBeVisible();
   const operations = await web.query("SELECT recibo FROM operacoes WHERE conversa_id=$1", [conversa]);
   expect(operations.rowCount).toBe(1);
+  const registros = await web.query("SELECT count(*)::int AS total FROM eventos WHERE conversa_id=$1 AND tipo='DecisaoRegistrada'", [conversa]);
+  expect(registros.rows[0]?.total).toBe(2);
+  const sucessos = await web.query("SELECT count(*)::int AS total FROM eventos WHERE conversa_id=$1 AND tipo='RespostaPublicada' AND dados->>'texto' LIKE 'Chamado INC-% confirmado pelo serviço%'", [conversa]);
+  expect(sucessos.rows[0]?.total).toBe(1);
   const chamados = await tickets.query("SELECT numero FROM chamados WHERE dono_id=$1", [dono]);
   expect(chamados.rowCount).toBe(1);
   expect(operations.rows[0]?.recibo?.numeroChamado).toBe(chamados.rows[0]?.numero);

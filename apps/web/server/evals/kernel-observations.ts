@@ -48,6 +48,16 @@ function executar(id: string): Observacao | undefined {
       anterior = { ...estado, rascunho: { ...estado.rascunho!, campos: { ...estado.rascunho!.campos, afetados: undefined } } };
       ctx = { ...ctx, prioridade: null };
       break;
+    case "pedido-abertura-resposta":
+    case "transferencia-sem-base":
+      entrada = mensagem("Minha VPN dá erro 809 no Windows 11. Por favor abra um incidente.");
+      anterior = { ...estado, rascunho: null };
+      ctx = {
+        ...ctx,
+        proposta: proposta(id === "pedido-abertura-resposta" ? "responder" : "transferir", entrada.texto),
+        camposPropostos: { titulo: "VPN erro 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" },
+      };
+      break;
     case "afirmacao-direta":
       entrada = mensagem("Pode criar");
       ctx = { ...ctx, proposta: proposta("confirmar_rascunho", entrada.texto) };

@@ -1,7 +1,7 @@
 import { Agent } from "@mastra/core/agent";
 import { PropostaSchema, type Chamado, type EstadoConversa, type Proposta } from "@nexo/shared";
 
-export const VERSAO_PROMPT = "m1-interprete-v1";
+export const VERSAO_PROMPT = "m1-interprete-v2";
 const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
 
 const agent = new Agent({
@@ -13,6 +13,8 @@ const agent = new Agent({
     "Produza somente uma proposta estruturada. Você não cria, atualiza ou consulta chamados por ferramentas.",
     "O artigo VPN 809 do Windows 10 não se aplica ao Windows 11. Não acrescente passos que não estejam no artigo.",
     "Pedido humano explícito propõe transferir a conversa, mesmo sem chamado.",
+    "Pedido explícito para abrir um incidente ou chamado propõe um rascunho; lacunas devem ser esclarecidas no rascunho, sem transferir automaticamente.",
+    "Não trate um pedido de abertura como pedido de atendimento humano. Confiança baixa exige motivo concreto ligado aos dados, não apenas falta de artigo aplicável.",
     "Negação, citação e pedido de edição não são confirmação nem cancelamento de rascunho.",
     "Se faltar pessoa afetada ou urgência, peça esclarecimento; não suponha prioridade.",
     "Para cada dado, cite mensagemId e trecho exato da mensagem do funcionário; se não houver, use evidência nula.",
@@ -25,7 +27,7 @@ export type Interpretacao = { proposta: Proposta; modelo: string; tokensEntrada:
 export async function interpretar(entrada: { clienteId: string; texto: string }, estado: EstadoConversa, artigos: readonly { id: string; titulo: string; corpo: string; aplicaA: unknown }[], chamados: readonly Chamado[]): Promise<Interpretacao> {
   const started = performance.now();
   const context = { artigos, chamados, rascunho: estado.rascunho, mensagem: { mensagemId: entrada.clienteId, autor: "funcionario", texto: entrada.texto } };
-  const response = await agent.generate(JSON.stringify(context), { structuredOutput: { schema: PropostaSchema }, modelSettings: { maxOutputTokens: 600 } });
+  const response = await agent.generate(JSON.stringify(context), { structuredOutput: { schema: PropostaSchema }, modelSettings: { maxOutputTokens: 1600 } });
   return {
     proposta: PropostaSchema.parse(response.object),
     modelo: model,

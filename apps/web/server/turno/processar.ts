@@ -6,7 +6,7 @@ import { VERSAO_REGRAS } from "../domain/regras";
 import { extrairDadosDaProposta } from "../domain/evidencia";
 import { classificarPrioridade, type Impacto, type Urgencia } from "../domain/prioridade";
 import { decidir } from "../kernel/decidir";
-import { getWebPool } from "../infra/db";
+import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao, listarChamadosDoDono } from "../infra/tickets";
 import { notificarConversa } from "./sinais";
 
@@ -33,6 +33,8 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const turno = TurnoRowSchema.parse(turnoResult.rows[0]);
   if (turno.status !== "pendente") return;
   const anterior = EstadoConversaSchema.parse(conversaResult.rows[0]?.estado);
+  const operacaoResult = anterior.rascunho ? await pool.query("SELECT status,revisao FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 ORDER BY revisao DESC LIMIT 1", [conversaId, anterior.rascunho.id]) : null;
+  const operacaoDoRascunho = operacaoResult?.rows[0] ? z.object({ status: z.enum(["pendente", "aplicada", "recusada"]), revisao: z.number().int() }).parse(operacaoResult.rows[0]) : null;
   const artigos = artigosResult.rows.map((row: unknown) => ArtigoRowSchema.parse(row)).map((row) => ({ id: row.id, titulo: row.titulo, corpo: row.corpo, aplicaA: row.aplica_a }));
   const inicio = performance.now();
   const agora = new Date();
@@ -46,15 +48,16 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   }
   const proposta = interpretacao?.proposta;
   const extracao = proposta && turno.entrada.tipo === "mensagem" ? extrairDadosDaProposta(proposta, [{ id: turno.entrada.clienteId, autor: "funcionario", texto: turno.entrada.texto }]) : null;
-  const impactoAnterior = z.enum(["pessoa", "equipe", "empresa"]).safeParse(anterior.rascunho?.campos.impacto);
-  const urgenciaAnterior = z.enum(["parado", "compromisso_hoje", "com_alternativa", "sem_urgencia"]).safeParse(anterior.rascunho?.campos.urgencia);
+  const rascunhoBase = operacaoDoRascunho?.status === "aplicada" ? null : anterior.rascunho;
+  const impactoAnterior = z.enum(["pessoa", "equipe", "empresa"]).safeParse(rascunhoBase?.campos.impacto);
+  const urgenciaAnterior = z.enum(["parado", "compromisso_hoje", "com_alternativa", "sem_urgencia"]).safeParse(rascunhoBase?.campos.urgencia);
   const impacto: Impacto | null = extracao?.impacto ?? (impactoAnterior.success ? impactoAnterior.data : null);
   const urgencia: Urgencia | null = extracao?.urgencia ?? (urgenciaAnterior.success ? urgenciaAnterior.data : null);
   const classificacao = impacto && urgencia ? classificarPrioridade(impacto, urgencia) : null;
-  const camposPropostos = extracao && Object.keys(extracao.campos).length > 0 ? { ...extracao.campos, impacto, urgencia, prioridade: classificacao?.prioridade ?? null, criadoEm: anterior.rascunho?.campos.criadoEm ?? agora.toISOString() } : undefined;
-  const prioridade = classificacao?.prioridade ?? prioridadeDoRascunho(anterior);
+  const camposPropostos = extracao && Object.keys(extracao.campos).length > 0 ? { ...extracao.campos, impacto, urgencia, prioridade: classificacao?.prioridade ?? null, criadoEm: rascunhoBase?.campos.criadoEm ?? agora.toISOString() } : undefined;
+  const prioridade = classificacao?.prioridade ?? (rascunhoBase ? prioridadeDoRascunho(anterior) : null);
   const canDecide = !(falha && (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho"));
-  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados ?? [], operacaoId: randomUUID(), ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
+  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados ?? [], operacaoId: randomUUID(), operacaoDoRascunho, ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
   if (falha && !interpretacao && turno.entrada.tipo === "mensagem") { decisao.acao = "rejeitar"; decisao.resposta = falha; decisao.operacao = null; decisao.estado = anterior; }
   const client = await pool.connect();
   let operacaoParaEnviar: string | null = null;
@@ -66,15 +69,17 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const estadoFinal = descartado ? EstadoConversaSchema.parse(atual.rows[0]?.estado) : { ...decisao.estado, versao: Math.max(decisao.estado.versao, anterior.versao + 1) };
     let resposta = decisao.resposta;
     let operacaoRegistrada = decisao.operacao;
+    let respostaJaPublicada = false;
     if (!descartado) {
       await client.query("UPDATE conversas SET versao=$2,estado=$3,atualizada_em=now() WHERE id=$1", [conversaId, estadoFinal.versao, estadoFinal]);
       if (turno.entrada.tipo === "mensagem") await evento(client, conversaId, estadoFinal.versao, "MensagemRecebida", { texto: turno.entrada.texto, clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
       if (decisao.operacao) {
         const op = decisao.operacao;
-        await client.query("INSERT INTO operacoes(id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao) VALUES($1,$2,$3,$4,$5,$6,'pendente',$7,$8) ON CONFLICT(conversa_id,rascunho_id,revisao) DO NOTHING", [op.operacaoId, conversaId, turnoId, op.tipo, op.donoId, op.payload, op.rascunhoId, op.revisao]);
-        const existing = await client.query("SELECT id,status,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3", [conversaId, op.rascunhoId, op.revisao]);
-        const existente = z.object({ id: z.string().uuid(), status: z.string(), recibo: z.unknown().nullable() }).parse(existing.rows[0]);
-        operacaoRegistrada = { ...op, operacaoId: existente.id };
+        const inserted = await client.query("INSERT INTO operacoes(id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao) VALUES($1,$2,$3,$4,$5,$6,'pendente',$7,$8) ON CONFLICT(conversa_id,rascunho_id,revisao) DO NOTHING RETURNING id", [op.operacaoId, conversaId, turnoId, op.tipo, op.donoId, op.payload, op.rascunhoId, op.revisao]);
+        respostaJaPublicada = inserted.rowCount === 0;
+        const existing = await client.query("SELECT id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3", [conversaId, op.rascunhoId, op.revisao]);
+        const existente = OperacaoRowSchema.parse(existing.rows[0]);
+        operacaoRegistrada = OperacaoSchema.parse({ operacaoId: existente.id, conversaId: existente.conversa_id, rascunhoId: existente.rascunho_id, revisao: existente.revisao, sequencia: null, tipo: existente.tipo, donoId: existente.dono_id, payload: existente.payload });
         if (existente.status === "pendente") operacaoParaEnviar = existente.id;
         if (existente.status === "aplicada") {
           const recibo = z.object({ numeroChamado: z.string() }).safeParse(existente.recibo);
@@ -85,13 +90,13 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const registro = RegistroDeDecisaoSchema.parse({
       turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: interpretacao ? VERSAO_PROMPT : null, modelo: interpretacao?.modelo ?? null,
       estadoAnterior: anterior, entradaEfetiva: turno.entrada, agora: agora.toISOString(), calendario: { fuso: "America/Sao_Paulo", feriados: [] },
-      contextoUsado: { artigos, chamados: chamados ?? [], consultaFalhou: chamados === null }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
+      contextoUsado: { artigos, chamados: chamados ?? [], consultaFalhou: chamados === null, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
       entendeu: proposta?.entendeu ?? null, consultou: [{ etapa: "contexto", resumo: chamados === null ? "chamados indisponíveis" : `${chamados.length} chamados`, ms: Math.round(performance.now() - inicio) }],
-      descartes: proposta?.descartes ?? [], decidiu: descartado ? null : { acao: decisao.acao, regras: decisao.regras }, correcoes: [], seguranca: proposta ? { valor: proposta.sinais.confianca, componentes: [] } : null,
+      descartes: proposta?.descartes ?? [], decidiu: descartado ? null : { acao: decisao.acao, regras: decisao.regras }, correcoes: proposta && proposta.acao !== decisao.acao ? [{ proposto: proposta.acao, aplicado: decisao.acao, regra: "kernel.guardas" }] : [], seguranca: proposta ? { valor: proposta.sinais.confianca, componentes: [] } : null,
       contrafactuais: [], custo: { tokensEntrada: interpretacao?.tokensEntrada ?? 0, tokensSaida: interpretacao?.tokensSaida ?? 0, cacheados: 0, usd: null }, latencia: { total: Math.round(performance.now() - inicio), modelo: interpretacao?.duracaoMs ?? 0 }, origem: { acao: "Regra" }, operacoes: descartado || !operacaoRegistrada ? [] : [operacaoRegistrada], recibos: [],
     });
     await evento(client, conversaId, estadoFinal.versao, "DecisaoRegistrada", { registro }, { papel: "sistema" });
-    if (!descartado && decisao.acao !== "pausado") await evento(client, conversaId, estadoFinal.versao, "RespostaPublicada", { texto: resposta }, { papel: "assistente" });
+    if (!descartado && decisao.acao !== "pausado" && !respostaJaPublicada) await evento(client, conversaId, estadoFinal.versao, "RespostaPublicada", { texto: resposta }, { papel: "assistente" });
     await client.query("UPDATE turnos SET status='concluido' WHERE id=$1", [turnoId]);
     await client.query("COMMIT");
     notificarConversa(conversaId);
@@ -125,13 +130,25 @@ export async function recuperarOperacao(id: string): Promise<void> {
     finally { client.release(); }
   } catch (error) {
     if (!(error instanceof ErroDefinitivo)) return;
-    await pool.query("UPDATE operacoes SET status='recusada' WHERE id=$1 AND status='pendente'", [id]);
-    notificarConversa(row.conversa_id);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const changed = await client.query("UPDATE operacoes SET status='recusada' WHERE id=$1 AND status='pendente' RETURNING conversa_id", [id]);
+      if (changed.rowCount) {
+        const versao = await client.query("SELECT versao FROM conversas WHERE id=$1", [row.conversa_id]);
+        const versaoAtual = z.number().parse(versao.rows[0]?.versao);
+        await evento(client, row.conversa_id, versaoAtual, "OperacaoRecusada", { operacaoId: id, motivo: error.message }, { papel: "sistema" });
+        await evento(client, row.conversa_id, versaoAtual, "RespostaPublicada", { texto: "O serviço de chamados recusou o envio. Revise o rascunho antes de tentar novamente." }, { papel: "assistente" });
+      }
+      await client.query("COMMIT");
+      if (changed.rowCount) notificarConversa(row.conversa_id);
+    } catch (failure) { await client.query("ROLLBACK"); throw failure; }
+    finally { client.release(); }
   }
 }
 
 export async function processarConversa(conversaId: string): Promise<void> {
-  const lock = await getWebPool().connect();
+  const lock = await getLockPool().connect();
   try {
     await lock.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [conversaId]);
     const pendentes = await getWebPool().query("SELECT id FROM turnos WHERE conversa_id=$1 AND status='pendente' ORDER BY criado_em,id", [conversaId]);
