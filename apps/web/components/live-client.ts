@@ -1,0 +1,110 @@
+import { ApiErroSchema, EntradaSchema, type Entrada } from "@nexo/shared";
+import { z } from "zod";
+import type { ChatSnapshot } from "@/components/chat-types";
+
+const UsuarioSchema = z.object({
+  id: z.string().min(1),
+  nome: z.string().min(1),
+  email: z.email(),
+  area: z.string(),
+  papel: z.enum(["funcionario", "analista"]),
+  nivel: z.enum(["N1", "N2"]).nullable(),
+});
+
+const MensagemSchema = z.object({
+  id: z.string().min(1),
+  autor: z.enum(["funcionario", "assistente"]),
+  texto: z.string(),
+  progresso: z.array(z.string()).optional(),
+  pergunta: z.string().optional(),
+  respostasRapidas: z.array(z.object({ id: z.string(), texto: z.string() })).optional(),
+  respostaSelecionada: z.string().optional(),
+});
+
+const RascunhoSchema = z.object({
+  id: z.string().min(1),
+  revisao: z.number().int().positive(),
+  tipo: z.enum(["Novo chamado", "Atualização", "Reabertura"]),
+  titulo: z.string(),
+  descricao: z.string(),
+  categoria: z.string(),
+  prioridade: z.string(),
+  prazoResposta: z.string(),
+  afetados: z.string(),
+  estado: z.enum(["aguardando_confirmacao", "verificando", "enviado", "erro"]),
+  numeroChamado: z.string().optional(),
+  erro: z.string().optional(),
+});
+
+export const ChatSnapshotSchema = z.object({
+  conversaId: z.string().min(1),
+  funcionario: z.object({ nome: z.string(), email: z.email(), iniciais: z.string() }),
+  mensagens: z.array(MensagemSchema),
+  rascunho: RascunhoSchema.nullable(),
+  contagem: z.object({ usadas: z.number().int().nonnegative(), limite: z.number().int().positive() }),
+  assistenteOnline: z.boolean(),
+  proximoCursor: z.number().int().nonnegative().optional(),
+  carregando: z.boolean().optional(),
+  erro: z.string().optional(),
+});
+
+const SessaoResponseSchema = z.object({ usuario: UsuarioSchema });
+const TurnoAceitoSchema = z.object({ turnoId: z.string().min(1) });
+const LogoutResponseSchema = z.object({ ok: z.literal(true) });
+
+export type UsuarioSessao = z.infer<typeof UsuarioSchema>;
+
+export class HttpError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
+async function lerJson(response: Response): Promise<unknown> {
+  try { return await response.json() as unknown; } catch { return null; }
+}
+
+function erroDaResposta(response: Response, body: unknown): HttpError {
+  const parsed = ApiErroSchema.safeParse(body);
+  return new HttpError(parsed.success ? parsed.data.erro.mensagem : `Serviço indisponível (${response.status}).`, response.status);
+}
+
+export async function lerSessao(): Promise<UsuarioSessao | null> {
+  const response = await fetch("/api/sessao", { cache: "no-store", credentials: "same-origin" });
+  if (response.status === 401) return null;
+  const body = await lerJson(response);
+  if (!response.ok) throw erroDaResposta(response, body);
+  return SessaoResponseSchema.parse(body).usuario;
+}
+
+export async function entrar(email: string, senha: string): Promise<UsuarioSessao> {
+  const response = await fetch("/api/sessao", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ email, senha }) });
+  const body = await lerJson(response);
+  if (!response.ok) throw erroDaResposta(response, body);
+  return SessaoResponseSchema.parse(body).usuario;
+}
+
+export async function sair(): Promise<void> {
+  const response = await fetch("/api/sessao", { method: "DELETE", credentials: "same-origin" });
+  const body = await lerJson(response);
+  if (!response.ok) throw erroDaResposta(response, body);
+  LogoutResponseSchema.parse(body);
+}
+
+export async function lerConversa(): Promise<ChatSnapshot> {
+  const response = await fetch("/api/conversa", { cache: "no-store", credentials: "same-origin" });
+  const body = await lerJson(response);
+  if (!response.ok) throw erroDaResposta(response, body);
+  return ChatSnapshotSchema.parse(body);
+}
+
+export async function enviarEntrada(entrada: Entrada): Promise<string> {
+  const validada = EntradaSchema.parse(entrada);
+  const response = await fetch("/api/entradas", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(validada) });
+  const body = await lerJson(response);
+  if (response.status !== 202) throw erroDaResposta(response, body);
+  return TurnoAceitoSchema.parse(body).turnoId;
+}
+
+export function lerEventoSnapshot(data: string): ChatSnapshot {
+  const raw: unknown = JSON.parse(data);
+  return ChatSnapshotSchema.parse(raw);
+}
