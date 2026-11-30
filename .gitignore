@@ -11,12 +11,8 @@ coverage/
 .env.*
 !.env.example
 
-# Dados locais (SQLite)
+# Dados locais
 data/
-*.db
-*.db-journal
-*.db-wal
-*.db-shm
 
 # Material do processo seletivo (fica só local)
 Desafio_Tecnico_Nexo_Assist_PRD_v5.pdf

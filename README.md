@@ -2,7 +2,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — planejamento, antes do M0.** Este repositório contém a arquitetura, o plano técnico, o registro de decisões e seis telas de referência. A aplicação, os scripts pnpm, o arquivo de ambiente e os resultados de testes são entregas futuras. Hoje é possível revisar o desenho e os cenários de aceitação pelos links abaixo.
+**Estado atual — M0 em andamento.** O workspace, os contratos iniciais, a CI e o PostgreSQL local já estão no repositório. O spike real do modelo ainda não foi executado. Os fluxos de atendimento e as telas serão implementados nos marcos seguintes.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -14,7 +14,17 @@ Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poder�
 
 ## Como rodar
 
-A execução local planejada requer Node.js, pnpm e Docker com Compose. No M0, após configurar o ambiente e instalar as dependências, `pnpm db:setup` deverá subir o PostgreSQL, aguardar a conexão e preparar os dois bancos. Em seguida, `pnpm dev` iniciará a web e o serviço de chamados. O banco usará um volume nomeado para preservar os dados entre reinícios. Os comandos serão validados em checkout limpo no M0; as contas de demonstração entram no M1.
+Requer Node.js 22+, pnpm 11+ e Docker Desktop com Compose.
+
+```powershell
+Copy-Item .env.example .env
+# Edite os segredos locais em .env
+pnpm install
+pnpm db:setup
+pnpm dev
+```
+
+A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
 
 ## Como o atendimento vai funcionar
 

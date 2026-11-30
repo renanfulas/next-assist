@@ -1,0 +1,50 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: nexo_admin
+          POSTGRES_PASSWORD: local-admin-password
+          WEB_DB_PASSWORD: local-web-password
+          TICKETS_DB_PASSWORD: local-tickets-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexo_admin"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      WEB_DATABASE_URL: postgresql://nexo_web:local-web-password@localhost:5432/nexo_atendimento
+      TICKETS_DATABASE_URL: postgresql://nexo_tickets:local-tickets-password@localhost:5432/nexo_chamados
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Provision application databases
+        run: |
+          PGPASSWORD=local-admin-password psql -h localhost -U nexo_admin -d postgres <<'SQL'
+          CREATE ROLE nexo_web LOGIN PASSWORD 'local-web-password';
+          CREATE ROLE nexo_tickets LOGIN PASSWORD 'local-tickets-password';
+          CREATE DATABASE nexo_atendimento OWNER nexo_web;
+          CREATE DATABASE nexo_chamados OWNER nexo_tickets;
+          REVOKE CONNECT ON DATABASE nexo_atendimento FROM PUBLIC;
+          REVOKE CONNECT ON DATABASE nexo_chamados FROM PUBLIC;
+          GRANT CONNECT ON DATABASE nexo_atendimento TO nexo_web;
+          GRANT CONNECT ON DATABASE nexo_chamados TO nexo_tickets;
+          SQL
+      - run: pnpm typecheck
+      - run: pnpm test
