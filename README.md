@@ -2,7 +2,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M1 em integração.** M0 está no `main`; a branch `m1/integracao` reúne domínio, serviço de chamados, chat, evals e as rotas iniciais de turno. O fluxo crítico ainda precisa passar no navegador com duplo clique e recuperação do recibo antes do merge. O [spike real](docs/spike-mastra-haiku.json) expõe divergências do modelo que o kernel deve conter.
+**Estado atual — M1 em validação na branch `m1/integracao`.** M0 está no `main`. A branch integra domínio, serviço de chamados, chat, kernel, turnos duráveis e evals. O fluxo de confirmação duplicada, recibo recuperado e isolamento passou no navegador e nos dois bancos locais; a CI da branch e a validação com modelo real ainda determinam o merge. O [spike inicial](docs/spike-mastra-haiku.json) registra divergências do modelo que o kernel deve conter.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -27,15 +27,15 @@ pnpm --filter @nexo/tickets seed
 pnpm dev
 ```
 
-A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
+A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/pronto`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. O serviço persiste chamados, atualizações e recibos idempotentes no seu banco.
 
 O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. O seed do serviço cria seus chamados de demonstração. Podem ser repetidos sem redefinir conversas existentes. Use os e-mails `nome@nexo.local` com qualquer senha não vazia no login de demonstração.
 
 As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` já estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. O navegador nunca envia o id do dono do chamado.
 
-Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cliques da mesma revisão geram uma operação e um INC. `pnpm e2e` executa o fluxo no Chrome, incluindo recibo após recarregar e isolamento entre funcionários. Ambos criam contas temporárias e as removem ao terminar. A falha configurável `TICKETS_DROP_FIRST_RESPONSE=true` no processo do legado permite verificar a recuperação da resposta perdida.
+Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cliques da mesma revisão geram uma operação e um INC. `pnpm e2e` executa o fluxo no Chrome, incluindo recibo após recarregar e isolamento entre funcionários. `pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts` cobre revisão obsoleta, rascunho incompleto e isolamento da chave idempotente. As suítes criam contas temporárias e as removem ao terminar. A falha configurável `TICKETS_DROP_FIRST_RESPONSE=true` no processo do legado permite verificar a recuperação da resposta perdida.
 
-`pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike contém três divergências observadas em onze cenários; sete ainda aguardam observações do kernel e do legado. O comando reporta as divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação final.
+`pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike conserva três divergências observadas; os cenários de kernel comprovam as guardas puras e os E2E verificam efeitos nos bancos. O comando reporta divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação global prevista em M6.
 
 ## Como o atendimento vai funcionar
 
@@ -84,7 +84,7 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. Duração: 2,8–9,2 s, sem cache; os tokens estão no artefato. O kernel terá de bloquear ações inseguras. A suíte de evals precede qualquer ajuste do prompt. |
+| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. Duração: 2,8–9,2 s, sem cache; os tokens estão no artefato. O kernel bloqueia ações inseguras. Depois da suíte de evals, o prompt foi ajustado para distinguir pedido de abertura de pedido humano. |
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 

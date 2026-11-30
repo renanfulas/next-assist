@@ -56,3 +56,4 @@ jobs:
       - run: pnpm --filter @nexo/web exec next build
       - run: pnpm exec playwright install chromium --with-deps
       - run: pnpm e2e
+      - run: pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts
