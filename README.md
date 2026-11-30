@@ -27,6 +27,8 @@ pnpm dev
 
 A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
 
+`pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike contém três divergências observadas em onze cenários; sete ainda aguardam observações do kernel e do legado. O comando reporta as divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação final.
+
 ## Como o atendimento vai funcionar
 
 O código monta o contexto a partir da sessão, dos equipamentos, da central de ajuda e dos chamados daquele funcionário. O modelo interpreta a mensagem e propõe uma ação. O kernel aplica as regras do Anexo A. O orquestrador grava a decisão e executa apenas as operações autorizadas. Chat e console leem a mesma linha do tempo.

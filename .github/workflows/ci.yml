@@ -51,4 +51,5 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm eval
       - run: pnpm --filter @nexo/web exec next build
