@@ -19,6 +19,16 @@ const MensagemSchema = z.object({
   pergunta: z.string().optional(),
   respostasRapidas: z.array(z.object({ id: z.string(), texto: z.string() })).optional(),
   respostaSelecionada: z.string().optional(),
+  decisao: z.object({
+    turnoId: z.string(), resumo: z.string().nullable(), consultou: z.array(z.string()),
+    descartes: z.array(z.object({ oQue: z.string(), motivo: z.string() })),
+    proposta: z.string().nullable(), autorizacao: z.string().nullable(),
+    regras: z.array(z.object({ id: z.string(), nome: z.string(), texto: z.string() })),
+    correcoes: z.array(z.object({ proposto: z.string(), aplicado: z.string(), regra: z.string() })),
+    confianca: z.number().nullable(), operacoes: z.array(z.object({ tipo: z.string(), id: z.string() })),
+    recibos: z.array(z.object({ numeroChamado: z.string().nullable(), resultado: z.string() })),
+    versoes: z.object({ contrato: z.string(), regras: z.string(), prompt: z.string().nullable(), modelo: z.string().nullable() }),
+  }).optional(),
 });
 
 const RascunhoSchema = z.object({

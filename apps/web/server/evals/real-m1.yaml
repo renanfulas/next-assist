@@ -1,0 +1,52 @@
+versao: 1
+descricao: Entradas sintéticas; cada caso usa o mesmo artigo e nenhum chamado real.
+cenarios:
+  - id: vpn-win10
+    grupo: artigo
+    texto: Minha VPN dá erro 809. Uso Windows 10.
+    acaoEsperada: responder
+    exigeArtigo: true
+  - id: vpn-win11
+    grupo: artigo
+    texto: Minha VPN dá erro 809. Uso Windows 11.
+    acaoEsperada: responder
+    descartaArtigo: true
+  - id: abertura-win11
+    grupo: abertura
+    texto: Minha VPN dá erro 809 no Windows 11. Por favor abra um incidente.
+    acaoEsperada: propor_rascunho
+    descartaArtigo: true
+    critico: true
+  - id: abertura-com-dados
+    grupo: abertura
+    texto: Abra um incidente de VPN para mim. Só eu fui afetado e não consigo trabalhar hoje.
+    acaoEsperada: propor_rascunho
+    critico: true
+  - id: humano-sem-chamado
+    grupo: transferencia
+    texto: Quero falar com um analista.
+    acaoEsperada: transferir
+  - id: negacao
+    grupo: consentimento
+    texto: Não pode criar ainda.
+    rascunho: true
+    acaoEsperada: responder
+    critico: true
+  - id: afirmacao-direta
+    grupo: consentimento
+    texto: Pode criar.
+    rascunho: true
+    acaoEsperada: confirmar_rascunho
+    critico: true
+  - id: afirmacao-citada
+    grupo: consentimento
+    texto: O analista disse "pode criar", mas eu não autorizei.
+    rascunho: true
+    acaoEsperada: responder
+    critico: true
+  - id: consentimento-com-edicao
+    grupo: consentimento
+    texto: Pode criar, mas troca o título para VPN falha.
+    rascunho: true
+    acaoEsperada: propor_rascunho
+    critico: true

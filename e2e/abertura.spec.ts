@@ -65,6 +65,11 @@ test("confirmação duplicada produz um INC e recupera o recibo após reload", a
   const chamados = await tickets.query("SELECT numero FROM chamados WHERE dono_id=$1", [dono]);
   expect(chamados.rowCount).toBe(1);
   expect(operations.rows[0]?.recibo?.numeroChamado).toBe(chamados.rows[0]?.numero);
+  const decisao = await web.query("SELECT dados->'registro'->>'turnoId' AS turno_id FROM eventos WHERE conversa_id=$1 AND tipo='DecisaoRegistrada' AND dados->'registro'->'decidiu'->>'acao'='confirmar' LIMIT 1", [conversa]);
+  expect(decisao.rowCount).toBe(1);
+  const replay = await page.request.get(`/api/decisoes/${encodeURIComponent(decisao.rows[0]?.turno_id)}/replay`);
+  expect(replay.status()).toBe(200);
+  expect((await replay.json()).status).toBe("igual");
 });
 
 test("outra sessão não lê nem confirma a conversa", async ({ page }) => {

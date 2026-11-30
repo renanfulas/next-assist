@@ -1,11 +1,12 @@
-import { EstadoConversaSchema, PrioridadeSchema, type EstadoConversa } from "@nexo/shared";
+import { EstadoConversaSchema, PrioridadeSchema, ReciboSchema, RegistroDeDecisaoSchema, type EstadoConversa } from "@nexo/shared";
 import { z } from "zod";
-import type { ChatSnapshot, DraftView, ChatMessage } from "../../components/chat-types";
+import type { ChatSnapshot, DraftView, ChatMessage, DecisionView } from "../../components/chat-types";
 import { calcularPrazo } from "../domain/calendario";
+import { descreverRegra, REGRAS, type RegraId } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
 
-const EventoRowSchema = z.object({ id: z.coerce.number().int(), tipo: z.string(), dados: z.unknown() });
+const EventoRowSchema = z.object({ id: z.coerce.number().int(), versao: z.number().int(), tipo: z.string(), dados: z.unknown() });
 const OperacaoRowSchema = z.object({ status: z.string(), recibo: z.unknown().nullable() });
 
 export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConversa | null> {
@@ -18,15 +19,45 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
   const estado = await estadoDoDono(usuario);
   if (!estado) throw new Error("Conversa não encontrada.");
   const [events, operations, session] = await Promise.all([
-    getWebPool().query("SELECT id,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 100", [estado.conversaId]),
+    getWebPool().query("SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 100", [estado.conversaId]),
     estado.rascunho ? getWebPool().query("SELECT status,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3 LIMIT 1", [estado.conversaId, estado.rascunho.id, estado.rascunho.revisao]) : Promise.resolve({ rows: [] as unknown[] }),
     getWebPool().query("SELECT mensagens FROM sessoes WHERE usuario_id=$1 AND expira_em>now() ORDER BY criada_em DESC LIMIT 1", [usuario.id]),
   ]);
   const eventRows = events.rows.map((row: unknown) => EventoRowSchema.parse(row)).reverse();
+  const decisoes = new Map<number, DecisionView>();
+  for (const row of eventRows) {
+    if (row.tipo !== "DecisaoRegistrada") continue;
+    const dados = z.object({ registro: RegistroDeDecisaoSchema }).safeParse(row.dados);
+    if (!dados.success) continue;
+    const registro = dados.data.registro;
+    decisoes.set(row.versao, {
+      turnoId: registro.turnoId,
+      resumo: registro.entendeu?.resumo ?? null,
+      consultou: registro.consultou.map((item) => item.resumo),
+      descartes: registro.descartes,
+      proposta: z.object({ acao: z.string() }).safeParse(registro.contextoUsado.propostaObservada).data?.acao ?? null,
+      autorizacao: registro.decidiu?.acao ?? null,
+      regras: (registro.decidiu?.regras ?? []).map((id) => Object.hasOwn(REGRAS, id) ? descreverRegra(id as RegraId) : { id, nome: id, texto: "Regra desta versão indisponível." }),
+      correcoes: registro.correcoes,
+      confianca: registro.seguranca?.valor ?? null,
+      operacoes: registro.operacoes.map((op) => ({ tipo: op.tipo, id: op.operacaoId })),
+      recibos: registro.recibos.map((recibo) => ({ numeroChamado: recibo.numeroChamado, resultado: recibo.resultado })),
+      versoes: { contrato: registro.versaoContrato, regras: registro.versaoRegras, prompt: registro.versaoPrompt, modelo: registro.modelo },
+    });
+  }
+  for (const row of eventRows) {
+    const decisao = decisoes.get(row.versao);
+    if (!decisao || row.tipo !== "ReciboRecebido") continue;
+    const dados = z.object({ recibo: ReciboSchema }).safeParse(row.dados);
+    if (dados.success && decisao.operacoes.some((op) => op.id === dados.data.recibo.operacaoId)) decisao.recibos.push({ numeroChamado: dados.data.recibo.numeroChamado, resultado: dados.data.recibo.resultado });
+  }
+  const usadasDecisoes = new Set<number>();
   const mensagens: ChatMessage[] = eventRows.flatMap((row) => {
     const dados = z.object({ texto: z.string() }).safeParse(row.dados);
     if (!dados.success || (row.tipo !== "MensagemRecebida" && row.tipo !== "RespostaPublicada")) return [];
-    return [{ id: String(row.id), autor: row.tipo === "MensagemRecebida" ? "funcionario" as const : "assistente" as const, texto: dados.data.texto }];
+    const decisao = row.tipo === "RespostaPublicada" && !usadasDecisoes.has(row.versao) ? decisoes.get(row.versao) : undefined;
+    if (decisao) usadasDecisoes.add(row.versao);
+    return [{ id: String(row.id), autor: row.tipo === "MensagemRecebida" ? "funcionario" as const : "assistente" as const, texto: dados.data.texto, ...(decisao ? { decisao, progresso: decisao.consultou } : {}) }];
   });
   let rascunho: DraftView | null = null;
   if (estado.rascunho) {

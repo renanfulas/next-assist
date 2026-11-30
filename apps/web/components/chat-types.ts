@@ -10,6 +10,22 @@ export type ChatMessage = {
   pergunta?: string | undefined;
   respostasRapidas?: Array<{ id: string; texto: string }> | undefined;
   respostaSelecionada?: string | undefined;
+  decisao?: DecisionView | undefined;
+};
+
+export type DecisionView = {
+  turnoId: string;
+  resumo: string | null;
+  consultou: string[];
+  descartes: Array<{ oQue: string; motivo: string }>;
+  proposta: string | null;
+  autorizacao: string | null;
+  regras: Array<{ id: string; nome: string; texto: string }>;
+  correcoes: Array<{ proposto: string; aplicado: string; regra: string }>;
+  confianca: number | null;
+  operacoes: Array<{ tipo: string; id: string }>;
+  recibos: Array<{ numeroChamado: string | null; resultado: string }>;
+  versoes: { contrato: string; regras: string; prompt: string | null; modelo: string | null };
 };
 
 export type DraftView = {
