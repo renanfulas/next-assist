@@ -10,6 +10,7 @@
     "db:setup": "node scripts/db-setup.mjs && node scripts/db-migrate.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:isolation": "node scripts/db-isolation.mjs",
+    "db:seed:web": "node scripts/db-seed-web.mjs",
     "eval": "pnpm --filter @nexo/web eval",
     "db:wait": "node scripts/db-wait.mjs",
     "typecheck": "pnpm -r typecheck",

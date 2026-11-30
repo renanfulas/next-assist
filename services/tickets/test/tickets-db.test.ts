@@ -1,0 +1,135 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ChamadoRespostaSchema, EscritaChamadoRespostaSchema, ListaChamadosSchema } from "@nexo/shared";
+import { createApp } from "../src/app.js";
+import { seedChamados } from "../src/seed.js";
+
+try {
+  process.loadEnvFile("../../.env");
+} catch (error) {
+  if (error instanceof Error && "code" in error && error.code !== "ENOENT") throw error;
+}
+
+const connectionString = process.env.TICKETS_DATABASE_URL;
+const schema = `test_tickets_${randomUUID().replaceAll("-", "")}`;
+const serviceToken = "token-de-teste";
+const request = {
+  tipo: "INC",
+  donoId: "bruno",
+  titulo: "VPN erro 809",
+  descricao: "VPN falha no Windows 11",
+  categoria: "Rede e VPN",
+  prioridade: "media",
+  afetados: "pessoa",
+};
+
+const headers = (key: string) => ({
+  "Content-Type": "application/json",
+  "X-Service-Token": serviceToken,
+  "Idempotency-Key": key,
+});
+
+describe.skipIf(!connectionString)("chamados em PostgreSQL real", () => {
+  let admin: pg.Pool;
+  let pool: pg.Pool;
+
+  beforeAll(async () => {
+    admin = new pg.Pool({ connectionString, max: 2 });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    pool = new pg.Pool({ connectionString, options: `-c search_path=${schema}`, max: 6 });
+    await pool.query(await readFile("migrations/001-inicial.sql", "utf8"));
+    await pool.query(await readFile("migrations/002-criacao.sql", "utf8"));
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+    if (admin) {
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    }
+  });
+
+  it("exige token de serviço e chave UUID para escrever", async () => {
+    const app = createApp({ pool, serviceToken });
+    const ready = await app.request("/pronto");
+    expect(ready.status).toBe(200);
+    const noToken = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: { "Idempotency-Key": randomUUID() } });
+    expect(noToken.status).toBe(401);
+    const noKey = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: { "X-Service-Token": serviceToken } });
+    expect(noKey.status).toBe(400);
+  });
+
+  it("cria, lê pelo dono e esconde chamado de outro dono como inexistente", async () => {
+    const app = createApp({ pool, serviceToken });
+    const response = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()) });
+    expect(response.status).toBe(201);
+    const created = EscritaChamadoRespostaSchema.parse(await response.json());
+    expect(created.recibo.numeroChamado).toBe(created.chamado.numero);
+    const own = await app.request(`/chamados/${created.chamado.numero}?dono=bruno`, { headers: { "X-Service-Token": serviceToken } });
+    expect(ChamadoRespostaSchema.parse(await own.json()).chamado.numero).toBe(created.chamado.numero);
+    const foreign = await app.request(`/chamados/${created.chamado.numero}?dono=ana`, { headers: { "X-Service-Token": serviceToken } });
+    const missing = await app.request("/chamados/INC-inexistente?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    expect(foreign.status).toBe(404);
+    expect(await foreign.json()).toEqual(await missing.json());
+    const list = await app.request("/chamados?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    expect(ListaChamadosSchema.parse(await list.json()).chamados).toEqual([]);
+  });
+
+  it("recupera o mesmo recibo após uma resposta perdida depois do commit", async () => {
+    let drop = true;
+    const app = createApp({ pool, serviceToken, afterCreateCommit: async () => {
+      if (drop) { drop = false; throw new Error("resposta perdida no teste"); }
+    } });
+    const key = randomUUID();
+    const first = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(key) });
+    expect(first.status).toBe(503);
+    const replay = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(key) });
+    expect(replay.status).toBe(200);
+    const recovered = EscritaChamadoRespostaSchema.parse(await replay.json());
+    expect(recovered.recibo.operacaoId).toBe(key);
+    const repeatedAgain = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(key) });
+    expect(repeatedAgain.status).toBe(200);
+    expect(EscritaChamadoRespostaSchema.parse(await repeatedAgain.json())).toEqual(recovered);
+    const count = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM chamados WHERE numero = $1", [recovered.chamado.numero]);
+    expect(count.rows[0]?.total).toBe("1");
+  });
+
+  it("recusa a mesma chave com outro conteúdo ou outro dono", async () => {
+    const app = createApp({ pool, serviceToken });
+    const key = randomUUID();
+    const first = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(key) });
+    expect(first.status).toBe(201);
+    const changed = await app.request("/chamados", { method: "POST", body: JSON.stringify({ ...request, titulo: "Outro problema" }), headers: headers(key) });
+    const otherOwner = await app.request("/chamados", { method: "POST", body: JSON.stringify({ ...request, donoId: "ana" }), headers: headers(key) });
+    expect(changed.status).toBe(409);
+    expect(otherOwner.status).toBe(409);
+  });
+
+  it("serializa duas conexões com a mesma chave em uma única criação", async () => {
+    const app = createApp({ pool, serviceToken });
+    const key = randomUUID();
+    const send = () => app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(key) });
+    const [first, second] = await Promise.all([send(), send()]);
+    expect([first.status, second.status].sort()).toEqual([200, 201]);
+    const one = EscritaChamadoRespostaSchema.parse(await first.json());
+    const two = EscritaChamadoRespostaSchema.parse(await second.json());
+    expect(one).toEqual(two);
+    const count = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM idempotencia WHERE chave = $1", [key]);
+    expect(count.rows[0]?.total).toBe("1");
+  });
+
+  it("reancora o seed de Bruno em datas relativas sem abrir VPN", async () => {
+    await seedChamados(pool);
+    const first = await pool.query<{ aberto_em: Date }>("SELECT aberto_em FROM chamados WHERE numero = 'INC-20290'");
+    await seedChamados(pool);
+    const second = await pool.query<{ aberto_em: Date }>("SELECT aberto_em FROM chamados WHERE numero = 'INC-20290'");
+    expect(second.rows[0]?.aberto_em.getTime()).toBeGreaterThanOrEqual(first.rows[0]?.aberto_em.getTime() ?? 0);
+    const app = createApp({ pool, serviceToken });
+    const list = await app.request("/chamados?dono=bruno", { headers: { "X-Service-Token": serviceToken } });
+    const chamados = ListaChamadosSchema.parse(await list.json()).chamados;
+    expect(chamados.some((ticket) => ticket.numero === "INC-20290" && ticket.status === "resolvido")).toBe(true);
+    expect(chamados.filter((ticket) => ticket.numero === "INC-20290" && ticket.titulo.includes("VPN"))).toEqual([]);
+  });
+});
