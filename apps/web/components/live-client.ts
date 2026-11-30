@@ -45,6 +45,7 @@ const RascunhoSchema = z.object({
   prioridade: z.string(),
   prazoResposta: z.string(),
   afetados: z.string(),
+  confirmavel: z.boolean(),
   estado: z.enum(["aguardando_confirmacao", "verificando", "enviado", "erro"]),
   numeroChamado: z.string().optional(),
   erro: z.string().optional(),

@@ -44,6 +44,7 @@ export type DraftView = {
   prioridade: string;
   prazoResposta: string;
   afetados: string;
+  confirmavel: boolean;
   estado: "aguardando_confirmacao" | "verificando" | "enviado" | "erro";
   numeroChamado?: string | undefined;
   erro?: string | undefined;

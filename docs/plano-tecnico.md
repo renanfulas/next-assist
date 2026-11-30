@@ -241,11 +241,13 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
 
-### Estado após a sprint M2
+### Estado após a sprint M3
 
 M0 e M1 estão integrados. A [sprint M2](sprints/m2-transparencia.md) implementou leitura do equipamento autenticado, aplicabilidade determinística do artigo VPN 809, bloqueio de rascunho sem pedido, etiquetas ao vivo, Registro de Decisão detalhado, painel e replay restritos ao dono, segurança heurística e contrafactuais. A avaliação real do prompt atual passou em 10/10 mensagens sintéticas, incluindo 7/7 críticas, com uma chamada por caso. Isso demonstra os casos medidos, sem provar estabilidade estatística ou cumprir a meta global de M6. O indicador heurístico ainda não aciona a política de baixa confiança; isso exige os cenários de M6.
 
-O próximo marco é M3. A trilha C assume fidelidade às telas de login, chat e perfil, opções rápidas, limite e estados de erro; o integrador conecta as interações aos dados reais e testa a invalidação de uma confirmação após edição. A e B só recebem trabalho novo se um cenário M3 exigir regra ou contrato do legado. D adiciona cenários de interface e regressão correspondentes, mantendo o corpus real versionado. Nenhuma trilha altera `packages/shared` sem proposta separada e integração prévia.
+O [M3](sprints/m3-fidelidade.md) alinhou login, chat e perfil ao protótipo em desktop e mobile. A pergunta de afetados precede o cartão, mas é ancorada em rascunho interno versionado; cada escolha estruturada é validada pelo kernel. A interface recebe `confirmavel` do servidor, a contagem vem da sessão do cookie e a 31ª mensagem digitada é rejeitada, sem bloquear cliques estruturados. Os evals gravados observam 15/15 casos do kernel; o prompt e o artefato real M2 ficaram estáveis.
+
+O próximo marco é M4: A calcula vencimento e previsão com testes de calendário; B fornece o chamado de Ana e falhas de consulta controladas; C entrega seletor e aviso N2; D acrescenta cenários de vencido e cache identificado. O integrador implementa leitura degradada, transferência persistida, pausa do agent e o segundo E2E. A referência visual é a Tela 3. Contratos de `packages/shared` só mudam com exemplo e integração separados.
 
 ### Regras de trabalho
 

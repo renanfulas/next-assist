@@ -64,6 +64,12 @@ Cada etapa consultada gera evento de progresso com cursor próprio, publicado pe
 
 O indicador de segurança do M2 é uma conta heurística com fatores expostos, sem calibração estatística; ele informa o painel, mas não autoriza escrita nem aciona por si só a transferência por baixa confiança. Essa política permanece no M6, com cenários próprios. Os contrafactuais da prioridade são calculados pelo domínio com o mesmo calendário da decisão.
 
+### Interações do M3
+
+Quando um rascunho interno ainda não informa quem foi afetado, a projeção oferece opções rápidas vinculadas ao id e à revisão desse rascunho. O clique segue diretamente ao kernel, sem interpretar texto pelo modelo. Uma opção antiga é rejeitada; uma escolha válida atualiza os campos, recalcula a prioridade quando há urgência conhecida e cria uma nova revisão que precisa de confirmação própria. “Não sei” preserva o rascunho sem inventar afetados. A interface recebe `confirmavel` calculado pelo domínio; ela não deduz completude a partir dos textos exibidos.
+
+O contador de 30 usa a sessão identificada pelo cookie atual. Somente entradas do tipo mensagem incrementam a cota, em transação com a reserva do turno; cliques de confirmação, edição e resposta rápida continuam disponíveis. O snapshot lê até 500 eventos recentes da conversa para conservar as mensagens de uma sessão completa. Conversas muito longas precisarão de paginação posterior.
+
 ## Processos
 
 | Processo | Papel |

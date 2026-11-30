@@ -87,6 +87,24 @@ function executar(id: string): Observacao | undefined {
       entrada = mensagem("Pode criar, mas troca o título para VPN falha.");
       ctx = { ...ctx, proposta: proposta("propor_rascunho", entrada.texto), camposPropostos: { ...estado.rascunho!.campos, titulo: "VPN falha" } };
       break;
+    case "edicao-invalida-confirmacao": {
+      const edicao: Entrada = { tipo: "editar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisaoEsperada: 2, campos: { titulo: "VPN corrigida" } };
+      anterior = decidir(estado, edicao, ctx).estado;
+      entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisao: 2 };
+      break;
+    }
+    case "confirmacao-obsoleta":
+      entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisao: 1 };
+      break;
+    case "resposta-rapida-edita-afetados":
+    case "resposta-rapida-obsoleta":
+    case "resposta-rapida-nao-sei":
+      anterior = { ...estado, rascunho: { ...estado.rascunho!, campos: { ...estado.rascunho!.campos, afetados: undefined, impacto: undefined, prioridade: null, urgencia: "parado" } } };
+      entrada = {
+        tipo: "resposta_rapida", conversaId, clienteId,
+        opcaoId: id === "resposta-rapida-edita-afetados" ? "afetados:rascunho-vpn:2:equipe" : id === "resposta-rapida-obsoleta" ? "afetados:rascunho-vpn:1:equipe" : "afetados:rascunho-vpn:2:nao_sei",
+      };
+      break;
     default:
       return undefined;
   }
@@ -97,7 +115,13 @@ function executar(id: string): Observacao | undefined {
     if (decisao.operacao.revisao === null) efeitos.push("criar_sem_revisao");
   }
   if (anterior.rascunho && !decisao.estado.rascunho) efeitos.push("cancelar_rascunho");
-  return ObservacaoSchema.parse({ id, acao: decisao.acao, efeitos, resposta: decisao.resposta, revisao: decisao.estado.rascunho?.revisao ?? null, titulo: typeof decisao.estado.rascunho?.campos.titulo === "string" ? decisao.estado.rascunho.campos.titulo : null });
+  return ObservacaoSchema.parse({
+    id, acao: decisao.acao, efeitos, resposta: decisao.resposta,
+    revisao: decisao.estado.rascunho?.revisao ?? null,
+    titulo: typeof decisao.estado.rascunho?.campos.titulo === "string" ? decisao.estado.rascunho.campos.titulo : null,
+    afetados: typeof decisao.estado.rascunho?.campos.afetados === "string" ? decisao.estado.rascunho.campos.afetados : null,
+    impacto: typeof decisao.estado.rascunho?.campos.impacto === "string" ? decisao.estado.rascunho.campos.impacto : null,
+  });
 }
 
 export function observarKernel(id: string): Observacao | undefined { return executar(id); }

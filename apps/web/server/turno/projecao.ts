@@ -2,9 +2,11 @@ import { EstadoConversaSchema, PrioridadeSchema, ReciboSchema, RegistroDeDecisao
 import { z } from "zod";
 import type { ChatSnapshot, DraftView, ChatMessage, DecisionView } from "../../components/chat-types";
 import { calcularPrazo } from "../domain/calendario";
+import { validarRascunho } from "../domain/rascunho";
 import { descreverRegra, REGRAS, type RegraId } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
+import { opcoesDeAfetados } from "../kernel/opcoes-rapidas";
 
 const EventoRowSchema = z.object({ id: z.coerce.number().int(), versao: z.number().int(), tipo: z.string(), dados: z.unknown() });
 const OperacaoRowSchema = z.object({ status: z.string(), recibo: z.unknown().nullable() });
@@ -17,17 +19,20 @@ export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConver
   return parsed.success ? parsed.data : null;
 }
 
-export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapshot & { proximoCursor: number }> {
+export async function snapshotDoDono(usuario: UsuarioSessao, sessaoId?: string): Promise<ChatSnapshot & { proximoCursor: number }> {
   const estado = await estadoDoDono(usuario);
   if (!estado) throw new Error("Conversa não encontrada.");
   const [events, operations, session, pending] = await Promise.all([
-    getWebPool().query("SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 100", [estado.conversaId]),
+    getWebPool().query("SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 500", [estado.conversaId]),
     estado.rascunho ? getWebPool().query("SELECT status,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3 LIMIT 1", [estado.conversaId, estado.rascunho.id, estado.rascunho.revisao]) : Promise.resolve({ rows: [] as unknown[] }),
-    getWebPool().query("SELECT mensagens FROM sessoes WHERE usuario_id=$1 AND expira_em>now() ORDER BY criada_em DESC LIMIT 1", [usuario.id]),
+    sessaoId
+      ? getWebPool().query("SELECT mensagens FROM sessoes WHERE id=$1 AND usuario_id=$2 AND expira_em>now()", [sessaoId, usuario.id])
+      : getWebPool().query("SELECT mensagens FROM sessoes WHERE usuario_id=$1 AND expira_em>now() ORDER BY criada_em DESC LIMIT 1", [usuario.id]),
     getWebPool().query("SELECT id FROM turnos WHERE conversa_id=$1 AND status='pendente' ORDER BY criado_em,id LIMIT 1", [estado.conversaId]),
   ]);
   const eventRows = events.rows.map((row: unknown) => EventoRowSchema.parse(row)).reverse();
   const decisoes = new Map<number, DecisionView>();
+  const perguntas = new Map<number, NonNullable<ChatMessage["respostasRapidas"]>>();
   for (const row of eventRows) {
     if (row.tipo !== "DecisaoRegistrada") continue;
     const dados = z.object({ registro: RegistroDeDecisaoSchema }).safeParse(row.dados);
@@ -35,6 +40,11 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
     const registro = dados.data.registro;
     if (registro.desfecho === "descartado") continue;
     const extracao = EvidenciasSchema.safeParse(registro.contextoUsado.evidencias);
+    const estadoResultante = EstadoConversaSchema.safeParse(z.object({ estadoResultante: z.unknown() }).safeParse(registro.contextoUsado.kernel).data?.estadoResultante);
+    if (registro.decidiu?.acao === "rascunho" && estadoResultante.success && estadoResultante.data.rascunho &&
+      !z.enum(["pessoa", "equipe", "empresa"]).safeParse(estadoResultante.data.rascunho.campos.afetados).success) {
+      perguntas.set(row.versao, opcoesDeAfetados(estadoResultante.data.rascunho));
+    }
     const aceitas = extracao.success ? extracao.data.verificados : [];
     decisoes.set(row.versao, {
       turnoId: registro.turnoId,
@@ -62,12 +72,17 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
     if (decisao) decisao.recibos.push({ numeroChamado: dados.data.recibo.numeroChamado, resultado: dados.data.recibo.resultado });
   }
   const usadasDecisoes = new Set<number>();
+  const escolhas = eventRows.flatMap((row) => row.tipo === "RespostaRapidaSelecionada"
+    ? z.object({ opcaoId: z.string() }).safeParse(row.dados).data?.opcaoId ?? [] : []);
   const mensagens: ChatMessage[] = eventRows.flatMap((row) => {
     const dados = z.object({ texto: z.string(), clienteId: z.string().optional() }).safeParse(row.dados);
-    if (!dados.success || (row.tipo !== "MensagemRecebida" && row.tipo !== "RespostaPublicada")) return [];
+    if (!dados.success || (row.tipo !== "MensagemRecebida" && row.tipo !== "RespostaPublicada" && row.tipo !== "RespostaRapidaSelecionada")) return [];
     const decisao = row.tipo === "RespostaPublicada" && !usadasDecisoes.has(row.versao) ? decisoes.get(row.versao) : undefined;
     if (decisao) usadasDecisoes.add(row.versao);
-    return [{ id: String(row.id), autor: row.tipo === "MensagemRecebida" ? "funcionario" as const : "assistente" as const, texto: dados.data.texto, ...(row.tipo === "MensagemRecebida" && dados.data.clienteId ? { clienteId: dados.data.clienteId } : {}), ...(decisao ? { decisao, progresso: decisao.consultou } : {}) }];
+    const opcoes = row.tipo === "RespostaPublicada" ? perguntas.get(row.versao) : undefined;
+    const selecionada = opcoes?.find((opcao) => escolhas.includes(opcao.id))?.id;
+    const vigentes = opcoes?.some((opcao) => opcao.id.startsWith(`afetados:${estado.rascunho?.id}:${estado.rascunho?.revisao}:`));
+    return [{ id: String(row.id), autor: row.tipo === "RespostaPublicada" ? "assistente" as const : "funcionario" as const, texto: dados.data.texto, ...(row.tipo === "MensagemRecebida" && dados.data.clienteId ? { clienteId: dados.data.clienteId } : {}), ...(decisao ? { decisao, progresso: decisao.consultou } : {}), ...(opcoes ? { pergunta: "Quem está sendo afetado?", ...(vigentes || selecionada ? { respostasRapidas: opcoes } : {}), ...(selecionada ? { respostaSelecionada: selecionada } : {}) } : {}) }];
   });
   const pendingId = z.object({ id: z.string() }).safeParse(pending.rows[0]).data?.id;
   const progressoPorEtapa = new Map<string, string>();
@@ -84,7 +99,8 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
     const estadoEnvio: DraftView["estado"] = recibo.success && recibo.data.numeroChamado ? "enviado" : operacao.success ? operacao.data.status === "recusada" ? "erro" : "verificando" : "aguardando_confirmacao";
     const inicio = campos.criadoEm ? new Date(campos.criadoEm) : new Date();
     const prazo = campos.prioridade ? calcularPrazo(campos.prioridade, inicio, { feriados: [] }).venceEm : null;
-    rascunho = { id: estado.rascunho.id, revisao: estado.rascunho.revisao, tipo: "Novo chamado", titulo: campos.titulo ?? "Rascunho incompleto", descricao: campos.descricao ?? "", categoria: campos.categoria ?? "A esclarecer", prioridade: campos.prioridade ?? "A esclarecer", afetados: campos.afetados ?? "A esclarecer", prazoResposta: prazo ? prazo.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "A calcular", estado: estadoEnvio, ...(recibo.success && recibo.data.numeroChamado ? { numeroChamado: recibo.data.numeroChamado } : {}) };
+    const confirmavel = validarRascunho(estado.rascunho.campos, campos.prioridade ?? null).pronto;
+    rascunho = { id: estado.rascunho.id, revisao: estado.rascunho.revisao, tipo: "Novo chamado", titulo: campos.titulo ?? "Rascunho incompleto", descricao: campos.descricao ?? "", categoria: campos.categoria ?? "A esclarecer", prioridade: campos.prioridade ?? "A esclarecer", afetados: campos.afetados ?? "A esclarecer", prazoResposta: prazo ? prazo.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "A calcular", estado: estadoEnvio, confirmavel, ...(recibo.success && recibo.data.numeroChamado ? { numeroChamado: recibo.data.numeroChamado } : {}) };
   }
   const cursor = eventRows.at(-1)?.id ?? 0;
   const usadas = z.object({ mensagens: z.number().int() }).safeParse(session.rows[0]);

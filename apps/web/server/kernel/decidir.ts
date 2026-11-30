@@ -1,11 +1,16 @@
 import type { Entrada, EstadoConversa, Operacao, Proposta } from "@nexo/shared";
+import { z } from "zod";
 import { avaliarDuplicidade } from "../domain/duplicidade";
 import { validarRascunho } from "../domain/rascunho";
 import type { ChamadoCandidato } from "../domain/duplicidade";
 import type { Prioridade } from "../domain/prioridade";
+import { classificarPrioridade } from "../domain/prioridade";
 import type { RegraId } from "../domain/regras";
 import { detectarPedidoHumano } from "../domain/pedido-humano";
 import { detectarPedidoAbertura } from "../domain/pedido-abertura";
+import { lerOpcaoDeAfetados } from "./opcoes-rapidas";
+
+const zUrgencia = z.enum(["parado", "compromisso_hoje", "com_alternativa", "sem_urgencia"]);
 
 export type ContextoKernel = {
   donoId: string;
@@ -64,7 +69,7 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
   const operacaoDoRascunho = contexto.operacaoDoRascunho;
   if (operacaoDoRascunho?.status === "pendente" || operacaoDoRascunho?.status === "aplicada") {
     if (entrada.tipo === "confirmar_rascunho") return resultado(estado, "pausado", "Esta revisão já foi enviada.");
-    if (entrada.tipo === "editar_rascunho" || entrada.tipo === "cancelar_rascunho") return resultado(estado, "rejeitar", "Esta revisão já foi enviada. Aguarde o recibo ou abra um novo rascunho.");
+    if (entrada.tipo === "editar_rascunho" || entrada.tipo === "cancelar_rascunho" || entrada.tipo === "resposta_rapida") return resultado(estado, "rejeitar", "Esta revisão já foi enviada. Aguarde o recibo ou abra um novo rascunho.");
     if (entrada.tipo === "mensagem" && operacaoDoRascunho.status === "pendente") return resultado(estado, "rejeitar", "O envio está em verificação. Aguarde o recibo antes de continuar.");
   }
   if (operacaoDoRascunho?.status === "recusada" && operacaoDoRascunho.revisao === estado.rascunho?.revisao && (entrada.tipo === "confirmar_rascunho" || (entrada.tipo === "mensagem" && contexto.proposta?.acao === "confirmar_rascunho"))) return resultado(estado, "rejeitar", "O serviço recusou esta revisão. Edite o rascunho antes de reenviar.");
@@ -97,6 +102,21 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
     const atual = estado.rascunho;
     if (!atual || atual.id !== entrada.rascunhoId || atual.revisao !== entrada.revisao) return resultado(estado, "rejeitar", "O rascunho mudou. Confira a revisão atual.");
     return confirmar(estado, contexto);
+  }
+  if (entrada.tipo === "resposta_rapida") {
+    const opcao = lerOpcaoDeAfetados(entrada.opcaoId);
+    const atual = estado.rascunho;
+    if (!opcao || !atual || opcao.rascunhoId !== atual.id || opcao.revisao !== atual.revisao ||
+      ["pessoa", "equipe", "empresa"].includes(String(atual.campos.afetados))) {
+      return resultado(estado, "rejeitar", "Esta opção não está mais disponível. Confira a pergunta atual.");
+    }
+    if (opcao.valor === "nao_sei") return resultado(estado, "responder", "Sem problema. Informe quem está sendo afetado quando souber.");
+    const urgencia = zUrgencia.safeParse(atual.campos.urgencia);
+    const classificacao = urgencia.success ? classificarPrioridade(opcao.valor, urgencia.data) : null;
+    const campos = { ...atual.campos, afetados: opcao.valor, impacto: opcao.valor, prioridade: classificacao?.prioridade ?? null };
+    const proximo = { ...estado, versao: estado.versao + 1, rascunho: { ...atual, revisao: atual.revisao + 1, campos } };
+    const validacao = validarRascunho(campos, classificacao?.prioridade ?? null);
+    return resultado(proximo, "rascunho", validacao.pronto ? "Registrei quem está afetado. Confira a nova revisão antes de confirmar." : `Registrei quem está afetado. Ainda preciso esclarecer: ${validacao.faltando.join(", ")}.`, [...(classificacao ? [classificacao.regraId] : []), ...validacao.regraIds]);
   }
   if (entrada.tipo === "mensagem") {
     const pedidoAbertura = detectarPedidoAbertura(entrada.texto);
