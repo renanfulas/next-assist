@@ -5,6 +5,10 @@ export const REGRAS = {
     nome: "Campos obrigatórios",
     texto: "Título, descrição, tipo, categoria, prioridade calculada e pessoas afetadas devem estar completos antes da confirmação.",
   },
+  "abertura.pedido-explicito": {
+    nome: "Pedido de abertura",
+    texto: "Pedido explícito do funcionário para abrir, criar ou registrar um chamado inicia um rascunho; a escrita ainda exige confirmação da revisão exibida.",
+  },
   "prioridade.critica": {
     nome: "Prioridade crítica",
     texto: "Algo parado para uma equipe ou para a empresa recebe prioridade Crítica e primeira resposta em 1 hora corrida.",
