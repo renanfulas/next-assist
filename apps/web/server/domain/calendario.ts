@@ -1,0 +1,70 @@
+import type { Prioridade } from "./prioridade.js";
+import type { RegraId } from "./regras.js";
+
+export const FUSO_ATENDIMENTO = "America/Sao_Paulo";
+const MINUTO = 60_000;
+const HORA = 60 * MINUTO;
+const formatador = new Intl.DateTimeFormat("en-US", {
+  timeZone: FUSO_ATENDIMENTO,
+  weekday: "short",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export type CalendarioUtil = { feriados: readonly string[] };
+export type Prazo = { venceEm: Date; regraIds: RegraId[] };
+
+function partesLocais(instante: Date): { data: string; diaSemana: string; minutoDia: number } {
+  const parts = Object.fromEntries(formatador.formatToParts(instante).map((item) => [item.type, item.value]));
+  const year = parts.year;
+  const month = parts.month;
+  const day = parts.day;
+  const weekday = parts.weekday;
+  const hour = Number(parts.hour);
+  const minute = Number(parts.minute);
+  if (!year || !month || !day || !weekday || !Number.isInteger(hour) || !Number.isInteger(minute)) {
+    throw new Error("Não foi possível interpretar a data no calendário de atendimento.");
+  }
+  return { data: `${year}-${month}-${day}`, diaSemana: weekday, minutoDia: hour * 60 + minute };
+}
+
+export function estaNoExpediente(instante: Date, calendario: CalendarioUtil): boolean {
+  if (!Number.isFinite(instante.getTime())) throw new Error("Instante inválido.");
+  const local = partesLocais(instante);
+  return local.diaSemana !== "Sat"
+    && local.diaSemana !== "Sun"
+    && !calendario.feriados.includes(local.data)
+    && local.minutoDia >= 8 * 60
+    && local.minutoDia < 18 * 60;
+}
+
+export function calcularPrazo(prioridade: Prioridade, inicio: Date, calendario: CalendarioUtil): Prazo {
+  if (!Number.isFinite(inicio.getTime())) throw new Error("Instante inválido.");
+  if (prioridade === "critica") {
+    return { venceEm: new Date(inicio.getTime() + HORA), regraIds: ["prioridade.critica", "prazo.plantao"] };
+  }
+  const duracoes: Record<Exclude<Prioridade, "critica">, number> = {
+    alta: 4 * HORA,
+    media: 3 * 10 * HORA,
+    baixa: 5 * 10 * HORA,
+  };
+  let faltam = duracoes[prioridade];
+  let instante = inicio.getTime();
+  const limite = instante + 366 * 24 * HORA;
+  while (faltam > 0 && instante < limite) {
+    const proximoMinuto = (Math.floor(instante / MINUTO) + 1) * MINUTO;
+    if (estaNoExpediente(new Date(instante), calendario)) {
+      const usado = Math.min(faltam, proximoMinuto - instante);
+      faltam -= usado;
+      instante += usado;
+    } else {
+      instante = proximoMinuto;
+    }
+  }
+  if (faltam > 0) throw new Error("Calendário sem expediente suficiente para calcular o prazo.");
+  return { venceEm: new Date(instante), regraIds: [`prioridade.${prioridade}`, "prazo.expediente"] };
+}
