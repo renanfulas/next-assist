@@ -12,6 +12,7 @@ const rascunho: DraftView = {
   prioridade: "Alta",
   prazoResposta: "resposta até 13:43",
   afetados: "Somente você",
+  confirmavel: true,
   estado: "aguardando_confirmacao",
 };
 

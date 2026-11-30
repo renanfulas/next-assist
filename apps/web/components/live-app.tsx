@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { LoginDemo } from "@/components/login-demo";
 import { LiveChat } from "@/components/live-chat";
+import { ProfileView } from "@/components/profile-view";
 import { entrar, lerSessao, sair, type UsuarioSessao } from "@/components/live-client";
 
-export function LiveApp() {
+export function LiveApp({ initialView = "atendimento" }: { initialView?: "atendimento" | "perfil" }) {
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
   const [checando, setChecando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -32,5 +33,6 @@ export function LiveApp() {
   if (checando) return <div className="app-initial-loading" role="status"><span className="spinner" />Verificando sua sessão…</div>;
   if (!usuario) return <><LoginDemo onLogin={fazerLogin} />{erro && <div className="app-global-error" role="alert">{erro}</div>}</>;
   if (usuario.papel === "analista") return <div className="analyst-placeholder"><h1>Console do analista</h1><p>O console estará disponível na próxima etapa da demonstração.</p><button type="button" onClick={() => void fazerLogout()}>Sair</button>{erro && <p role="alert">{erro}</p>}</div>;
+  if (initialView === "perfil") return <>{erro && <div className="app-global-error" role="alert">{erro}</div>}<ProfileView usuario={usuario} onLogout={() => void fazerLogout()} /></>;
   return <>{erro && <div className="app-global-error" role="alert">{erro}</div>}<LiveChat usuario={usuario} onLogout={() => void fazerLogout()} onSessionExpired={expirarSessao} /></>;
 }
