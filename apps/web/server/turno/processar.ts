@@ -20,6 +20,11 @@ async function evento(client: { query: (sql: string, values: unknown[]) => Promi
   await client.query("INSERT INTO eventos(conversa_id,versao,tipo,dados,ator) VALUES ($1,$2,$3,$4,$5)", [conversaId, versao, tipo, dados, ator]);
 }
 
+async function registrarProgresso(conversaId: string, versao: number, turnoId: string, etapa: string, resumo: string): Promise<void> {
+  await evento(getWebPool(), conversaId, versao, "ProgressoRegistrado", { turnoId, etapa, resumo }, { papel: "sistema" });
+  notificarConversa(conversaId);
+}
+
 function prioridadeDoRascunho(estado: EstadoConversa) {
   const parsed = PrioridadeSchema.safeParse(estado.rascunho?.campos.prioridade);
   return parsed.success ? parsed.data : null;
@@ -42,14 +47,17 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const operacaoDoRascunho = operacaoResult?.rows[0] ? z.object({ status: z.enum(["pendente", "aplicada", "recusada"]), revisao: z.number().int() }).parse(operacaoResult.rows[0]) : null;
   const artigosOriginais = artigosResult.rows.map((row: unknown) => ArtigoRowSchema.parse(row)).map((row) => ({ id: row.id, titulo: row.titulo, corpo: row.corpo, aplicaA: row.aplica_a }));
   const { artigos, descartes: descartesDoCodigo } = prepararArtigos(artigosOriginais, equipamentos, turno.entrada.tipo === "mensagem" ? turno.entrada.texto : "");
+  await registrarProgresso(conversaId, anterior.versao, turnoId, "contexto", `Consultou ${artigos.length} artigos e ${equipamentos.length} equipamentos`);
   const agora = new Date();
   let chamados: Awaited<ReturnType<typeof listarChamadosDoDono>> | null = null;
   let interpretacao: Awaited<ReturnType<typeof interpretar>> | null = null;
   let falha: string | null = null;
   try { chamados = await listarChamadosDoDono(anterior.funcionarioId); } catch { falha = "Consulta de chamados indisponível."; }
+  await registrarProgresso(conversaId, anterior.versao, turnoId, "chamados", chamados === null ? "Consulta de chamados indisponível" : `Consultou ${chamados.length} chamados seus`);
   if (turno.entrada.tipo === "mensagem" && anterior.estado === "agent") {
     try { interpretacao = await interpretar({ clienteId: turno.entrada.clienteId, texto: turno.entrada.texto }, anterior, artigos, chamados ?? [], equipamentos); }
     catch { falha = "O assistente não conseguiu interpretar a mensagem."; }
+    await registrarProgresso(conversaId, anterior.versao, turnoId, "interprete", interpretacao ? "Interpretou a mensagem" : "Interpretação indisponível");
   }
   const proposta = interpretacao?.proposta;
   const extracao = proposta && turno.entrada.tipo === "mensagem" ? extrairDadosDaProposta(proposta, [{ id: turno.entrada.clienteId, autor: "funcionario", texto: turno.entrada.texto }]) : null;
