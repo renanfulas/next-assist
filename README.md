@@ -22,10 +22,13 @@ Copy-Item .env.example .env
 pnpm install
 pnpm db:setup
 pnpm db:isolation
+pnpm db:seed:web
 pnpm dev
 ```
 
 A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
+
+O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. Pode ser repetido sem redefinir conversas existentes. Use os e-mails `nome@nexo.local` com qualquer senha não vazia quando o login do M1 estiver disponível.
 
 `pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike contém três divergências observadas em onze cenários; sete ainda aguardam observações do kernel e do legado. O comando reporta as divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação final.
 

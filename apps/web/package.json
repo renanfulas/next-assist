@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "node --env-file=../../.env ./node_modules/next/dist/bin/next dev -p 3000",
     "spike": "node --env-file=../../.env --import tsx server/agent/spike.ts",
     "eval": "node --import tsx server/evals/runner.ts",
     "typecheck": "tsc --noEmit",
