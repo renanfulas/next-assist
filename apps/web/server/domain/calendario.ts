@@ -1,5 +1,5 @@
-import type { Prioridade } from "./prioridade.js";
-import type { RegraId } from "./regras.js";
+import type { Prioridade } from "./prioridade";
+import type { RegraId } from "./regras";
 
 export const FUSO_ATENDIMENTO = "America/Sao_Paulo";
 const MINUTO = 60_000;

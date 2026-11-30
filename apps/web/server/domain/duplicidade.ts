@@ -1,5 +1,5 @@
 import type { Chamado } from "@nexo/shared";
-import type { RegraId } from "./regras.js";
+import type { RegraId } from "./regras";
 
 export type ChamadoCandidato = Pick<Chamado, "numero" | "donoId" | "titulo" | "categoria" | "status" | "resolvidoEm">;
 export type AvaliacaoDuplicidade =

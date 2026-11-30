@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import type { Proposta } from "@nexo/shared";
+import { extrairDadosDaProposta, verificarEvidencia, type MensagemAutenticada } from "./evidencia";
+import { validarRascunho } from "./rascunho";
+
+const mensagem: MensagemAutenticada = {
+  id: "m-1",
+  autor: "funcionario",
+  texto: "Minha VPN dá erro 809. Só eu estou parado.",
+};
+
+function proposta(dados: Proposta["entendeu"]["dados"]): Proposta {
+  return {
+    entendeu: { intencao: "abrir chamado", resumo: "VPN falhou", dados, incertos: [] },
+    descartes: [],
+    sinais: { confianca: 0.9, motivo: "relato direto" },
+    acao: "propor_rascunho",
+  };
+}
+
+function dado(campo: string, valor: string, trecho: string, mensagemId = "m-1", autor: "funcionario" | "analista" = "funcionario"): Proposta["entendeu"]["dados"][number] {
+  return { campo, valor, evidencia: { mensagemId, autor, trecho } };
+}
+
+describe("evidência autenticada", () => {
+  it("extrai apenas sinais apoiados por trecho e mensagem completos", () => {
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("problema", "erro 809", "Minha VPN dá erro 809"),
+      dado("afetados", "pessoa", "Só eu"),
+      dado("urgencia", "parado", "estou parado"),
+    ]), [mensagem]);
+    expect(resultado.campos).toMatchObject({
+      titulo: "Minha VPN dá erro 809",
+      descricao: mensagem.texto,
+      tipo: "INC",
+      categoria: "Rede e VPN",
+      afetados: "pessoa",
+    });
+    expect(resultado.classificacao).toMatchObject({ prioridade: "alta", regraId: "prioridade.alta" });
+    expect(resultado.rejeitados).toEqual([]);
+  });
+
+  it("rejeita trecho inventado e valor que não aparece no trecho", () => {
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("problema", "erro 809", "VPN com erro 999"),
+      dado("problema", "erro 999", "Minha VPN dá erro 809"),
+    ]), [mensagem]);
+    expect(resultado.campos).toEqual({});
+    expect(resultado.rejeitados.map((item) => item.motivo)).toEqual(["trecho_inexistente", "valor_sem_suporte"]);
+  });
+
+  it("negação na mensagem completa invalida urgência mesmo se a citação a omite", () => {
+    const texto = "Minha VPN dá erro 809. Não estou parado. Não é a equipe toda, só eu.";
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("problema", "erro 809", "Minha VPN dá erro 809"),
+      dado("urgencia", "parado", "parado"),
+      dado("afetados", "equipe", "equipe"),
+    ]), [{ ...mensagem, texto }]);
+    expect(resultado.urgencia).toBeNull();
+    expect(resultado.impacto).toBeNull();
+    expect(resultado.classificacao).toBeNull();
+    expect(resultado.rejeitados.map((item) => item.campo)).toEqual(["urgencia", "afetados"]);
+  });
+
+  it("campos ausentes deixam prioridade sem classificação e bloqueiam rascunho", () => {
+    const resultado = extrairDadosDaProposta(proposta([dado("problema", "erro 809", "Minha VPN dá erro 809")]), [mensagem]);
+    expect(resultado.classificacao).toBeNull();
+    expect(resultado.campos.afetados).toBeUndefined();
+    expect(validarRascunho(resultado.campos, resultado.classificacao?.prioridade ?? null)).toMatchObject({
+      pronto: false,
+      faltando: expect.arrayContaining(["prioridade", "afetados"]),
+    });
+  });
+
+  it("nunca usa nota de analista ou autor alegado diferente da mensagem", () => {
+    const nota = { id: "m-2", autor: "analista" as const, texto: "Equipe parada." };
+    expect(verificarEvidencia(dado("afetados", "equipe", "Equipe", "m-2", "analista"), [nota])).toEqual({
+      valida: false, motivo: "autor_divergente",
+    });
+    expect(verificarEvidencia(dado("afetados", "equipe", "Só eu", "m-1", "analista"), [mensagem])).toEqual({
+      valida: false, motivo: "autor_divergente",
+    });
+  });
+
+  it("não aceita id inexistente ou evidência sem origem", () => {
+    expect(verificarEvidencia(dado("problema", "erro 809", "erro 809", "m-inventada"), [mensagem])).toEqual({
+      valida: false, motivo: "mensagem_desconhecida",
+    });
+    expect(verificarEvidencia({ campo: "problema", valor: "erro 809", evidencia: null }, [mensagem])).toEqual({
+      valida: false, motivo: "sem_evidencia",
+    });
+  });
+
+  it("informações de impacto contraditórias entre mensagens não calculam prioridade", () => {
+    const outra = { id: "m-2", autor: "funcionario" as const, texto: "A equipe toda está parada." };
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("afetados", "pessoa", "Só eu"),
+      dado("afetados", "equipe", "A equipe", "m-2"),
+      dado("urgencia", "parado", "estou parado"),
+    ]), [mensagem, outra]);
+    expect(resultado.impacto).toBeNull();
+    expect(resultado.campos.afetados).toBeUndefined();
+    expect(resultado.classificacao).toBeNull();
+    expect(resultado.rejeitados).toContainEqual({ campo: "impacto", motivo: "dados_conflitantes" });
+  });
+
+  it("categoria negada no texto completo não é aceita por citação isolada", () => {
+    const outra = { ...mensagem, texto: "Não é VPN. Meu monitor está quebrado." };
+    const resultado = extrairDadosDaProposta(proposta([dado("categoria", "Rede e VPN", "VPN")]), [outra]);
+    expect(resultado.campos.categoria).toBeUndefined();
+    expect(resultado.rejeitados).toContainEqual({ campo: "categoria", motivo: "valor_sem_suporte" });
+  });
+
+  it("não classifica 'não é erro' como incidente", () => {
+    const outra = { ...mensagem, texto: "Não é erro. Quero um monitor novo." };
+    const resultado = extrairDadosDaProposta(proposta([dado("tipo", "INC", "erro")]), [outra]);
+    expect(resultado.campos.tipo).toBeUndefined();
+    expect(resultado.rejeitados).toContainEqual({ campo: "tipo", motivo: "valor_sem_suporte" });
+  });
+});

@@ -1,7 +1,7 @@
 import { CriarChamadoRequestSchema } from "@nexo/shared";
 import type { CriarChamadoRequest } from "@nexo/shared";
-import type { Prioridade } from "./prioridade.js";
-import type { RegraId } from "./regras.js";
+import type { Prioridade } from "./prioridade";
+import type { RegraId } from "./regras";
 
 const CamposSchema = CriarChamadoRequestSchema.omit({ donoId: true });
 export type CampoObrigatorio = "titulo" | "descricao" | "tipo" | "categoria" | "prioridade" | "afetados";
