@@ -1,0 +1,30 @@
+# Dependências e builds
+node_modules/
+.next/
+dist/
+out/
+.turbo/
+coverage/
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Dados locais (SQLite)
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Material do processo seletivo (fica só local)
+Desafio_Tecnico_Nexo_Assist_PRD_v5.pdf
+nexo.zip
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
