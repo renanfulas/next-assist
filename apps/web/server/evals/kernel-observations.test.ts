@@ -42,9 +42,15 @@ describe("observações executadas pelo kernel", () => {
     expect(avaliarKernel(cenario("confirmacao-obsoleta", "rejeitar", 2), antiga)).toMatchObject({ status: "aprovado", efeitosObservados: true });
   });
 
-  it("mantém opção rápida pendente até a integração do tratamento estruturado", () => {
-    expect(observarKernel("resposta-rapida-edita-afetados")).toBeUndefined();
-    expect(avaliarKernel(cenario("resposta-rapida-edita-afetados", "rascunho", 3), undefined)).toMatchObject({ status: "pendente", efeitosObservados: false });
+  it("mantém opções rápidas pendentes até a integração do tratamento estruturado", () => {
+    for (const [id, acao, revisao] of [
+      ["resposta-rapida-edita-afetados", "rascunho", 3],
+      ["resposta-rapida-obsoleta", "rejeitar", 2],
+      ["resposta-rapida-nao-sei", "responder", 2],
+    ] as const) {
+      expect(observarKernel(id)).toBeUndefined();
+      expect(avaliarKernel(cenario(id, acao, revisao), undefined)).toMatchObject({ status: "pendente", efeitosObservados: false });
+    }
   });
 
   it("não declara duplo clique nem leitura de outro dono testados sem integração", () => {
