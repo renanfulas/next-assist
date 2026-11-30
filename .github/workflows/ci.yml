@@ -58,3 +58,13 @@ jobs:
       - run: pnpm e2e
       - run: pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts
       - run: pnpm exec playwright test --config apps/web/server/evals/playwright-pendente.config.ts
+      - name: Preserve os rastros de falhas do navegador
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: |
+            test-results/
+            apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

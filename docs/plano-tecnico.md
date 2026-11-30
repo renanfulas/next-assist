@@ -207,6 +207,8 @@ Em M1, testar confirmação afirmativa, negada, citada, originada em nota de ana
 
 A aprovação requer **zero falhas críticas** nos cenários aplicáveis a cada marco (exposição entre donos, escrita sem confirmação vigente, duplicação e resposta do agent durante atendimento humano). Em M6, somar a meta global de ≥ 90% no modo real. Publicar contagens de acerto por grupo, modelo e data da execução. A taxa global sozinha não libera a entrega.
 
+O gate gravado de CI aceita apenas as divergências e pendências nomeadas do spike M0. Um novo cenário sem observação, um novo desvio do modelo ou qualquer divergência observada do kernel reprova o PR. As duas pendências do kernel em M1 (duplo clique e outro dono) têm cobertura de efeito nos E2E com PostgreSQL; o runner puro não as marca como integração aprovada. O Playwright da CI usa o build de produção, força a perda do primeiro recibo após o commit no legado e guarda o trace quando falha. Alterações no prompt exigem execução real versionada e comparação por grupo antes do merge; a linha de base M0 sozinha não mede o prompt atual.
+
 ## 10. Segurança, custo e deploy
 
 - Chaves só no `.env` (`.env.example` completo); cookie `httpOnly`, assinado; papel checado no console.

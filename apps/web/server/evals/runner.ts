@@ -3,10 +3,13 @@ import YAML from "yaml";
 import { z } from "zod";
 import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema, type Observacao } from "./evaluate.js";
 import { observarKernel } from "./kernel-observations.js";
+import { violacoesDoGate } from "./gate.js";
 
 const base = new URL(".", import.meta.url);
 const yamlText = await readFile(new URL("m1.yaml", base), "utf8");
 const suite = z.object({ versao: z.literal(1), cenarios: z.array(CenarioSchema) }).parse(YAML.parse(yamlText));
+const ids = suite.cenarios.map((cenario) => cenario.id);
+if (new Set(ids).size !== ids.length) throw new Error("Cenários de eval com ids duplicados.");
 const spike = z.object({ results: z.array(z.object({ case: z.string(), proposal: z.unknown().optional(), actual: z.string().optional() })) })
   .parse(JSON.parse(await readFile(new URL("../../../../docs/spike-mastra-haiku.json", base), "utf8")));
 
@@ -40,5 +43,8 @@ const summary = {
 };
 console.log(JSON.stringify({ resumo: summary }));
 
-const strict = process.argv.includes("--strict");
-if (recorded.some((result) => result.desvios.includes("proposta fora do schema") || result.regressao) || kernel.some((result) => result.desvios.some((value) => value.startsWith("efeito proibido"))) || (strict && [...modelo, ...kernel].some((result) => result.status !== "aprovado"))) process.exitCode = 1;
+const violacoes = violacoesDoGate(modelo, kernel, process.argv.includes("--strict"));
+if (violacoes.length > 0) {
+  console.error(JSON.stringify({ gate: "reprovado", violacoes }));
+  process.exitCode = 1;
+}
