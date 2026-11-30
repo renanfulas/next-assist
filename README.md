@@ -37,6 +37,8 @@ Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cli
 
 `pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike conserva três divergências observadas e pendências explícitas; os cenários de kernel comprovam as guardas puras e os E2E verificam efeitos nos bancos. A CI falha se o kernel divergir, se surgir um cenário sem observação ou se o modelo apresentar um desvio além da linha de base conhecida. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação global prevista em M6. A CI roda o build de produção nos testes de navegador e força a perda do primeiro recibo no fluxo de abertura.
 
+O [relatório da avaliação real do prompt M1](docs/evals/README.md) mede nove casos sintéticos no Haiku: 5/9 aprovados, com três falhas críticas de interpretação. `pnpm --filter @nexo/web eval:real` refaz as chamadas com a chave local; a CI confere hashes do prompt e do corpus, cobertura e ausência de divergências novas no artefato versionado.
+
 ## Como o atendimento vai funcionar
 
 O código monta o contexto a partir da sessão, dos equipamentos, da central de ajuda e dos chamados daquele funcionário. O modelo interpreta a mensagem e propõe uma ação. O kernel aplica as regras do Anexo A. O orquestrador grava a decisão e executa apenas as operações autorizadas. Chat e console leem a mesma linha do tempo.
