@@ -69,6 +69,9 @@ test("mostra descarte e separa proposta, decisão e replay sem escrita", async (
   await expect(page.locator(".decision-card p").filter({ hasText: "Proposta do modelo" })).toContainText("responder");
   await expect(page.locator(".decision-card p").filter({ hasText: "Decisão do kernel" })).toContainText("rascunho");
   const antes = await db.query("SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes", [conversaId]);
+  const detalhe = await page.request.get(`/api/decisoes/${encodeURIComponent(turnoId)}`);
+  expect(detalhe.status()).toBe(200);
+  expect((await detalhe.json()).registro.turnoId).toBe(turnoId);
   await page.getByRole("button", { name: "Raio-X" }).click();
   await expect(page.getByText("Decisão reproduzida")).toBeVisible();
   const depois = await db.query("SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes", [conversaId]);
@@ -83,4 +86,6 @@ test("outro funcionário não acessa replay da decisão", async ({ page }) => {
   await expect(page.getByText(outroEmail)).toBeVisible();
   const resposta = await page.request.get(`/api/decisoes/${encodeURIComponent(turnoId)}/replay`);
   expect(resposta.status()).toBe(404);
+  const detalhe = await page.request.get(`/api/decisoes/${encodeURIComponent(turnoId)}`);
+  expect(detalhe.status()).toBe(404);
 });

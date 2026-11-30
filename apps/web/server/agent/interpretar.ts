@@ -2,6 +2,7 @@ import { Agent } from "@mastra/core/agent";
 import { PropostaSchema, type Chamado, type EstadoConversa, type Proposta } from "@nexo/shared";
 
 export const VERSAO_PROMPT = "m1-interprete-v2";
+export const VERSAO_CONTEXTO_INTERPRETE = "m2-equipamentos-v1";
 const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
 export const MODELO_INTERPRETE = model;
 export const MAX_OUTPUT_TOKENS = 1600 as const;
@@ -27,9 +28,9 @@ const agent = new Agent({
 
 export type Interpretacao = { proposta: Proposta; modelo: string; tokensEntrada: number; tokensSaida: number; duracaoMs: number };
 
-export async function interpretar(entrada: { clienteId: string; texto: string }, estado: EstadoConversa, artigos: readonly { id: string; titulo: string; corpo: string; aplicaA: unknown }[], chamados: readonly Chamado[]): Promise<Interpretacao> {
+export async function interpretar(entrada: { clienteId: string; texto: string }, estado: EstadoConversa, artigos: readonly { id: string; titulo: string; corpo: string; aplicaA: unknown; aplicabilidade?: "compativel" | "incompativel" | "indefinida"; motivoAplicabilidade?: string }[], chamados: readonly Chamado[], equipamentos: readonly { id: string; tipo: string; modelo: string; sistema: string }[] = []): Promise<Interpretacao> {
   const started = performance.now();
-  const context = { artigos, chamados, rascunho: estado.rascunho, mensagem: { mensagemId: entrada.clienteId, autor: "funcionario", texto: entrada.texto } };
+  const context = { artigos, equipamentos, chamados, rascunho: estado.rascunho, mensagem: { mensagemId: entrada.clienteId, autor: "funcionario", texto: entrada.texto } };
   const response = await agent.generate(JSON.stringify(context), { structuredOutput: { schema: PropostaSchema }, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } });
   return {
     proposta: PropostaSchema.parse(response.object),
