@@ -4,7 +4,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M1 implementado; primeira fatia de M2 integrada.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. O fluxo de confirmação duplicada, recibo recuperado, isolamento entre donos e bloqueio de edição durante envio passou no navegador e nos dois bancos locais. O chat agora expõe proposta, decisão, descarte e replay por turno. Uma execução real com o modelo produziu rascunho de prioridade Alta e um único INC após duas confirmações. O [spike inicial](docs/spike-mastra-haiku.json) registra divergências semânticas que permanecem visíveis na suíte de evals.
+**Estado atual — M0, M1 e M2 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. O fluxo de confirmação duplicada, recibo recuperado, isolamento entre donos e bloqueio de edição durante envio passou no navegador e nos dois bancos locais. A sprint M2 acrescentou contexto do equipamento autenticado, descarte do artigo incompatível, progresso ao vivo, cartão e Raio-X da decisão, segurança heurística, contrafactuais e replay somente de leitura. O [spike inicial](docs/spike-mastra-haiku.json) permanece como histórico; a [avaliação real atual](docs/evals/README.md) mede o prompt M2.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -33,13 +33,13 @@ A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/pront
 
 O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. O seed do serviço cria seus chamados de demonstração. Podem ser repetidos sem redefinir conversas existentes. Use os e-mails `nome@nexo.local` com qualquer senha não vazia no login de demonstração.
 
-As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` já estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. A rota somente de leitura `/api/decisoes/{turnoId}/replay` compara a decisão registrada ao kernel atual e só responde ao dono autenticado. O navegador nunca envia o id do dono do chamado.
+As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` já estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. `/api/decisoes/{turnoId}` lê o registro completo e `/api/decisoes/{turnoId}/replay` compara a decisão registrada ao kernel atual. Ambas são somente de leitura e restritas ao dono autenticado. O navegador nunca envia o id do dono do chamado.
 
 Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cliques da mesma revisão geram uma operação e um INC. `pnpm e2e` executa os fluxos no Chrome, incluindo recibo após recarregar, isolamento entre funcionários e o cartão de transparência com replay sem novas operações ou eventos. `pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts` cobre revisão obsoleta, rascunho incompleto e isolamento da chave idempotente. `pnpm exec playwright test --config apps/web/server/evals/playwright-pendente.config.ts` isola um legado indisponível e verifica que editar durante um envio pendente não cria outro INC. As suítes criam contas temporárias e as removem ao terminar. A falha configurável `TICKETS_DROP_FIRST_RESPONSE=true` no processo do legado permite verificar a recuperação da resposta perdida.
 
-`pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike conserva três divergências observadas e pendências explícitas; os cenários de kernel comprovam as guardas puras e os E2E verificam efeitos nos bancos. A CI falha se o kernel divergir, se surgir um cenário sem observação ou se o modelo apresentar um desvio além da linha de base conhecida. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação global prevista em M6. A CI roda o build de produção nos testes de navegador e força a perda do primeiro recibo no fluxo de abertura.
+`pnpm eval` executa os cenários gravados sem chamar o modelo. Os nove cenários do intérprete com contexto equivalente ao corpus real atual foram aprovados; cinco ainda aguardam amostra equivalente. Dez cenários do kernel têm observação aprovada e dois efeitos de integração são verificados pelos E2E com PostgreSQL. A CI reprova novo cenário sem observação, divergência do kernel ou desvio observado no artefato real atual. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação global prevista em M6. A CI roda o build de produção nos testes de navegador e força a perda do primeiro recibo no fluxo de abertura.
 
-O [relatório da avaliação real do prompt M1](docs/evals/README.md) mede nove casos sintéticos no Haiku: 5/9 aprovados, com três falhas críticas de interpretação. `pnpm --filter @nexo/web eval:real` refaz as chamadas com a chave local; a CI confere hashes do prompt e do corpus, cobertura e ausência de divergências novas no artefato versionado.
+O [relatório da avaliação real do prompt M2](docs/evals/README.md) registra **10/10 casos sintéticos aprovados, incluindo 7/7 críticos**, em uma chamada por caso. O resultado anterior, 5/9, permanece disponível para comparação. `pnpm --filter @nexo/web eval:real` refaz as chamadas com a chave local; a CI confere hashes do prompt e do corpus, cobertura e ausência de desvios no artefato versionado. Uma amostra por caso não mede variabilidade entre chamadas.
 
 ## Como o atendimento vai funcionar
 
@@ -67,7 +67,7 @@ flowchart LR
 
 No cenário de Bruno, o artigo do erro 809 se aplica ao Windows 10, mas o equipamento cadastrado usa Windows 11. A etiqueta mostrará qual fonte foi consultada. O cartão “Por quê?” explicará o descarte e a regra de prioridade. O Raio-X mostrará a evidência, o que foi interpretação do modelo, o que o kernel decidiu e, depois da confirmação, o resultado do serviço de chamados.
 
-A primeira fatia mostra a confiança informada pelo modelo, proposta, ação do kernel, regras, descartes, correções e o recibo quando recebido. O replay usa dados e relógio registrados para comparar ação, regras, estado e operação prevista sem rede nem escrita; registros anteriores sem contexto completo ou de outra versão são indicados como indisponíveis. Ainda faltam fatores calibrados de confiança, contrafactuais, evidências destacadas na mensagem e o Raio-X lateral completo do M2.
+O cartão e o Raio-X mostram a proposta, a ação do kernel, regras, descartes, correções, evidências verificadas, consultas com duração e o recibo quando recebido. O painel apresenta um **indicador heurístico** de segurança com seus componentes e contrafactuais determinísticos da prioridade; esse indicador ainda não é uma probabilidade calibrada nem substitui as regras do kernel. O replay usa dados e relógio registrados para comparar ação, regras, estado e operação prevista sem rede nem escrita; registros antigos sem contexto completo ou de outra versão são indicados como indisponíveis. O [relato da sprint M2](docs/sprints/m2-transparencia.md) descreve entregas e limites.
 
 ## Roteiro de demonstração previsto
 
@@ -90,7 +90,7 @@ No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, f
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. Duração: 2,8–9,2 s, sem cache; os tokens estão no artefato. O kernel bloqueia ações inseguras. Depois da suíte de evals, o prompt foi ajustado para distinguir pedido de abertura de pedido humano. |
+| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. O prompt M2 atingiu 10/10 em casos sintéticos, uma chamada por caso. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras e cenários para medir estabilidade. |
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 

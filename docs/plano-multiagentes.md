@@ -2,7 +2,9 @@
 
 O primeiro resultado demonstrável será Bruno confirmar um rascunho de VPN, perder a conexão depois da criação e recuperar um único INC. Os agentes entregam primeiro as partes necessárias para esse cenário. As prioridades seguintes vêm dos [marcos técnicos](plano-tecnico.md#marcos). As regras de contribuição estão no [AGENTS.md](../AGENTS.md).
 
-**Base M0 pronta para A–D:** importar os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples`. As [quatro propostas reais do spike](spike-mastra-haiku.json) entram no primeiro incremento de D. O JSON foi válido em todos os casos, mas as ações de Windows 11 e negação divergiram; A e o integrador devem tratar obrigatórios e consentimento como bloqueios do kernel. O prompt fica estável até o runner de evals medir a linha de base.
+**Situação atual:** M0 e M1 estão integrados; A, C e D entregaram a [sprint M2](sprints/m2-transparencia.md), e o integrador conectou contexto, kernel, projeção, API e E2E. B não precisou mudar o serviço de chamados no M2. O corpus real vigente passou em 10/10 casos sintéticos numa execução por caso; há cenários gravados ainda sem amostra equivalente. A próxima distribuição é M3, após os gates e a integração do M2 em `main`.
+
+**Base M0 usada pelas trilhas A–D:** os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples` permanecem congelados. As [quatro propostas reais do spike](spike-mastra-haiku.json) registram a linha de base histórica: JSON válido em todos os casos, com divergências de Windows 11 e negação. O kernel trata obrigatórios e consentimento como bloqueios; o prompt atual é medido pelo corpus real M2.
 
 ## Sequência e dependências
 
@@ -56,6 +58,17 @@ O responsável pelo M0 integra e responde pelo kernel, turno, adaptador do model
 | M5 · atendimento humano | A motivos, B sincronização, C console, D casos de pausa | Rodar funcionário e analista em duas abas. Testar pedido sem chamado, falha na sincronização, disputa entre analistas (um vencedor e um 409), devolução e encerramento. Entregar status nas sequências 2, 1 e 1, conferir estado final e recibos. Terceiro Playwright verde. |
 | M6 · regras e avaliação real | A regras restantes, B reabertura, C estados associados, D suíte completa | Exercitar artigo que resolve, complemento, reabertura, escopo e confiança. Registrar ≥ 90% global e zero falhas críticas para aprovar; se falhar, corrigir e repetir. |
 | M7 · entrega | Incrementos integrados M1–M6 | Repetir instalação e os três fluxos em checkout limpo. Publicar comandos e métricas reais no README. Se houver deploy, verificar backup e restauração dos dois bancos. Presença, digitação e deploy são os primeiros itens adiáveis. |
+
+### Próxima distribuição: M3
+
+| Responsável | Entrega delimitada | Aceite antes da integração |
+|---|---|---|
+| C · interface | Ajustar login, chat, edição de rascunho e perfil ao protótipo; opções rápidas, limite de 30 e estados vazio, carregando, erro e reconexão. Trabalhar em `apps/web/app/` (exceto `api/`) e `apps/web/components/`. | Capturas desktop e mobile comparadas às telas de referência; navegação por teclado; testes dos estados reais da tela. |
+| D · avaliações | Criar cenários de regressão da edição, confirmação obsoleta, limite e opções rápidas em `apps/web/server/evals/`, com resultado observado e efeitos proibidos. | Runner gravado e gate verde; se o prompt ou contexto mudar, produzir nova avaliação real versionada. |
+| Integrador | Ligar as interações de C às APIs e ao estado persistido em `server/turno/`, `app/api/` e E2E; garantir que editar invalide a revisão vista e que o limite conte só mensagens digitadas. | E2E em build de produção com PostgreSQL real, incluindo recarga, revisão antiga e erro; lint, tipos, testes e CI verdes. |
+| A e B | Sem mudança planejada em M3; apoiar apenas se surgir um caso reproduzível que exija regra de domínio ou contrato do legado. | Teste da regra ou do contrato no mesmo commit, sem alterar pastas de outra trilha. |
+
+O integrador parte do M2 já integrado em `main`, distribui branches independentes e recebe C e D por commits pequenos. Mantém `packages/shared`, CI, README e decisões sob um único dono. Uma necessidade de novo contrato é proposta com exemplo mínimo e integrada separadamente antes do trabalho dependente, conforme as regras do paralelo.
 
 ## Passagem entre agentes
 

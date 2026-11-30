@@ -56,6 +56,14 @@ No console, o mesmo Raio-X aparece no motivo da transferência ("Agent pediu aju
 - **Confiança:** o painel explica os componentes de um indicador heurístico. Os evals verificam se a interpretação corresponde ao sentido da mensagem, inclusive negações. A presença de uma citação só comprova sua origem.
 - **Privado:** o registro do turno é visível só para o dono e para analistas.
 
+### Implementação da transparência no M2
+
+O contexto consulta os equipamentos pelo dono da sessão antes de chamar o intérprete. Se o único sistema conhecido é Windows 11, o artigo do erro VPN 809 restrito a Windows 10 é descartado pelo código, com motivo e origem no registro. Uma menção conflitante na mensagem torna a aplicabilidade indeterminada, sem presumir qual sistema está em uso. O prompt não pode recomendar passos de um artigo incompatível. A proposta do modelo não inicia rascunho por si só: o kernel exige pedido explícito de abertura ou um rascunho já existente.
+
+Cada etapa consultada gera evento de progresso com cursor próprio, publicado pelo SSE enquanto o turno acontece. O estado de progresso some da projeção quando o turno termina. O Registro de Decisão separa proposta, decisão, operação pendente e recibo; a projeção associa o recibo pelo identificador da operação, mesmo quando a versão da conversa avançou. A leitura do registro completo e o replay exigem a sessão do dono.
+
+O indicador de segurança do M2 é uma conta heurística com fatores expostos, sem calibração estatística; ele informa o painel, mas não autoriza escrita nem aciona por si só a transferência por baixa confiança. Essa política permanece no M6, com cenários próprios. Os contrafactuais da prioridade são calculados pelo domínio com o mesmo calendário da decisão.
+
 ## Processos
 
 | Processo | Papel |
