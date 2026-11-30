@@ -8,6 +8,7 @@ export type AppOptions = {
   pool: Pool;
   serviceToken: string;
   afterCreateCommit?: (chave: string) => Promise<void>;
+  failReads?: boolean;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,7 +20,7 @@ function tokenValido(recebido: string | undefined, esperado: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function createApp({ pool, serviceToken, afterCreateCommit }: AppOptions): Hono {
+export function createApp({ pool, serviceToken, afterCreateCommit, failReads = false }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/saude", (context) => context.json({ estado: "online" }));
@@ -49,6 +50,7 @@ export function createApp({ pool, serviceToken, afterCreateCommit }: AppOptions)
     const donoId = context.req.query("dono")?.trim();
     if (!donoId) return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Dono obrigatório." } }, 400);
     try {
+      if (failReads) throw new Error("Falha de leitura configurada para demonstração.");
       return context.json({ chamados: await listarChamados(pool, donoId) });
     } catch {
       return context.json({ erro: { codigo: "BANCO_INDISPONIVEL", mensagem: "Consulta indisponível." } }, 503);
@@ -59,6 +61,7 @@ export function createApp({ pool, serviceToken, afterCreateCommit }: AppOptions)
     const donoId = context.req.query("dono")?.trim();
     if (!donoId) return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Dono obrigatório." } }, 400);
     try {
+      if (failReads) throw new Error("Falha de leitura configurada para demonstração.");
       const chamado = await obterChamado(pool, context.req.param("numero"), donoId);
       if (!chamado) return context.json({ erro: { codigo: "NAO_ENCONTRADO", mensagem: "Chamado não encontrado." } }, 404);
       return context.json({ chamado });

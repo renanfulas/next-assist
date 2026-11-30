@@ -26,6 +26,7 @@ let dropFirstResponse = process.env.TICKETS_DROP_FIRST_RESPONSE === "true";
 const app = createApp({
   pool,
   serviceToken,
+  failReads: process.env.TICKETS_FAIL_READS === "true",
   afterCreateCommit: async () => {
     if (dropFirstResponse) {
       dropFirstResponse = false;
