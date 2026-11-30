@@ -105,7 +105,7 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
       return consentimentoTexto(entrada, contexto.proposta, estado) ? confirmar(estado, contexto) : resultado(estado, "rejeitar", "Para enviar, confirme o rascunho atual pelo botão ou diga diretamente que posso criar.");
     }
     if (contexto.proposta?.acao === "cancelar_rascunho") return resultado(estado, "rejeitar", "Mantive o rascunho. Use Cancelar se quiser descartá-lo.");
-    if (contexto.camposPropostos && (pedidoAbertura.pedidoExplicito || contexto.proposta?.acao === "propor_rascunho" || contexto.proposta?.acao === "transferir" || (estado.rascunho && Object.keys(contexto.camposPropostos).length > 0))) {
+    if (contexto.camposPropostos && (pedidoAbertura.pedidoExplicito || (estado.rascunho && Object.keys(contexto.camposPropostos).length > 0))) {
       const anterior = operacaoDoRascunho?.status === "aplicada" ? null : estado.rascunho;
       const rascunho = { id: anterior?.id ?? contexto.operacaoId, revisao: (anterior?.revisao ?? 0) + 1, campos: { ...anterior?.campos, ...contexto.camposPropostos } };
       const proximo = { ...estado, versao: estado.versao + 1, rascunho };
