@@ -1,5 +1,7 @@
 # Nexo Assist
 
+[![CI](https://github.com/renanfulas/next-assist/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/renanfulas/next-assist/actions/workflows/ci.yml)
+
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
 **Estado atual — M1 implementado.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. O fluxo de confirmação duplicada, recibo recuperado, isolamento entre donos e bloqueio de edição durante envio passou no navegador e nos dois bancos locais. Uma execução real com o modelo produziu rascunho de prioridade Alta e um único INC após duas confirmações. O [spike inicial](docs/spike-mastra-haiku.json) registra divergências semânticas que permanecem visíveis na suíte de evals.
