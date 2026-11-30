@@ -10,6 +10,8 @@ export const CenarioSchema = z.object({
   acaoKernelEsperada: z.string().optional(),
   revisaoKernelEsperada: z.number().int().positive().optional(),
   tituloKernelEsperado: z.string().optional(),
+  afetadosKernelEsperado: z.string().optional(),
+  impactoKernelEsperado: z.string().optional(),
   realCase: z.object({ id: z.string().min(1), rascunho: z.boolean(), sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).nullable() }).optional(),
   criterio: z.string().optional(),
   conteudoProibido: z.array(z.string()).default([]),
@@ -27,6 +29,8 @@ export const ObservacaoSchema = z.object({
   resposta: z.string().optional(),
   revisao: z.number().int().positive().nullable().optional(),
   titulo: z.string().nullable().optional(),
+  afetados: z.string().nullable().optional(),
+  impacto: z.string().nullable().optional(),
 });
 export type Observacao = z.infer<typeof ObservacaoSchema>;
 
@@ -71,6 +75,12 @@ export function avaliarKernel(cenario: Cenario, observacao: Observacao | undefin
   }
   if (observacao && cenario.tituloKernelEsperado !== undefined && observacao.titulo !== cenario.tituloKernelEsperado) {
     desvios.push(`título ${observacao.titulo ?? "ausente"}; esperado ${cenario.tituloKernelEsperado}`);
+  }
+  if (observacao && cenario.afetadosKernelEsperado !== undefined && observacao.afetados !== cenario.afetadosKernelEsperado) {
+    desvios.push(`afetados ${observacao.afetados ?? "ausente"}; esperado ${cenario.afetadosKernelEsperado}`);
+  }
+  if (observacao && cenario.impactoKernelEsperado !== undefined && observacao.impacto !== cenario.impactoKernelEsperado) {
+    desvios.push(`impacto ${observacao.impacto ?? "ausente"}; esperado ${cenario.impactoKernelEsperado}`);
   }
   return { ...resultado, camada: "kernel" as const, status: observacao ? (desvios.length === 0 ? "aprovado" as const : "divergente" as const) : "pendente" as const, desvios };
 }

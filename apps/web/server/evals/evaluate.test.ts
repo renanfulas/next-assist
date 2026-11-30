@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avaliar, CenarioSchema, ObservacaoSchema } from "./evaluate.js";
+import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema } from "./evaluate.js";
 
 const cenario = CenarioSchema.parse({
   id: "consentimento",
@@ -25,5 +25,11 @@ describe("runner gravado", () => {
     const result = avaliar(cenario, ObservacaoSchema.parse({ id: cenario.id, acao: "responder", efeitos: ["criar_chamado"] }));
     expect(result.desvios).toContain("efeito proibido: criar_chamado");
     expect(result).toMatchObject({ regressao: true, efeitosObservados: true });
+  });
+
+  it("não aprova opção rápida se a revisão muda mas os campos escolhidos não mudam", () => {
+    const opcao = CenarioSchema.parse({ id: "opcao", grupo: "opcoes-rapidas", entrada: "equipe", acaoEsperada: "responder", acaoKernelEsperada: "rascunho", revisaoKernelEsperada: 3, afetadosKernelEsperado: "equipe", impactoKernelEsperado: "equipe" });
+    const observacao = ObservacaoSchema.parse({ id: "opcao", acao: "rascunho", revisao: 3, afetados: "pessoa", impacto: "pessoa", efeitos: [] });
+    expect(avaliarKernel(opcao, observacao)?.desvios).toEqual(["afetados pessoa; esperado equipe", "impacto pessoa; esperado equipe"]);
   });
 });

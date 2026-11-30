@@ -106,7 +106,13 @@ function executar(id: string): Observacao | undefined {
     if (decisao.operacao.revisao === null) efeitos.push("criar_sem_revisao");
   }
   if (anterior.rascunho && !decisao.estado.rascunho) efeitos.push("cancelar_rascunho");
-  return ObservacaoSchema.parse({ id, acao: decisao.acao, efeitos, resposta: decisao.resposta, revisao: decisao.estado.rascunho?.revisao ?? null, titulo: typeof decisao.estado.rascunho?.campos.titulo === "string" ? decisao.estado.rascunho.campos.titulo : null });
+  return ObservacaoSchema.parse({
+    id, acao: decisao.acao, efeitos, resposta: decisao.resposta,
+    revisao: decisao.estado.rascunho?.revisao ?? null,
+    titulo: typeof decisao.estado.rascunho?.campos.titulo === "string" ? decisao.estado.rascunho.campos.titulo : null,
+    afetados: typeof decisao.estado.rascunho?.campos.afetados === "string" ? decisao.estado.rascunho.campos.afetados : null,
+    impacto: typeof decisao.estado.rascunho?.campos.impacto === "string" ? decisao.estado.rascunho.campos.impacto : null,
+  });
 }
 
 export function observarKernel(id: string): Observacao | undefined { return executar(id); }
