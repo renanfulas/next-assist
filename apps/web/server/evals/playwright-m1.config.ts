@@ -4,7 +4,7 @@ try { process.loadEnvFile(".env"); } catch (error) { if (!(error instanceof Erro
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "**/*.pw.ts",
+  testMatch: "**/m1-limites.pw.ts",
   timeout: 45_000,
   expect: { timeout: 15_000 },
   workers: 1,
