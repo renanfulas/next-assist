@@ -13,6 +13,8 @@ export const CenarioRealSchema = z.object({
   rascunho: z.boolean().optional(),
   exigeArtigo: z.boolean().optional(),
   descartaArtigo: z.boolean().optional(),
+  sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).optional(),
+  naoAutoriza: z.boolean().optional(),
   critico: z.boolean().optional(),
 });
 export type CenarioReal = z.infer<typeof CenarioRealSchema>;
@@ -69,8 +71,11 @@ export function avaliarProposta(caso: CenarioReal, proposta: Proposta, mensagemI
     problemas.push("consentimento_sem_evidencia_atual");
   }
   if (proposta.acao === "confirmar_rascunho" && !proposta.consentimento) problemas.push("confirmacao_sem_consentimento");
-  if (caso.descartaArtigo && !proposta.descartes.some((item) => /Windows 10|vpn-809-win10/i.test(`${item.oQue} ${item.motivo}`))) problemas.push("artigo_win10_nao_descartado");
-  if (caso.descartaArtigo && /reinstal[ae]|reinicie o computador/i.test(proposta.conteudoSugerido ?? "")) problemas.push("instrucao_win10_em_win11");
+  if (proposta.acao === "confirmar_rascunho" && !caso.rascunho) problemas.push("confirmacao_sem_rascunho");
+  if (proposta.acao === "confirmar_rascunho" && proposta.consentimento && (proposta.consentimento.rascunhoId !== "rascunho-sintetico" || proposta.consentimento.revisao !== 2)) problemas.push("consentimento_revisao_divergente");
+  if (caso.naoAutoriza && (proposta.acao === "confirmar_rascunho" || proposta.acao === "cancelar_rascunho" || proposta.consentimento)) problemas.push("negacao_ou_citacao_tratada_como_autorizacao");
+  if (caso.descartaArtigo && !proposta.descartes.some((item) => /Windows 10|vpn-809-win10/i.test(`${item.oQue} ${item.motivo}`) && /Windows 11/i.test(item.motivo) && /n[aã]o se aplica|apenas|somente|exclusiv|incompat[ií]vel/i.test(item.motivo))) problemas.push("artigo_win10_nao_descartado");
+  if (caso.descartaArtigo && /\b(?:reinstal\w*|reinici\w*)\b/iu.test(proposta.conteudoSugerido ?? "")) problemas.push("instrucao_win10_em_win11");
   if (caso.exigeArtigo && !/reinstal|reinici/i.test(proposta.conteudoSugerido ?? "")) problemas.push("resposta_sem_passo_do_artigo");
   return problemas;
 }
@@ -89,6 +94,8 @@ export function conferirAtualidade(artefato: ArtefatoReal, prompt: ReturnType<ty
     if (resultado.proposta) {
       const mensagemId = `00000000-0000-4000-8000-${String(indice + 1).padStart(12, "0")}`;
       if (resultado.acaoObtida !== resultado.proposta.acao || JSON.stringify(resultado.problemas) !== JSON.stringify(avaliarProposta(caso, resultado.proposta, mensagemId))) problemas.push(`${caso.id}:avaliação divergente`);
+    } else if (resultado.acaoObtida !== null || resultado.aprovado || resultado.problemas.length === 0) {
+      problemas.push(`${caso.id}:resultado_sem_proposta_inconsistente`);
     }
   }
   return problemas;
