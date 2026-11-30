@@ -2,7 +2,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M1 em validação na branch `m1/integracao`.** M0 está no `main`. A branch integra domínio, serviço de chamados, chat, kernel, turnos duráveis e evals. O fluxo de confirmação duplicada, recibo recuperado e isolamento passou no navegador e nos dois bancos locais; a CI da branch e a validação com modelo real ainda determinam o merge. O [spike inicial](docs/spike-mastra-haiku.json) registra divergências do modelo que o kernel deve conter.
+**Estado atual — M1 implementado.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. O fluxo de confirmação duplicada, recibo recuperado, isolamento entre donos e bloqueio de edição durante envio passou no navegador e nos dois bancos locais. Uma execução real com o modelo produziu rascunho de prioridade Alta e um único INC após duas confirmações. O [spike inicial](docs/spike-mastra-haiku.json) registra divergências semânticas que permanecem visíveis na suíte de evals.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -55,7 +55,7 @@ flowchart LR
 ```
 
 - **Abrir ou complementar.** O funcionário confere título, descrição, tipo, categoria, prioridade e afetados. O mesmo problema em aberto gera rascunho de atualização. Se houver dúvida entre chamados, o funcionário identifica o correto. Editar o rascunho exige confirmar a nova revisão.
-- **Recuperar um envio.** Se o serviço criar o chamado e a resposta se perder, o chat mostrará “verificando o envio”. A retomada usa a mesma operação, recupera o número e publica uma única confirmação.
+- **Recuperar um envio.** Se o serviço criar o chamado e a resposta se perder, o chat mostrará “verificando o envio”. Ao reabrir a conversa, o servidor retoma a mesma operação, recupera o número e publica uma única confirmação.
 - **Consultar e transferir.** Ao selecionar um chamado vencido, o funcionário vê o prazo original e o encaminhamento automático a N2. A previsão de atendimento conta do encaminhamento. Um pedido explícito também transfere a conversa, mesmo antes de existir chamado. O agent pausa desde a entrada na fila até a devolução pelo analista.
 - **Voltar outro dia.** A conversa, o rascunho, as operações pendentes e o estado de atendimento serão persistidos. O analista poderá assumir, devolver com nota ou encerrar o atendimento.
 
