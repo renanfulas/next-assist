@@ -120,7 +120,24 @@ function campoCanonico(campo: string): "problema" | "titulo" | "descricao" | "ti
   if (["tipo", "tipo chamado"].includes(chave)) return "tipo";
   if (["categoria"].includes(chave)) return "categoria";
   if (["impacto", "afetados", "pessoas afetadas", "quem e afetado"].includes(chave)) return "impacto";
-  if (["urgencia", "bloqueio", "compromisso"].includes(chave)) return "urgencia";
+  if (["urgencia", "bloqueio", "compromisso", "impacto no trabalho"].includes(chave)) return "urgencia";
+  return null;
+}
+
+function valorDeImpacto(valor: string): Impacto | null {
+  const texto = normalizar(valor);
+  if (["pessoa", "apenas o funcionario", "so o funcionario", "individual", "somente eu", "so eu"].includes(texto)) return "pessoa";
+  if (["equipe", "time", "setor", "departamento"].includes(texto)) return "equipe";
+  if (["empresa", "empresa inteira", "toda a empresa"].includes(texto)) return "empresa";
+  return null;
+}
+
+function valorDeUrgencia(valor: string): Urgencia | null {
+  const texto = normalizar(valor);
+  if (["parado", "impossibilidade de trabalhar", "nao consigo trabalhar", "impedido de trabalhar"].includes(texto)) return "parado";
+  if (["compromisso hoje", "compromisso no mesmo dia", "compromisso_hoje"].includes(texto)) return "compromisso_hoje";
+  if (["com alternativa", "com_alternativa", "ha alternativa"].includes(texto)) return "com_alternativa";
+  if (["sem urgencia", "sem_urgencia", "sem pressa"].includes(texto)) return "sem_urgencia";
   return null;
 }
 
@@ -161,13 +178,13 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
       }
     } else if (campo === "impacto") {
       const impacto = extrairImpacto(texto);
-      if (impacto && impacto === extrairImpacto(trecho) && normalizar(impacto) === normalizar(dado.valor)) {
+      if (impacto && impacto === extrairImpacto(trecho) && impacto === valorDeImpacto(dado.valor)) {
         impactos.add(impacto);
         aceito = true;
       }
     } else if (campo === "urgencia") {
       const urgencia = extrairUrgencia(texto);
-      if (urgencia && urgencia === extrairUrgencia(trecho) && normalizar(urgencia) === normalizar(dado.valor)) {
+      if (urgencia && urgencia === extrairUrgencia(trecho) && urgencia === valorDeUrgencia(dado.valor)) {
         urgencias.add(urgencia);
         aceito = true;
       }
@@ -186,6 +203,29 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
   }
   if (urgencias.size === 1) resultado.urgencia = [...urgencias][0]!;
   else if (urgencias.size > 1) resultado.rejeitados.push({ campo: "urgencia", motivo: "dados_conflitantes" });
+
+  // Só uma citação conferida pode liberar o uso do texto completo autenticado.
+  // Tipo, categoria, título e descrição mínimos vêm do texto, não dos nomes ou valores livres do modelo.
+  const idsVerificados = new Set(resultado.verificados.map((item) => item.mensagemId));
+  const mensagensApoiadas = mensagens.filter((mensagem) => idsVerificados.has(mensagem.id) && mensagem.autor === "funcionario");
+  const tipos = new Set(mensagensApoiadas.map((mensagem) => extrairTipo(normalizar(mensagem.texto))).filter((tipo) => tipo !== null));
+  const categorias = new Set(mensagensApoiadas.map((mensagem) => extrairCategoria(normalizar(mensagem.texto))).filter((categoria) => categoria !== null));
+  if (tipos.size === 1) resultado.campos.tipo = [...tipos][0]!;
+  else if (tipos.size > 1) {
+    delete resultado.campos.tipo;
+    resultado.rejeitados.push({ campo: "tipo", motivo: "dados_conflitantes" });
+  }
+  if (categorias.size === 1) resultado.campos.categoria = [...categorias][0]!;
+  else if (categorias.size > 1) {
+    delete resultado.campos.categoria;
+    resultado.rejeitados.push({ campo: "categoria", motivo: "dados_conflitantes" });
+  }
+  const mensagemDoProblema = mensagensApoiadas.find((mensagem) => extrairTipo(normalizar(mensagem.texto)) && extrairCategoria(normalizar(mensagem.texto)));
+  if (mensagemDoProblema && tipos.size === 1 && categorias.size === 1) {
+    const titulo = mensagemDoProblema.texto.trim().split(/[.!?]/)[0]?.trim();
+    if (titulo) resultado.campos.titulo ??= titulo.slice(0, 120);
+    resultado.campos.descricao ??= mensagemDoProblema.texto.trim();
+  }
   if (resultado.impacto && resultado.urgencia) {
     resultado.classificacao = classificarPrioridade(resultado.impacto, resultado.urgencia);
   }

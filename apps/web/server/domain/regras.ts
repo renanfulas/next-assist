@@ -45,6 +45,10 @@ export const REGRAS = {
     nome: "Isolamento por funcionário",
     texto: "Só os chamados do funcionário autenticado participam da decisão e podem aparecer na resposta.",
   },
+  "transferencia.pedido-explicito": {
+    nome: "Pedido de atendimento humano",
+    texto: "O funcionário pode pedir diretamente um analista ou atendente; relatar um incidente ou citar esse pedido não equivale a solicitá-lo.",
+  },
 } as const;
 
 export type RegraId = keyof typeof REGRAS;

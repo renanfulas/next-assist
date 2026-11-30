@@ -117,4 +117,34 @@ describe("evidência autenticada", () => {
     expect(resultado.campos.tipo).toBeUndefined();
     expect(resultado.rejeitados).toContainEqual({ campo: "tipo", motivo: "valor_sem_suporte" });
   });
+
+  it("preenche o rascunho mínimo do relato real, mesmo com campos livres do modelo", () => {
+    const relato = {
+      id: "m-1",
+      autor: "funcionario" as const,
+      texto: "Minha VPN dá erro 809 no Windows 11. Só eu estou afetado e não consigo trabalhar. Por favor abra um incidente.",
+    };
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("Sistema operacional", "Windows 11", "Windows 11"),
+      dado("Código de erro", "809", "erro 809"),
+      dado("Pessoas afetadas", "Apenas o funcionário", "Só eu estou afetado"),
+      dado("Impacto no trabalho", "Impossibilidade de trabalhar", "não consigo trabalhar"),
+    ]), [relato]);
+    expect(resultado.campos).toEqual({
+      tipo: "INC",
+      categoria: "Rede e VPN",
+      titulo: "Minha VPN dá erro 809 no Windows 11",
+      descricao: relato.texto,
+      afetados: "pessoa",
+    });
+    expect(resultado.classificacao).toMatchObject({ prioridade: "alta", regraId: "prioridade.alta" });
+    expect(validarRascunho(resultado.campos, resultado.classificacao?.prioridade ?? null).pronto).toBe(true);
+  });
+
+  it("não deriva campos de uma proposta sem nenhuma evidência válida", () => {
+    const relato = { ...mensagem, texto: "Minha VPN dá erro 809 no Windows 11." };
+    const resultado = extrairDadosDaProposta(proposta([dado("Código de erro", "809", "erro 999")]), [relato]);
+    expect(resultado.campos).toEqual({});
+    expect(resultado.classificacao).toBeNull();
+  });
 });
