@@ -77,9 +77,10 @@ Os dois processos de aplicação usam um servidor PostgreSQL. Localmente, o Dock
 
 O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para confirmar por texto, o kernel lê a mensagem atual completa, confere o autor pela sessão e verifica a revisão apresentada. Aceita afirmação inequívoca do próprio funcionário. Negação, fala citada ou nota anterior não são consentimento. Em caso de dúvida, reapresentar o botão Confirmar. “Pode criar, mas troca o título” é um pedido de edição: apresentar a nova revisão e aguardar confirmação. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
 
-Timeout ou queda após o envio deixa o resultado **em verificação**. A retomada na subida e o botão de tentar de novo usam a mesma chave, dono, tipo e conteúdo. Uma resposta definitiva de recusa registra o motivo. A conversa distingue a entrada aceita, a operação autorizada e o recibo do legado. Chat e console consultam esses eventos pelo mesmo identificador.
+Timeout ou queda após o envio deixa o resultado **em verificação**. No M1, a próxima leitura ou entrada da conversa retoma a operação com a mesma chave, dono, tipo e conteúdo; uma varredura automática na subida fica para a evolução operacional. Uma resposta definitiva de recusa registra o motivo. A conversa distingue a entrada aceita, a operação autorizada e o recibo do legado. Chat e console consultam esses eventos pelo mesmo identificador.
 
-SSE: um `EventEmitter` em memória empurra os eventos novos; ao reconectar, o cliente pede
+SSE: um sinal em memória acelera a atualização, e o stream também consulta a linha do tempo no
+PostgreSQL a cada segundo para atravessar módulos separados do Next. Ao reconectar, o cliente pede
 `desde=N` e o servidor lê do banco. Chat e console usam o mesmo endpoint.
 
 ### Disputa pelo atendimento e ordem no legado

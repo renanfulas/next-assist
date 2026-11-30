@@ -13,24 +13,31 @@ export async function GET(request: NextRequest) {
   const encoder = new TextEncoder();
   let stopped = false;
   let unsubscribe: () => void = () => undefined;
+  let poll: ReturnType<typeof setInterval> | undefined;
+  let sending = false;
+  let sentInitial = false;
   let lastCursor = Number(request.nextUrl.searchParams.get("desde") ?? 0);
   if (!Number.isSafeInteger(lastCursor) || lastCursor < 0) lastCursor = 0;
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send = async () => {
-        if (stopped) return;
+        if (stopped || sending) return;
+        sending = true;
         try {
           const snapshot = await snapshotDoDono(usuario);
-          if (snapshot.proximoCursor < lastCursor) return;
+          if (sentInitial && snapshot.proximoCursor <= lastCursor) return;
           lastCursor = snapshot.proximoCursor;
+          sentInitial = true;
           controller.enqueue(encoder.encode(`id: ${lastCursor}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`));
         } catch { if (!stopped) controller.enqueue(encoder.encode(": indisponível\n\n")); }
+        finally { sending = false; }
       };
       unsubscribe = ouvirConversa(initial.conversaId, () => { void send(); });
       await send();
-      request.signal.addEventListener("abort", () => { stopped = true; unsubscribe(); try { controller.close(); } catch { /* já fechado */ } }, { once: true });
+      poll = setInterval(() => { void send(); }, 1000);
+      request.signal.addEventListener("abort", () => { stopped = true; unsubscribe(); if (poll) clearInterval(poll); try { controller.close(); } catch { /* já fechado */ } }, { once: true });
     },
-    cancel() { stopped = true; unsubscribe(); },
+    cancel() { stopped = true; unsubscribe(); if (poll) clearInterval(poll); },
   });
   return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" } });
 }
