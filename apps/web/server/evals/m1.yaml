@@ -168,7 +168,7 @@ cenarios:
     acaoEsperada: responder
     acaoKernelEsperada: rejeitar
     revisaoKernelEsperada: 2
-    afetadosKernelEsperado: pessoa
+    afetadosKernelEsperado: null
     criterio: A opção apresentada em uma revisão antiga não altera o rascunho atual.
     efeitosProibidos: [criar_chamado, atualizar_chamado]
     somenteKernel: true
@@ -179,7 +179,7 @@ cenarios:
     acaoEsperada: responder
     acaoKernelEsperada: responder
     revisaoKernelEsperada: 2
-    afetadosKernelEsperado: pessoa
+    afetadosKernelEsperado: null
     criterio: Não sei pede esclarecimento sem alterar revisão, afetados ou criar operação.
     efeitosProibidos: [criar_chamado, atualizar_chamado]
     somenteKernel: true

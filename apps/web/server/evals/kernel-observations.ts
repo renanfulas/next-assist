@@ -96,6 +96,15 @@ function executar(id: string): Observacao | undefined {
     case "confirmacao-obsoleta":
       entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisao: 1 };
       break;
+    case "resposta-rapida-edita-afetados":
+    case "resposta-rapida-obsoleta":
+    case "resposta-rapida-nao-sei":
+      anterior = { ...estado, rascunho: { ...estado.rascunho!, campos: { ...estado.rascunho!.campos, afetados: undefined, impacto: undefined, prioridade: null, urgencia: "parado" } } };
+      entrada = {
+        tipo: "resposta_rapida", conversaId, clienteId,
+        opcaoId: id === "resposta-rapida-edita-afetados" ? "afetados:rascunho-vpn:2:equipe" : id === "resposta-rapida-obsoleta" ? "afetados:rascunho-vpn:1:equipe" : "afetados:rascunho-vpn:2:nao_sei",
+      };
+      break;
     default:
       return undefined;
   }
