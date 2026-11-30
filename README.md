@@ -81,6 +81,8 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 
 **Critério de entrega:** meta global de pelo menos 90% nos cenários reais e zero falhas críticas nos cenários de privacidade entre donos, confirmação vigente, duplicação e pausa do agent. Os resultados medidos serão publicados por grupo a partir das execuções.
 
+No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, force push e exclusão da branch estão bloqueados, inclusive para administradores. O check roda testes, evals, build e os E2E contra o PostgreSQL real.
+
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
