@@ -2,7 +2,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M0 em andamento.** O workspace, os contratos iniciais, a CI e o PostgreSQL local já estão no repositório. O spike real do modelo ainda não foi executado. Os fluxos de atendimento e as telas serão implementados nos marcos seguintes.
+**Estado atual — M0 concluído localmente.** O workspace, os contratos v1, os exemplos, a CI e o PostgreSQL local estão preparados. O spike real do Mastra + Claude Haiku foi executado; seus resultados e limitações estão em [docs/spike-mastra-haiku.json](docs/spike-mastra-haiku.json). Os fluxos de atendimento e as telas serão implementados nos marcos seguintes.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -21,10 +21,11 @@ Copy-Item .env.example .env
 # Edite os segredos locais em .env
 pnpm install
 pnpm db:setup
+pnpm db:isolation
 pnpm dev
 ```
 
-A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
+A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
 
 ## Como o atendimento vai funcionar
 
@@ -73,7 +74,7 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O M0 comparará as ações esperadas e obtidas em quatro conversas, além da validade do schema, latência e custo. LangGraph.js é a alternativa se o spike inviabilizar Mastra. |
+| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. Duração: 2,8–9,2 s, sem cache; os tokens estão no artefato. O kernel terá de bloquear ações inseguras. A suíte de evals precede qualquer ajuste do prompt. |
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 

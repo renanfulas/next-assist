@@ -2,6 +2,8 @@
 
 O primeiro resultado demonstrável será Bruno confirmar um rascunho de VPN, perder a conexão depois da criação e recuperar um único INC. Os agentes entregam primeiro as partes necessárias para esse cenário. As prioridades seguintes vêm dos [marcos técnicos](plano-tecnico.md#marcos). As regras de contribuição estão no [AGENTS.md](../AGENTS.md).
 
+**Base M0 pronta para A–D:** importar os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples`. As [quatro propostas reais do spike](spike-mastra-haiku.json) entram no primeiro incremento de D. O JSON foi válido em todos os casos, mas as ações de Windows 11 e negação divergiram; A e o integrador devem tratar obrigatórios e consentimento como bloqueios do kernel. O prompt fica estável até o runner de evals medir a linha de base.
+
 ## Sequência e dependências
 
 | Etapa | Quem trabalha | Quando liberar a próxima etapa |

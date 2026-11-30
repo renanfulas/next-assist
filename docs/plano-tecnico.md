@@ -59,13 +59,13 @@ sincronizacoes_status(conversa_id, numero, ultima_sequencia, PRIMARY KEY(convers
 idempotencia(chave PK, dono_id, tipo, hash_requisicao, resposta JSON)
 ```
 
-Usar `timestamptz` para instantes e `jsonb` para as estruturas JSON dos esquemas acima. Cada serviço versiona e aplica suas próprias migrações Drizzle. Os ids de usuário e conversa no legado são referências de contrato entre serviços.
+Usar `timestamptz` para instantes e `jsonb` para as estruturas JSON dos esquemas acima. Cada serviço versiona e aplica suas próprias migrações SQL transacionais; Drizzle fica para o mapeamento das consultas e comandos na implementação. Os ids de usuário e conversa no legado são referências de contrato entre serviços.
 
 ## 3. Contratos
 
 Em M0, `packages/shared` publica os schemas Zod e seus tipos inferidos para entradas, propostas, ações, estado, eventos, operações, recibos, Registro de Decisão e API do legado. Domínio e kernel consomem a parte pura. A UI consome as projeções do servidor.
 
-**Entradas da interface:** `Mensagem{texto}` e `Clique{acao, ...}` (confirmar, editar, cancelar,
+**Entradas da interface:** `Mensagem{texto, revisaoApresentada?}` e `Clique{acao, ...}` (confirmar, editar, cancelar,
 resposta rápida, selecionar chamado, falar com analista), todas com `clienteId`. Confirmar, editar e cancelar identificam rascunho e revisão. Uma edição invalida a confirmação anterior. Para confirmação por texto, a entrada guarda a revisão apresentada ao funcionário e o kernel confere se continua vigente.
 
 **Proposta do modelo (Zod):**
@@ -76,11 +76,12 @@ resposta rápida, selecionar chamado, falar com analista), todas com `clienteId`
     dados: Array<{ campo, valor, evidencia: { mensagemId, autor, trecho } | null }>,
     incertos: string[]
   },
-  descartes: Array<{ o_que, motivo }>,                           // artigos, chamados, ações
+  descartes: Array<{ oQue, motivo }>,                            // artigos, chamados, ações
   sinais:   { confianca: number, motivo: string },
   acao:     Responder | ProporRascunho | ConfirmarRascunho | CancelarRascunho | Transferir | ForaDeEscopo,
   conteudoSugerido?: string,   // orientação informativa; o servidor compõe a resposta após decidir
-  pendencia?: string
+  pendencia?: string,
+  consentimento?: { rascunhoId, revisao, evidencia } // obrigatório para autorização por texto, conferido pelo kernel
 }
 ```
 
@@ -167,6 +168,8 @@ Executar quatro conversas com a integração real e guardar a proposta observada
 | “Quero falar com alguém”, sem chamado | Propor transferência da conversa com resumo, dispensando número de chamado. |
 
 Registrar por caso modelo, versão do prompt, validade do schema, ação esperada e obtida, latência e uso/custo disponível. Reaproveitar as quatro entradas no runner de D. Rever divergências antes do congelamento e preservar os casos para regressão; a taxa global será medida em M6.
+
+**Resultado M0:** [propostas e medições reais](spike-mastra-haiku.json). Mastra 1.86.0 com `claude-haiku-4-5-20251001` retornou 4/4 saídas conformes ao schema, porém 2/4 ações esperadas. Windows 11 virou proposta de rascunho antes de esclarecer afetados; a negação virou cancelamento. O caso Windows 10 acrescentou uma etapa não presente no artigo fornecido. As durações foram 2,8–9,2 s e o provedor não retornou custo monetário; tokens por caso estão no artefato. Manter Mastra como adaptador viável, mas tratar a qualidade e a latência como riscos abertos. A trilha D transforma esses casos em evals e o kernel impede efeitos sem evidência e consentimento vigentes. Ajustes de instruções vêm após a suíte de evals.
 
 ## 8. Interface
 

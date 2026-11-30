@@ -46,5 +46,9 @@ jobs:
           GRANT CONNECT ON DATABASE nexo_atendimento TO nexo_web;
           GRANT CONNECT ON DATABASE nexo_chamados TO nexo_tickets;
           SQL
+      - run: pnpm db:migrate
+      - run: pnpm db:isolation
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: pnpm --filter @nexo/web exec next build

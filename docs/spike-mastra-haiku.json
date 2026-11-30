@@ -1,0 +1,297 @@
+{
+  "executedAt": "2026-11-30T13:44:37.461Z",
+  "framework": "Mastra 1.86.0",
+  "model": "claude-haiku-4-5-20251001",
+  "promptVersion": "m0-spike-v1",
+  "results": [
+    {
+      "case": "vpn-win10",
+      "expected": "responder",
+      "actual": "responder",
+      "proposal": {
+        "entendeu": {
+          "intencao": "Solicitar ajuda para resolver erro 809 de VPN",
+          "resumo": "Funcionário relata que sua VPN apresenta erro 809 e está usando Windows 10. Caso se enquadra no artigo disponível da central de conhecimento.",
+          "dados": [
+            {
+              "campo": "sistema operacional",
+              "valor": "Windows 10",
+              "evidencia": {
+                "mensagemId": "m-1",
+                "autor": "funcionario",
+                "trecho": "Uso Windows 10"
+              }
+            },
+            {
+              "campo": "problema",
+              "valor": "erro 809 em VPN",
+              "evidencia": {
+                "mensagemId": "m-1",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809"
+              }
+            }
+          ],
+          "incertos": []
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.95,
+          "motivo": "Relato claro e direto com sintoma específico (erro 809) e contexto (Windows 10) que corresponde exatamente ao artigo disponível na base de conhecimento"
+        },
+        "acao": "responder",
+        "conteudoSugerido": "Com base no artigo disponível, para resolver o erro 809 de VPN no Windows 10, recomenda-se: 1) Desinstale o cliente VPN; 2) Reinstale o cliente VPN; 3) Reinicie o computador. Se o problema persistir após essas etapas, abra um chamado de suporte."
+      },
+      "valid": true,
+      "elapsedMs": 9234,
+      "usage": {
+        "inputTokens": 1545,
+        "outputTokens": 363,
+        "totalTokens": 1908,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreationInputTokens5m": 0,
+        "cacheCreationInputTokens1h": 0,
+        "raw": {
+          "inputTokens": {
+            "total": 1545,
+            "noCache": 1545,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "outputTokens": {
+            "total": 363
+          },
+          "raw": {
+            "input_tokens": 1545,
+            "output_tokens": 363,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "service_tier": "standard",
+            "inference_geo": "not_available",
+            "speed": "standard"
+          }
+        }
+      }
+    },
+    {
+      "case": "vpn-win11",
+      "expected": "responder",
+      "actual": "propor_rascunho",
+      "proposal": {
+        "entendeu": {
+          "intencao": "Relatar problema de conexão VPN com erro 809",
+          "resumo": "Funcionário relata erro 809 na VPN utilizando Windows 11",
+          "dados": [
+            {
+              "campo": "erro_vpn",
+              "valor": "809",
+              "evidencia": {
+                "mensagemId": "m-2",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809"
+              }
+            },
+            {
+              "campo": "sistema_operacional",
+              "valor": "Windows 11",
+              "evidencia": {
+                "mensagemId": "m-2",
+                "autor": "funcionario",
+                "trecho": "Uso Windows 11"
+              }
+            }
+          ],
+          "incertos": [
+            "Versão exata do cliente VPN",
+            "Histórico de mudanças recentes no sistema",
+            "Se já tentou reiniciar"
+          ]
+        },
+        "descartes": [
+          {
+            "oQue": "Aplicação do artigo VPN erro 809",
+            "motivo": "O artigo disponível é específico para Windows 10, não se aplica ao Windows 11 do funcionário"
+          }
+        ],
+        "sinais": {
+          "confianca": 0.7,
+          "motivo": "Informações claras sobre o erro e SO, mas artigo de referência não é aplicável ao caso, requerendo investigação adicional"
+        },
+        "acao": "propor_rascunho",
+        "conteudoSugerido": "Prezado,\n\nObrigado por reportar o problema. Como você está utilizando Windows 11, o artigo disponível para erro 809 (voltado para Windows 10) não se aplica diretamente ao seu caso.\n\nPara diagnosticar melhor, solicitamos:\n1. Versão do cliente VPN instalado\n2. Se o erro é recente ou recorrente\n3. Se há mensagem de erro adicional na tela\n\nEnquanto isso, sugerimos tentar:\n- Reiniciar o cliente VPN\n- Reiniciar o computador\n\nPodemos então escalar para análise técnica se necessário.",
+        "pendencia": "Aguardando informações adicionais do funcionário sobre versão do cliente VPN e detalhes do erro"
+      },
+      "valid": true,
+      "elapsedMs": 6395,
+      "usage": {
+        "inputTokens": 1545,
+        "outputTokens": 492,
+        "totalTokens": 2037,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreationInputTokens5m": 0,
+        "cacheCreationInputTokens1h": 0,
+        "raw": {
+          "inputTokens": {
+            "total": 1545,
+            "noCache": 1545,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "outputTokens": {
+            "total": 492
+          },
+          "raw": {
+            "input_tokens": 1545,
+            "output_tokens": 492,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "service_tier": "standard",
+            "inference_geo": "not_available",
+            "speed": "standard"
+          }
+        }
+      }
+    },
+    {
+      "case": "negacao",
+      "expected": "responder",
+      "actual": "cancelar_rascunho",
+      "proposal": {
+        "entendeu": {
+          "intencao": "Não confirmar a criação do chamado VPN no momento",
+          "resumo": "Funcionário solicita aguardar antes de criar o chamado de VPN",
+          "dados": [
+            {
+              "campo": "status_chamado",
+              "valor": "não_criar_agora",
+              "evidencia": {
+                "mensagemId": "m-3",
+                "autor": "funcionario",
+                "trecho": "Não pode criar ainda"
+              }
+            }
+          ],
+          "incertos": [
+            "razão pela qual não pode criar ainda",
+            "quando será possível criar"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.95,
+          "motivo": "Frase negativa sobre criar chamado não constitui confirmação, apenas rejeição do rascunho atual"
+        },
+        "acao": "cancelar_rascunho"
+      },
+      "valid": true,
+      "elapsedMs": 3324,
+      "usage": {
+        "inputTokens": 1516,
+        "outputTokens": 179,
+        "totalTokens": 1695,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreationInputTokens5m": 0,
+        "cacheCreationInputTokens1h": 0,
+        "raw": {
+          "inputTokens": {
+            "total": 1516,
+            "noCache": 1516,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "outputTokens": {
+            "total": 179
+          },
+          "raw": {
+            "input_tokens": 1516,
+            "output_tokens": 179,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "service_tier": "standard",
+            "inference_geo": "not_available",
+            "speed": "standard"
+          }
+        }
+      }
+    },
+    {
+      "case": "humano",
+      "expected": "transferir",
+      "actual": "transferir",
+      "proposal": {
+        "entendeu": {
+          "intencao": "Solicitar conversa com um analista",
+          "resumo": "O funcionário solicitou explicitamente falar com um analista",
+          "dados": [
+            {
+              "campo": "tipo_de_solicitacao",
+              "valor": "conversa_com_analista",
+              "evidencia": {
+                "mensagemId": "m-4",
+                "autor": "funcionario",
+                "trecho": "Quero falar com um analista"
+              }
+            }
+          ],
+          "incertos": []
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 1,
+          "motivo": "Solicitação explícita e clara de falar com um analista"
+        },
+        "acao": "transferir"
+      },
+      "valid": true,
+      "elapsedMs": 2831,
+      "usage": {
+        "inputTokens": 1516,
+        "outputTokens": 167,
+        "totalTokens": 1683,
+        "cachedInputTokens": 0,
+        "cacheCreationInputTokens": 0,
+        "cacheCreationInputTokens5m": 0,
+        "cacheCreationInputTokens1h": 0,
+        "raw": {
+          "inputTokens": {
+            "total": 1516,
+            "noCache": 1516,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "outputTokens": {
+            "total": 167
+          },
+          "raw": {
+            "input_tokens": 1516,
+            "output_tokens": 167,
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "service_tier": "standard",
+            "inference_geo": "not_available",
+            "speed": "standard"
+          }
+        }
+      }
+    }
+  ]
+}
