@@ -53,5 +53,7 @@ describe.skipIf(!process.env.WEB_DATABASE_URL)("projeção das opções e da ses
     const depois = await snapshotDoDono(usuario, sessao1);
     expect(depois.mensagens[0]?.respostaSelecionada).toBe(opcaoId);
     expect(depois.mensagens[1]).toMatchObject({ autor: "funcionario", texto: "Só eu" });
+    await db.query("INSERT INTO eventos(conversa_id,versao,tipo,dados,ator) SELECT $1,2,'ProgressoRegistrado',$2,$3 FROM generate_series(1,110)", [conversaId, { turnoId: "histórico", etapa: "consulta", resumo: "Concluída" }, { papel: "sistema" }]);
+    expect((await snapshotDoDono(usuario, sessao1)).mensagens[0]?.respostaSelecionada).toBe(opcaoId);
   });
 });
