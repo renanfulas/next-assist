@@ -15,7 +15,7 @@ Nada na tela de transparência é escrito à parte; se não está no registro, n
 
 | Bloco | Conteúdo | Quem produz |
 |---|---|---|
-| **Entendeu** | intenção + cada dado extraído com a **evidência** (o trecho exato da mensagem) | modelo; o código confere que o trecho existe na mensagem |
+| **Entendeu** | intenção + cada dado extraído com a **evidência** (id da mensagem, autor e trecho exato) | modelo aponta a origem e o servidor confere a autoria e o texto no evento original |
 | **Consultou** | cada leitura, com resultado resumido e duração ("3 chamados abertos · 140 ms") | código |
 | **Considerou e descartou** | alternativas com motivo ("artigo VPN 809: vale só para Windows 10; o seu é Windows 11") | modelo + código |
 | **Decidiu** | a ação e as **regras do Anexo A aplicadas**, citadas pelo nome | kernel |
@@ -76,12 +76,18 @@ no próprio servidor e o SSE precisa de conexão longa.
 
 ### Confirmação e recuperação
 
-O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para texto como “pode criar”, o kernel exige consentimento explícito referente à revisão apresentada e ainda vigente. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
+O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para confirmar por texto, o kernel lê a mensagem atual completa, confere o autor pela sessão e verifica a revisão apresentada. Aceita afirmação inequívoca do próprio funcionário. Negação, fala citada ou nota anterior não são consentimento. Em caso de dúvida, reapresentar o botão Confirmar. “Pode criar, mas troca o título” é um pedido de edição: apresentar a nova revisão e aguardar confirmação. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
 
 Timeout ou queda após o envio deixa o resultado **em verificação**. A retomada na subida e o botão de tentar de novo usam a mesma chave, dono, tipo e conteúdo. Uma resposta definitiva de recusa registra o motivo. A conversa distingue a entrada aceita, a operação autorizada e o recibo do legado. Chat e console consultam esses eventos pelo mesmo identificador.
 
 SSE: um `EventEmitter` em memória empurra os eventos novos; ao reconectar, o cliente pede
 `desde=N` e o servidor lê do banco. Chat e console usam o mesmo endpoint.
+
+### Disputa pelo atendimento e ordem no legado
+
+O console envia a versão da conversa que o analista viu (`versaoEsperada`). Assumir exige conversa na fila e sem responsável. A transação confere a versão, grava o `analistaResponsavel` da sessão, incrementa a versão e registra a transição. Dois analistas que assumem a mesma versão obtêm um único vencedor. O outro recebe conflito (HTTP 409) e o estado atual. Mensagens do analista, devolução e encerramento durante o atendimento exigem o responsável vigente. Devolver ou encerrar libera a atribuição.
+
+A versão confirmada da conversa acompanha cada operação que projeta o status de um chamado vinculado. O legado guarda a última sequência aplicada por vínculo conversa–chamado, inclusive entre episódios da mesma conversa. Cada operação leva o status final desejado. Se “em andamento” (2) chegar antes de “aguardando analista” (1), o legado mantém (2) e grava para (1) o recibo `superada`. Uma repetição da mesma chave recupera seu recibo original. Assim uma retentativa tardia não desfaz o atendimento que o console já exibiu.
 
 ## O que o modelo pode propor
 
@@ -156,6 +162,12 @@ nexo-assist/
 
 O lint permite ao kernel usar domínio e contratos puros de `packages/shared`; domínio pode usar os contratos puros. Banco, rede, modelo, Next e Mastra ficam nas camadas externas.
 
+## Escolha do banco para o desafio
+
+Manter SQLite em WAL, com um arquivo local por serviço e transações de escrita curtas. Cada arquivo admite um escritor por vez, enquanto as leituras podem prosseguir. As chamadas ao modelo e ao legado ocorrem fora dessas transações. Para o avaliador, basta subir a aplicação sem provisionar um servidor de banco. [Concorrência no SQLite](https://www.sqlite.org/wal.html)
+
+PostgreSQL é a escolha preferida se várias instâncias precisarem gravar em um banco comum ou se a espera por escrita comprometer o tempo de resposta. Seu bloqueio por linha permite atualizar chamados distintos concorrentemente. Nos dois bancos, a correção ainda depende da versão do atendimento, da sequência do vínculo e do recibo da operação. [Bloqueios no PostgreSQL](https://www.postgresql.org/docs/current/explicit-locking.html)
+
 ## Limites conscientes e como escalar
 
 | Simplificação | Quando trocar | Por quê |
@@ -163,6 +175,6 @@ O lint permite ao kernel usar domínio e contratos puros de `packages/shared`; d
 | Central de ajuda inteira no contexto | > ~50 artigos | busca lexical/vetorial como ferramenta |
 | Mutex e emitter em memória | mais de uma instância | lock no banco + pub/sub (ex.: Postgres LISTEN/NOTIFY) |
 | Retentativa dentro do turno | volume alto ou legado lento | fila de efeitos |
-| SQLite | concorrência real | Postgres |
+| SQLite | contenção de escrita medida ou necessidade de acesso por várias máquinas | PostgreSQL com propriedade dos dados separada por serviço |
 
-Em todos os casos só muda a camada `infra`; domínio e kernel ficam iguais.
+Uma mudança de banco envolve adaptar a persistência, migrar dados e revalidar concorrência e retomada. Com múltiplas instâncias também será preciso coordenar turnos e entrega de eventos. As regras puras continuam aplicáveis.

@@ -62,7 +62,7 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O M0 medirá qualidade da saída estruturada, latência e custo. LangGraph.js é a alternativa se o spike inviabilizar Mastra. |
+| Mastra com Claude Haiku | O M0 comparará as ações esperadas e obtidas em quatro conversas, além da validade do schema, latência e custo. LangGraph.js é a alternativa se o spike inviabilizar Mastra. |
 | Dois processos com SQLite e uma instância | Permite simular indisponibilidade real do legado e testar persistência local. Escala horizontal exigiria mudar a coordenação dos turnos. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 
@@ -70,4 +70,4 @@ O deploy é opcional no M7. A proposta é usar volume persistente, segredos de a
 
 ## Ordem de desenvolvimento
 
-M0 estabelece contratos e CI com um responsável. Depois entram quatro trilhas paralelas de domínio, serviço de chamados, interface e avaliações. Um integrador fecha os marcos na ordem M1–M7. A distribuição inclui pastas, primeira entrega e critérios de aceite para cada responsável. [Plano de trabalho multiagentes](docs/plano-multiagentes.md)
+M0 estabelece contratos e CI com um responsável. Depois entram quatro trilhas paralelas de domínio, serviço de chamados, interface e avaliações. O responsável pelo M0 segue como integrador e fecha os marcos na ordem M1–M7. A distribuição inclui pastas, primeira entrega e critérios de aceite para cada responsável. [Plano de trabalho multiagentes](docs/plano-multiagentes.md)

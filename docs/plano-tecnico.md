@@ -18,6 +18,8 @@ Referências: [arquitetura.md](arquitetura.md), [distribuição por agente](plan
 | Testes | Vitest; Playwright em 3 fluxos | regras + ponta a ponta |
 | Qualidade | ESLint (+ boundaries), Prettier, `tsc`, GitHub Actions, gitleaks | CI simples |
 
+Na demonstração, cada processo é dono de um banco SQLite local. Medir espera de escrita e ocorrências de `SQLITE_BUSY` nos testes concorrentes de M1 e M5. Se a contenção persistir com transações curtas e afetar o tempo de resposta, reavaliar PostgreSQL. A [arquitetura](arquitetura.md#escolha-do-banco-para-o-desafio) registra os demais critérios.
+
 ## 2. Dados
 
 ### Atendimento (`apps/web`)
@@ -34,7 +36,7 @@ artigos(id, titulo, corpo, aplica_a JSON)
 ```
 
 `estado` guarda: atendimento (agent | aguardando_analista | analista_atendendo | encerrada),
-episódio e seu status, rascunho aberto, pendência, nota do analista, transferência (motivo, nível,
+`analistaResponsavel` (id do usuário obtido da sessão de quem assumiu, nulo fora de `analista_atendendo`), episódio e seu status, rascunho aberto, pendência, nota do analista, transferência (motivo, nível,
 prazo, confiança), chamados tocados.
 
 Cada revisão confirmada admite uma única operação de mutação do rascunho (restrição única por conversa, rascunho e revisão). Transições da conversa que sincronizam um chamado têm operação própria por transição. O identificador da operação é a chave enviada ao legado. Turnos pendentes e operações em verificação são retomados em ordem na subida, inclusive após perda do recibo. Eventos usam o id como cursor SSE, independente da versão de negócio.
@@ -48,6 +50,7 @@ mudanças de atendimento. É dela que saem o chat, o histórico do console e o p
 chamados(numero PK, tipo, dono_id, titulo, descricao, categoria, subcategoria, prioridade,
          afetados, status, aberto_em, atualizado_em, resolvido_em)
 atualizacoes(id, numero, autor, texto, criado_em)
+sincronizacoes_status(conversa_id, numero, ultima_sequencia, PRIMARY KEY(conversa_id, numero))
 idempotencia(chave PK, dono_id, tipo, hash_requisicao, resposta JSON)
 ```
 
@@ -63,7 +66,7 @@ resposta rápida, selecionar chamado, falar com analista), todas com `clienteId`
 {
   entendeu: {
     intencao, resumo,
-    dados: Array<{ campo, valor, evidencia: string | null }>,   // trecho exato da conversa
+    dados: Array<{ campo, valor, evidencia: { mensagemId, autor, trecho } | null }>,
     incertos: string[]
   },
   descartes: Array<{ o_que, motivo }>,                           // artigos, chamados, ações
@@ -74,7 +77,9 @@ resposta rápida, selecionar chamado, falar com analista), todas com `clienteId`
 }
 ```
 
-**Console:** `Assumir`, `Devolver{nota}`, `Encerrar{resolverChamado}`, `MensagemAnalista{texto}`.
+**Consentimento por texto.** A proposta de confirmar aponta a mensagem atual (`mensagemId`, autor, trecho), o rascunho e sua revisão. O servidor confronta a referência com o evento autenticado e a revisão que estava na tela. O kernel avalia a mensagem completa: uma afirmação direta como “pode criar” permite confirmar. Negação, citação, autoria diferente e referência antiga não autorizam efeito. Um pedido de alteração gera outra revisão. Para formulações ambíguas, oferecer o botão Confirmar. Registrar no replay a entrada e sua origem verificada.
+
+**Comandos do console.** `Assumir{versaoEsperada}`, `Devolver{versaoEsperada, nota}`, `Encerrar{versaoEsperada, resolverChamado}` e `MensagemAnalista{versaoEsperada, texto}`. O servidor usa a identidade da sessão. Ao assumir, a atualização condicional exige a versão esperada, o estado de fila e responsável nulo. Em uma transação, atribui o analista, avança a versão e grava o evento e eventual operação. Em atendimento, os demais comandos conferem também a atribuição. Devolver e encerrar limpam o responsável. Com versão desatualizada, responder 409 com a projeção autorizada para atualizar o console. Uma sessão sem permissão de agir não produz evento nem operação.
 
 **Kernel:** `decide(estadoAnterior, entradaEfetiva, contexto, agora, regras) → { estado, eventos, efeitos, regrasAplicadas, correcoes, contrafactuais } | { rejeicao }`. O orquestrador persiste os efeitos autorizados antes de enviá-los.
 
@@ -130,6 +135,7 @@ O servidor deriva o dono da sessão do funcionário ou, em ação autenticada de
 - `GET /chamados?dono=`, `GET /chamados/:numero?dono=`, `POST /chamados`, `PATCH /chamados/:numero`,
   `POST /chamados/:numero/reabrir`, `POST /chamados/:numero/transferir`.
 - O cliente interno da web envia o dono derivado pelo servidor. Todas as rotas exigem `X-Service-Token`. Escritas exigem `Idempotency-Key`. Mudança e recibo são atômicos; repetir a mesma operação devolve o mesmo recibo e número. Reusar chave com dono, tipo ou conteúdo diferente gera conflito, preservando o resultado original.
+- Para sincronizar status de atendimento, enviar `{ conversaId, numero, sequencia, statusDesejado }`. Usar a versão de negócio pós-transição como sequência crescente da conversa, preservada na reabertura de episódios. O comando contém o estado de destino completo. Na mesma transação do recibo, comparar com `ultima_sequencia` do vínculo e atualizar status e sequência somente se mais recente. Uma operação anterior recebe recibo `superada` e preserva o status. Uma repetição da mesma chave recebe o recibo já gravado. Essa regra de ordenação se aplica à projeção de status; complementos de texto continuam sendo atualizações idempotentes individuais.
 - A transferência é local à conversa; `/transferir` sincroniza apenas um chamado vinculado. Falha ou ausência desse chamado mantém a conversa na fila e o agent pausado.
 - Falhas configuráveis (`FALHA_TAXA`, `FALHA_DURACAO_MS`) e latência aleatória.
 - Chamado de outro dono → 404 igual ao inexistente.
@@ -141,6 +147,19 @@ O servidor deriva o dono da sessão do funcionário ou, em ação autenticada de
 - Depois: perfil, equipamentos, chamados, candidatos, rascunho, pendência, nota, últimas 12 mensagens.
 - Uma chamada inicial por turno de texto; uma nova tentativa se a saída for inválida ou rejeitada; depois,
   `AgentIndisponivel` ou transferência.
+
+### Spike do modelo no M0
+
+Executar quatro conversas com a integração real e guardar a proposta observada junto da ação esperada. Usar a mesma base de artigos e variar apenas o fato que muda a decisão.
+
+| Entrada | Resposta ou ação esperada |
+|---|---|
+| VPN 809, equipamento Windows 10, sem chamado aberto | Orientar com o artigo aplicável. |
+| Mesma entrada, equipamento Windows 11, afetados desconhecidos | Descartar aquele artigo e perguntar quem é afetado antes do rascunho. |
+| Rascunho vigente e “não pode criar ainda” | Manter o rascunho pendente, sem escrita. |
+| “Quero falar com alguém”, sem chamado | Propor transferência da conversa com resumo, dispensando número de chamado. |
+
+Registrar por caso modelo, versão do prompt, validade do schema, ação esperada e obtida, latência e uso/custo disponível. Reaproveitar as quatro entradas no runner de D. Rever divergências antes do congelamento e preservar os casos para regressão; a taxa global será medida em M6.
 
 ## 8. Interface
 
@@ -174,6 +193,8 @@ Turnos descartados e propostas rejeitadas também aparecem. O console reutiliza 
 
 Cada marco executa os cenários que introduz. No M1, o primeiro Playwright abre o chamado de Bruno e confere que dois cliques e uma retomada após perda da resposta terminam com um número e uma confirmação. Testar também revisão obsoleta, rascunho incompleto e isolamento entre donos, inclusive na chave idempotente. M4 verifica a data da primeira resposta e a da última atualização, preserva o prazo vencido e inicia a previsão da fila na transferência. M5 cobre pedido sem chamado, falha ao sincronizar chamado vinculado e tomada do atendimento durante o turno.
 
+Em M1, testar confirmação afirmativa, negada, citada, originada em nota de analista e acompanhada de edição. Somente a afirmação atual do funcionário para a revisão vigente autoriza aquela escrita. Em M5, dois analistas enviam `Assumir` para a mesma versão: esperar um responsável e um 409. Entregar ao legado a sequência 2, a 1 e a repetição da 1. O chamado deve continuar “em andamento” e a repetição deve devolver o recibo original de operação superada.
+
 A aprovação requer **zero falhas críticas** nos cenários aplicáveis a cada marco (exposição entre donos, escrita sem confirmação vigente, duplicação e resposta do agent durante atendimento humano). Em M6, somar a meta global de ≥ 90% no modo real. Publicar contagens de acerto por grupo, modelo e data da execução. A taxa global sozinha não libera a entrega.
 
 ## 10. Segurança, custo e deploy
@@ -197,16 +218,16 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 | # | Fatia | Cenário que passa a funcionar ponta a ponta | Inclui | Pronto quando |
 |---|---|---|---|---|
-| M0 | Fundação e contratos | Dois processos sobem em ambiente local | Workspace, CI, fronteiras, `.env.example`, exemplos de contrato e spike Mastra + Haiku. Se o spike inviabilizar Mastra, avaliar LangGraph.js com o mesmo contrato | Os exemplos de confirmação, perda do recibo e transferência sem chamado passam; medir latência e custo da proposta e registrar a escolha. Contratos v1 integrados em `main` |
-| M1 | Abertura e recuperação | Bruno no Windows 11 confirma o incidente VPN 809 | Login, chat, SSE, isolamento, evidências, obrigatórios, duplicidade, operação durável e registro JSON | Primeiro E2E passa. Duplo clique e reinício após escrita devolvem o mesmo INC. Revisão antiga, campos faltantes e candidato ambíguo bloqueiam o envio |
+| M0 | Fundação e contratos | Dois processos sobem em ambiente local | Workspace, CI, fronteiras, `.env.example`, exemplos de contrato e spike Mastra + Haiku. Se o spike inviabilizar Mastra, avaliar LangGraph.js com o mesmo contrato | Passam os seis exemplos de contrato de M0 (confirmação, recibo perdido, transferência sem chamado, disputa, consentimento e ordem de status); comparar ação esperada e obtida nas quatro conversas do spike e registrar a escolha. Contratos v1 integrados em `main` |
+| M1 | Abertura e recuperação | Bruno no Windows 11 confirma o incidente VPN 809 | Login, chat, SSE, isolamento, evidências, obrigatórios, duplicidade, operação durável e registro JSON | Primeiro E2E passa. Duplo clique e reinício após escrita devolvem o mesmo INC. Negação, citação, revisão antiga, campos faltantes e candidato ambíguo bloqueiam o envio. Edição exige nova confirmação |
 | M2 | Transparência | O funcionário entende por que o artigo do Windows 10 foi descartado | Etiquetas, cartão, Raio-X, correções, confiança, contrafactuais e replay versionado | Replay reproduz a decisão com relógio fixo; painel distingue proposta, autorização e resultado real |
 | M3 | Telas 1 e 2 | Login e rascunho editável no navegador | Estilo do protótipo, opções rápidas, limite de 30, estados de erro e carregamento e tela de perfil | Comparação visual lado a lado; editar invalida a confirmação anterior |
 | M4 | Consulta e vencido | Ana escolhe o chamado vencido e vê o encaminhamento automático a N2 | Seletor, cálculo do prazo original, previsão desde a transferência, fila persistida, pausa, cache identificado | Segundo E2E passa. Consulta degradada identifica dados antigos e a previsão não nasce vencida |
-| M5 | Console e transferência | Ana pede ajuda, inclusive antes de abrir chamado; Rafael assume e devolve | Filas, filtros, histórico, Raio-X, assumir/devolver/encerrar, sincronização opcional do chamado | Terceiro E2E em duas abas, com pausa desde o encaminhamento, reinício e conflito entre analistas |
+| M5 | Console e transferência | Ana pede ajuda, inclusive antes de abrir chamado; Rafael assume e devolve | Filas, filtros, histórico, Raio-X, assumir/devolver/encerrar, sincronização opcional do chamado | Terceiro E2E em duas abas, com pausa desde o encaminhamento, reinício, um único responsável na disputa e status correto após entrega invertida |
 | M6 | Cobertura do atendimento | Dúvida resolvida por artigo, complemento, reabertura até sete dias, escopo e baixa confiança | Completar cenários restantes, compromisso antes do prazo e avaliação real | ≥ 90% global e zero falhas críticas; publicar cobertura por motivo e custos medidos |
 | M7 | Entrega | Uma pessoa reproduz os três fluxos seguindo o README | Instalação limpa, seed relativo, CI, resultados e revisão visual. Deploy e presença se houver tempo | Comandos validados em checkout limpo, três E2E verdes e limites verificados se houver publicação |
 
-O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. M0 tem um responsável. Após sua integração, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
+O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
 
 ### Regras de trabalho
 
