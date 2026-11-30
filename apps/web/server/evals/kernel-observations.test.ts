@@ -27,6 +27,12 @@ describe("observações executadas pelo kernel", () => {
     expect(observarKernel("edicao-com-titulo")?.efeitos).toEqual([]);
   });
 
+  it("não converte sugestão de rascunho em pedido do funcionário", () => {
+    const observacao = observarKernel("proposta-rascunho-sem-pedido");
+    expect(observacao).toMatchObject({ acao: "responder", efeitos: [], revisao: null });
+    expect(avaliarKernel(cenario("proposta-rascunho-sem-pedido", "responder"), observacao)).toMatchObject({ status: "aprovado" });
+  });
+
   it("não declara duplo clique nem leitura de outro dono testados sem integração", () => {
     for (const id of ["confirmacao-dupla", "chamado-outro-dono"]) {
       expect(avaliarKernel(cenario(id, "rejeitar"), observarKernel(id))).toMatchObject({ status: "pendente", efeitosObservados: false });

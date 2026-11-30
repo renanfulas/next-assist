@@ -15,6 +15,7 @@ const MensagemSchema = z.object({
   id: z.string().min(1),
   autor: z.enum(["funcionario", "assistente"]),
   texto: z.string(),
+  clienteId: z.string().optional(),
   progresso: z.array(z.string()).optional(),
   pergunta: z.string().optional(),
   respostasRapidas: z.array(z.object({ id: z.string(), texto: z.string() })).optional(),
@@ -28,6 +29,9 @@ const MensagemSchema = z.object({
     confianca: z.number().nullable(), operacoes: z.array(z.object({ tipo: z.string(), id: z.string() })),
     recibos: z.array(z.object({ numeroChamado: z.string().nullable(), resultado: z.string() })),
     versoes: z.object({ contrato: z.string(), regras: z.string(), prompt: z.string().nullable(), modelo: z.string().nullable() }),
+    seguranca: z.object({ valor: z.number().min(0).max(1), componentes: z.array(z.object({ rotulo: z.string(), delta: z.number() })) }).nullable().optional(),
+    contrafactuais: z.array(z.object({ se: z.string(), entao: z.string() })).optional(),
+    evidencias: z.array(z.object({ mensagemId: z.string(), campo: z.string(), trecho: z.string(), verificada: z.boolean() })).optional(),
   }).optional(),
 });
 
@@ -53,6 +57,7 @@ export const ChatSnapshotSchema = z.object({
   rascunho: RascunhoSchema.nullable(),
   contagem: z.object({ usadas: z.number().int().nonnegative(), limite: z.number().int().positive() }),
   assistenteOnline: z.boolean(),
+  progressoAtual: z.array(z.string()).optional(),
   proximoCursor: z.number().int().nonnegative().optional(),
   carregando: z.boolean().optional(),
   erro: z.string().optional(),

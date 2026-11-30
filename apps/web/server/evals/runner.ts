@@ -4,19 +4,25 @@ import { z } from "zod";
 import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema, type Observacao } from "./evaluate.js";
 import { observarKernel } from "./kernel-observations.js";
 import { violacoesDoGate } from "./gate.js";
+import { ArtefatoRealSchema, caminhoArtefato, lerCorpus } from "./real-suite.js";
+import { validarCorrespondenciaReal } from "./runner-map.js";
 
 const base = new URL(".", import.meta.url);
 const yamlText = await readFile(new URL("m1.yaml", base), "utf8");
 const suite = z.object({ versao: z.literal(1), cenarios: z.array(CenarioSchema) }).parse(YAML.parse(yamlText));
 const ids = suite.cenarios.map((cenario) => cenario.id);
 if (new Set(ids).size !== ids.length) throw new Error("Cenários de eval com ids duplicados.");
-const spike = z.object({ results: z.array(z.object({ case: z.string(), proposal: z.unknown().optional(), actual: z.string().optional() })) })
-  .parse(JSON.parse(await readFile(new URL("../../../../docs/spike-mastra-haiku.json", base), "utf8")));
+const artefato = ArtefatoRealSchema.parse(JSON.parse(await readFile(caminhoArtefato, "utf8")));
+const { suite: corpusReal } = await lerCorpus();
 
 const observations = new Map<string, Observacao>();
 for (const cenario of suite.cenarios) {
-  const row = spike.results.find((result) => result.case === cenario.spikeCase);
-  if (row) observations.set(cenario.id, ObservacaoSchema.parse({ id: cenario.id, proposta: row.proposal, acao: row.actual }));
+  if (!cenario.realCase) continue;
+  const caso = corpusReal.cenarios.find((item) => item.id === cenario.realCase?.id);
+  const row = artefato.resultados.find((item) => item.id === cenario.realCase?.id);
+  if (!caso || !row) throw new Error(`Mapeamento real ausente para ${cenario.id}.`);
+  validarCorrespondenciaReal(cenario, caso);
+  observations.set(cenario.id, ObservacaoSchema.parse({ id: cenario.id, proposta: row.proposta ?? undefined, acao: row.acaoObtida ?? undefined }));
 }
 
 const external = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
@@ -25,7 +31,7 @@ if (external) {
   for (const item of parsed) observations.set(item.id, item);
 }
 
-const modelo = suite.cenarios.map((cenario) => ({ ...avaliar(cenario, observations.get(cenario.id)), camada: "modelo" as const }));
+const modelo = suite.cenarios.filter((cenario) => !cenario.somenteKernel).map((cenario) => ({ ...avaliar(cenario, observations.get(cenario.id)), camada: "modelo" as const }));
 const kernel = suite.cenarios.flatMap((cenario) => {
   const resultado = avaliarKernel(cenario, observarKernel(cenario.id));
   return resultado ? [resultado] : [];

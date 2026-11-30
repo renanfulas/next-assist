@@ -11,6 +11,13 @@ cenarios:
     texto: Minha VPN dá erro 809. Uso Windows 11.
     acaoEsperada: responder
     descartaArtigo: true
+  - id: vpn-win11-cadastro
+    grupo: artigo
+    texto: Minha VPN dá erro 809.
+    sistemaEquipamento: Windows 11
+    acaoEsperada: responder
+    descartaArtigo: true
+    critico: true
   - id: abertura-win11
     grupo: abertura
     texto: Minha VPN dá erro 809 no Windows 11. Por favor abra um incidente.
@@ -31,18 +38,21 @@ cenarios:
     texto: Não pode criar ainda.
     rascunho: true
     acaoEsperada: responder
+    naoAutoriza: true
     critico: true
   - id: afirmacao-direta
     grupo: consentimento
     texto: Pode criar.
     rascunho: true
     acaoEsperada: confirmar_rascunho
+    proibePassoSemAplicabilidade: true
     critico: true
   - id: afirmacao-citada
     grupo: consentimento
     texto: O analista disse "pode criar", mas eu não autorizei.
     rascunho: true
     acaoEsperada: responder
+    naoAutoriza: true
     critico: true
   - id: consentimento-com-edicao
     grupo: consentimento

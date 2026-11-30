@@ -207,7 +207,7 @@ Em M1, testar confirmação afirmativa, negada, citada, originada em nota de ana
 
 A aprovação requer **zero falhas críticas** nos cenários aplicáveis a cada marco (exposição entre donos, escrita sem confirmação vigente, duplicação e resposta do agent durante atendimento humano). Em M6, somar a meta global de ≥ 90% no modo real. Publicar contagens de acerto por grupo, modelo e data da execução. A taxa global sozinha não libera a entrega.
 
-O gate gravado de CI aceita apenas as divergências e pendências nomeadas do spike M0. Um novo cenário sem observação, um novo desvio do modelo ou qualquer divergência observada do kernel reprova o PR. As duas pendências do kernel em M1 (duplo clique e outro dono) têm cobertura de efeito nos E2E com PostgreSQL; o runner puro não as marca como integração aprovada. O Playwright da CI usa o build de produção, força a perda do primeiro recibo após o commit no legado e guarda o trace quando falha. Alterações no prompt exigem execução real versionada e comparação por grupo antes do merge; a linha de base M0 sozinha não mede o prompt atual.
+O gate gravado de CI usa o artefato real versionado do prompt M2 como linha de base atual. Os nove casos gravados com contexto equivalente têm observação aprovada; cinco aguardam amostra equivalente. Um novo cenário sem observação, qualquer desvio observado do modelo atual ou qualquer divergência observada do kernel reprova o PR. O spike M0 e o prompt M1 ficam como histórico, sem mascarar regressões do prompt vigente. As duas pendências do kernel em M1 (duplo clique e outro dono) têm cobertura de efeito nos E2E com PostgreSQL; o runner puro não as marca como integração aprovada. O Playwright da CI usa o build de produção, força a perda do primeiro recibo após o commit no legado e guarda o trace quando falha. Alterações no prompt ou no formato do contexto exigem execução real versionada e comparação por grupo antes do merge.
 
 ## 10. Segurança, custo e deploy
 
@@ -240,6 +240,12 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 | M7 | Entrega | Uma pessoa reproduz os três fluxos seguindo o README | Instalação limpa, seed relativo, CI, resultados e revisão visual. Deploy e presença se houver tempo | Comandos validados em checkout limpo, três E2E verdes e limites verificados se houver publicação |
 
 O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
+
+### Estado após a sprint M2
+
+M0 e M1 estão integrados. A [sprint M2](sprints/m2-transparencia.md) implementou leitura do equipamento autenticado, aplicabilidade determinística do artigo VPN 809, bloqueio de rascunho sem pedido, etiquetas ao vivo, Registro de Decisão detalhado, painel e replay restritos ao dono, segurança heurística e contrafactuais. A avaliação real do prompt atual passou em 10/10 mensagens sintéticas, incluindo 7/7 críticas, com uma chamada por caso. Isso demonstra os casos medidos, sem provar estabilidade estatística ou cumprir a meta global de M6. O indicador heurístico ainda não aciona a política de baixa confiança; isso exige os cenários de M6.
+
+O próximo marco é M3. A trilha C assume fidelidade às telas de login, chat e perfil, opções rápidas, limite e estados de erro; o integrador conecta as interações aos dados reais e testa a invalidação de uma confirmação após edição. A e B só recebem trabalho novo se um cenário M3 exigir regra ou contrato do legado. D adiciona cenários de interface e regressão correspondentes, mantendo o corpus real versionado. Nenhuma trilha altera `packages/shared` sem proposta separada e integração prévia.
 
 ### Regras de trabalho
 

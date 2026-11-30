@@ -56,7 +56,7 @@ describe("kernel de confirmação M1", () => {
     const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809. Só eu estou afetado e não consigo trabalhar." };
     const propostaDeTransferencia: Proposta = { ...proposta, acao: "transferir", sinais: { confianca: 0.75, motivo: "incidente" } };
     const decisao = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: propostaDeTransferencia, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
-    expect(decisao.acao).toBe("rascunho");
+    expect(decisao.acao).toBe("responder");
     expect(decisao.estado.estado).toBe("agent");
     expect(decisao.operacao).toBeNull();
   });
@@ -68,6 +68,13 @@ describe("kernel de confirmação M1", () => {
     expect(decisao.acao).toBe("rascunho");
     expect(decisao.regras).toContain("abertura.pedido-explicito");
     expect(decisao.operacao).toBeNull();
+  });
+
+  it("não abre rascunho apenas porque o modelo o sugeriu para uma dúvida", () => {
+    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809 no Windows 10." };
+    const sugestao: Proposta = { ...proposta, acao: "propor_rascunho" };
+    const resultado = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: sugestao, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
+    expect(resultado).toMatchObject({ acao: "responder", operacao: null, estado: { rascunho: null } });
   });
 
   it("bloqueia edição e segunda autorização enquanto a revisão já tem operação pendente", () => {
