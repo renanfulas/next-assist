@@ -70,6 +70,9 @@ test("confirmação duplicada produz um INC e recupera o recibo após reload", a
   const replay = await page.request.get(`/api/decisoes/${encodeURIComponent(decisao.rows[0]?.turno_id)}/replay`);
   expect(replay.status()).toBe(200);
   expect((await replay.json()).status).toBe("igual");
+  await page.getByRole("button", { name: "Por quê?" }).first().click();
+  await page.getByRole("button", { name: "Raio-X" }).click();
+  await expect(page.getByRole("region", { name: "Resultado do serviço" })).toContainText(chamados.rows[0]?.numero);
 });
 
 test("outra sessão não lê nem confirma a conversa", async ({ page }) => {

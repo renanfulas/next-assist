@@ -8,6 +8,8 @@ import type { UsuarioSessao } from "../infra/sessoes";
 
 const EventoRowSchema = z.object({ id: z.coerce.number().int(), versao: z.number().int(), tipo: z.string(), dados: z.unknown() });
 const OperacaoRowSchema = z.object({ status: z.string(), recibo: z.unknown().nullable() });
+const EvidenciasSchema = z.object({ verificados: z.array(z.object({ campo: z.string(), mensagemId: z.string(), trecho: z.string() })), rejeitados: z.array(z.object({ campo: z.string(), motivo: z.string() })) });
+const ProgressoSchema = z.object({ turnoId: z.string(), etapa: z.string(), resumo: z.string() });
 
 export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConversa | null> {
   const result = await getWebPool().query("SELECT estado FROM conversas WHERE funcionario_id=$1", [usuario.id]);
@@ -18,10 +20,11 @@ export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConver
 export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapshot & { proximoCursor: number }> {
   const estado = await estadoDoDono(usuario);
   if (!estado) throw new Error("Conversa não encontrada.");
-  const [events, operations, session] = await Promise.all([
+  const [events, operations, session, pending] = await Promise.all([
     getWebPool().query("SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 100", [estado.conversaId]),
     estado.rascunho ? getWebPool().query("SELECT status,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3 LIMIT 1", [estado.conversaId, estado.rascunho.id, estado.rascunho.revisao]) : Promise.resolve({ rows: [] as unknown[] }),
     getWebPool().query("SELECT mensagens FROM sessoes WHERE usuario_id=$1 AND expira_em>now() ORDER BY criada_em DESC LIMIT 1", [usuario.id]),
+    getWebPool().query("SELECT id FROM turnos WHERE conversa_id=$1 AND status='pendente' ORDER BY criado_em,id LIMIT 1", [estado.conversaId]),
   ]);
   const eventRows = events.rows.map((row: unknown) => EventoRowSchema.parse(row)).reverse();
   const decisoes = new Map<number, DecisionView>();
@@ -30,6 +33,9 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
     const dados = z.object({ registro: RegistroDeDecisaoSchema }).safeParse(row.dados);
     if (!dados.success) continue;
     const registro = dados.data.registro;
+    if (registro.desfecho === "descartado") continue;
+    const extracao = EvidenciasSchema.safeParse(registro.contextoUsado.evidencias);
+    const aceitas = extracao.success ? extracao.data.verificados : [];
     decisoes.set(row.versao, {
       turnoId: registro.turnoId,
       resumo: registro.entendeu?.resumo ?? null,
@@ -43,22 +49,33 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
       operacoes: registro.operacoes.map((op) => ({ tipo: op.tipo, id: op.operacaoId })),
       recibos: registro.recibos.map((recibo) => ({ numeroChamado: recibo.numeroChamado, resultado: recibo.resultado })),
       versoes: { contrato: registro.versaoContrato, regras: registro.versaoRegras, prompt: registro.versaoPrompt, modelo: registro.modelo },
+      seguranca: registro.seguranca,
+      contrafactuais: registro.contrafactuais,
+      evidencias: (registro.entendeu?.dados ?? []).flatMap((dado) => dado.evidencia ? [{ mensagemId: dado.evidencia.mensagemId, campo: dado.campo, trecho: dado.evidencia.trecho, verificada: aceitas.some((item) => item.mensagemId === dado.evidencia?.mensagemId && item.campo === dado.campo && item.trecho === dado.evidencia.trecho) }] : []),
     });
   }
   for (const row of eventRows) {
-    const decisao = decisoes.get(row.versao);
-    if (!decisao || row.tipo !== "ReciboRecebido") continue;
+    if (row.tipo !== "ReciboRecebido") continue;
     const dados = z.object({ recibo: ReciboSchema }).safeParse(row.dados);
-    if (dados.success && decisao.operacoes.some((op) => op.id === dados.data.recibo.operacaoId)) decisao.recibos.push({ numeroChamado: dados.data.recibo.numeroChamado, resultado: dados.data.recibo.resultado });
+    if (!dados.success) continue;
+    const decisao = [...decisoes.values()].find((item) => item.operacoes.some((op) => op.id === dados.data.recibo.operacaoId));
+    if (decisao) decisao.recibos.push({ numeroChamado: dados.data.recibo.numeroChamado, resultado: dados.data.recibo.resultado });
   }
   const usadasDecisoes = new Set<number>();
   const mensagens: ChatMessage[] = eventRows.flatMap((row) => {
-    const dados = z.object({ texto: z.string() }).safeParse(row.dados);
+    const dados = z.object({ texto: z.string(), clienteId: z.string().optional() }).safeParse(row.dados);
     if (!dados.success || (row.tipo !== "MensagemRecebida" && row.tipo !== "RespostaPublicada")) return [];
     const decisao = row.tipo === "RespostaPublicada" && !usadasDecisoes.has(row.versao) ? decisoes.get(row.versao) : undefined;
     if (decisao) usadasDecisoes.add(row.versao);
-    return [{ id: String(row.id), autor: row.tipo === "MensagemRecebida" ? "funcionario" as const : "assistente" as const, texto: dados.data.texto, ...(decisao ? { decisao, progresso: decisao.consultou } : {}) }];
+    return [{ id: String(row.id), autor: row.tipo === "MensagemRecebida" ? "funcionario" as const : "assistente" as const, texto: dados.data.texto, ...(row.tipo === "MensagemRecebida" && dados.data.clienteId ? { clienteId: dados.data.clienteId } : {}), ...(decisao ? { decisao, progresso: decisao.consultou } : {}) }];
   });
+  const pendingId = z.object({ id: z.string() }).safeParse(pending.rows[0]).data?.id;
+  const progressoPorEtapa = new Map<string, string>();
+  if (pendingId) for (const row of eventRows) {
+    if (row.tipo !== "ProgressoRegistrado") continue;
+    const dados = ProgressoSchema.safeParse(row.dados);
+    if (dados.success && dados.data.turnoId === pendingId) progressoPorEtapa.set(dados.data.etapa, dados.data.resumo);
+  }
   let rascunho: DraftView | null = null;
   if (estado.rascunho) {
     const campos = z.object({ titulo: z.string().optional(), descricao: z.string().optional(), categoria: z.string().optional(), afetados: z.string().optional(), prioridade: PrioridadeSchema.nullable().optional(), criadoEm: z.string().datetime().optional() }).parse(estado.rascunho.campos);
@@ -71,5 +88,5 @@ export async function snapshotDoDono(usuario: UsuarioSessao): Promise<ChatSnapsh
   }
   const cursor = eventRows.at(-1)?.id ?? 0;
   const usadas = z.object({ mensagens: z.number().int() }).safeParse(session.rows[0]);
-  return { conversaId: estado.conversaId, funcionario: { nome: usuario.nome, email: usuario.email, iniciais: usuario.nome.split(" ").map((parte) => parte[0]).slice(0, 2).join("").toUpperCase() }, mensagens, rascunho, contagem: { usadas: usadas.success ? usadas.data.mensagens : 0, limite: 30 }, assistenteOnline: estado.estado === "agent", proximoCursor: cursor };
+  return { conversaId: estado.conversaId, funcionario: { nome: usuario.nome, email: usuario.email, iniciais: usuario.nome.split(" ").map((parte) => parte[0]).slice(0, 2).join("").toUpperCase() }, mensagens, rascunho, contagem: { usadas: usadas.success ? usadas.data.mensagens : 0, limite: 30 }, assistenteOnline: estado.estado === "agent", progressoAtual: [...progressoPorEtapa.values()], proximoCursor: cursor };
 }
