@@ -33,6 +33,8 @@ O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como ana
 
 As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` já estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. O navegador nunca envia o id do dono do chamado.
 
+Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cliques da mesma revisão geram uma operação e um INC. `pnpm e2e` executa o fluxo no Chrome, incluindo recibo após recarregar e isolamento entre funcionários. Ambos criam contas temporárias e as removem ao terminar. A falha configurável `TICKETS_DROP_FIRST_RESPONSE=true` no processo do legado permite verificar a recuperação da resposta perdida.
+
 `pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike contém três divergências observadas em onze cenários; sete ainda aguardam observações do kernel e do legado. O comando reporta as divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação final.
 
 ## Como o atendimento vai funcionar

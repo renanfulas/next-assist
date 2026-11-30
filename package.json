@@ -11,6 +11,8 @@
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:isolation": "node scripts/db-isolation.mjs",
     "db:seed:web": "node scripts/db-seed-web.mjs",
+    "smoke:m1": "node scripts/smoke-m1.mjs",
+    "e2e": "playwright test",
     "eval": "pnpm --filter @nexo/web eval",
     "db:wait": "node scripts/db-wait.mjs",
     "typecheck": "pnpm -r typecheck",
@@ -18,6 +20,7 @@
     "lint": "pnpm -r lint"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/pg": "^8.23.1",
     "concurrently": "^9.2.1",
     "pg": "^8.23.1",

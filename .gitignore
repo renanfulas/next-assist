@@ -5,6 +5,8 @@ dist/
 out/
 .turbo/
 coverage/
+playwright-report/
+test-results/
 
 # Ambiente e segredos
 .env
