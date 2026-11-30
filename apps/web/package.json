@@ -6,6 +6,8 @@
     "dev": "node --env-file=../../.env ./node_modules/next/dist/bin/next dev -p 3000",
     "spike": "node --env-file=../../.env --import tsx server/agent/spike.ts",
     "eval": "node --import tsx server/evals/runner.ts",
+    "eval:real": "node --env-file=../../.env --import tsx server/evals/run-real.ts",
+    "eval:real:verify": "node --import tsx server/evals/verify-real.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "eslint ."

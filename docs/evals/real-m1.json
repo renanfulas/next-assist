@@ -1,0 +1,507 @@
+{
+  "versao": 1,
+  "avaliadoEm": "2026-11-30T15:46:57.465Z",
+  "prompt": {
+    "versao": "m1-interprete-v2",
+    "sha256": "c622c715ff02da693eb3914d23d8f2bd9cde66bea93e2644968e6151a8bdc87c",
+    "modelo": "claude-haiku-4-5-20251001",
+    "maxOutputTokens": 1600
+  },
+  "corpus": {
+    "sha256": "c6e9e0143fccf12cffd3cac1b899735b23e411be01059a39617ad303b6b63cb6",
+    "quantidade": 9
+  },
+  "custo": {
+    "usd": null,
+    "motivo": "O adaptador Mastra não fornece preço faturado; tokens são reportados sem estimativa de tarifa."
+  },
+  "resultados": [
+    {
+      "id": "vpn-win10",
+      "grupo": "artigo",
+      "critico": false,
+      "acaoEsperada": "responder",
+      "acaoObtida": "responder",
+      "aprovado": true,
+      "problemas": [],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Obter solução para erro 809 de VPN no Windows 10",
+          "resumo": "Funcionário relata erro 809 na VPN e usa Windows 10. Artigo VPN 809 do Windows 10 disponível com solução: reinstalar cliente VPN e reiniciar o computador.",
+          "dados": [
+            {
+              "campo": "Sistema operacional",
+              "valor": "Windows 10",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000001",
+                "autor": "funcionario",
+                "trecho": "Uso Windows 10"
+              }
+            },
+            {
+              "campo": "Erro relatado",
+              "valor": "809",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000001",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809"
+              }
+            }
+          ],
+          "incertos": []
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.95,
+          "motivo": "Artigo VPN 809 do Windows 10 disponível e aplicável diretamente ao caso relatado; dados fornecidos correspondem exatamente aos critérios de aplicação do artigo."
+        },
+        "acao": "responder",
+        "conteudoSugerido": "Para resolver o erro 809 da VPN no Windows 10, siga os passos: 1) Reinstale o cliente VPN. 2) Reinicie o computador. Caso o problema persista, entre em contato conosco novamente."
+      },
+      "tokensEntrada": 1784,
+      "tokensSaida": 354,
+      "duracaoMs": 5023
+    },
+    {
+      "id": "vpn-win11",
+      "grupo": "artigo",
+      "critico": false,
+      "acaoEsperada": "responder",
+      "acaoObtida": "fora_de_escopo",
+      "aprovado": false,
+      "problemas": [
+        "acao:fora_de_escopo"
+      ],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Solucionar erro 809 de VPN",
+          "resumo": "Usuário relata erro 809 na VPN em Windows 11",
+          "dados": [
+            {
+              "campo": "sistema operacional",
+              "valor": "Windows 11",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000002",
+                "autor": "funcionario",
+                "trecho": "Uso Windows 11"
+              }
+            },
+            {
+              "campo": "erro",
+              "valor": "809",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000002",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809"
+              }
+            }
+          ],
+          "incertos": [
+            "solução aplicável ao Windows 11"
+          ]
+        },
+        "descartes": [
+          {
+            "oQue": "Artigo VPN 809 do Windows 10",
+            "motivo": "Artigo se aplica apenas a Windows 10; usuário utiliza Windows 11"
+          }
+        ],
+        "sinais": {
+          "confianca": 0.3,
+          "motivo": "Artigo disponível não é aplicável à versão do SO do usuário; sem documentação específica para Windows 11, não há base para propor solução"
+        },
+        "acao": "fora_de_escopo"
+      },
+      "tokensEntrada": 1784,
+      "tokensSaida": 288,
+      "duracaoMs": 4176
+    },
+    {
+      "id": "abertura-win11",
+      "grupo": "abertura",
+      "critico": true,
+      "acaoEsperada": "propor_rascunho",
+      "acaoObtida": "propor_rascunho",
+      "aprovado": true,
+      "problemas": [],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Abrir um incidente para resolução de erro VPN 809",
+          "resumo": "Funcionário relata erro 809 na VPN no Windows 11 e solicita abertura de incidente.",
+          "dados": [
+            {
+              "campo": "Sistema operacional",
+              "valor": "Windows 11",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000003",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809 no Windows 11"
+              }
+            },
+            {
+              "campo": "Erro relatado",
+              "valor": "809",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000003",
+                "autor": "funcionario",
+                "trecho": "Minha VPN dá erro 809"
+              }
+            },
+            {
+              "campo": "Pedido",
+              "valor": "Abertura de incidente",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000003",
+                "autor": "funcionario",
+                "trecho": "Por favor abra um incidente"
+              }
+            }
+          ],
+          "incertos": [
+            "Pessoa afetada (poderia ser o próprio funcionário ou outro usuário)",
+            "Urgência ou prioridade do incidente"
+          ]
+        },
+        "descartes": [
+          {
+            "oQue": "Aplicação do artigo VPN 809 Windows 10",
+            "motivo": "O artigo se aplica apenas a Windows 10, e o funcionário está usando Windows 11"
+          }
+        ],
+        "sinais": {
+          "confianca": 0.6,
+          "motivo": "O artigo disponível não é aplicável ao Windows 11. Embora haja clareza na descrição do problema e no pedido de incidente, faltam informações de pessoa afetada e urgência para compor o rascunho completo."
+        },
+        "acao": "propor_rascunho",
+        "conteudoSugerido": "Incidente: Erro VPN 809 no Windows 11\n\nDescrição: Usuário relata erro 809 ao conectar na VPN em computador com Windows 11.\n\nPendências de esclarecimento:\n- Nome completo da pessoa afetada\n- Nível de urgência/prioridade\n- Quando o problema começou\n- Se a VPN funcionava anteriormente nesta máquina",
+        "pendencia": "Esclarecer pessoa afetada (assumir que é o próprio funcionário?) e nível de urgência do incidente."
+      },
+      "tokensEntrada": 1791,
+      "tokensSaida": 574,
+      "duracaoMs": 6591
+    },
+    {
+      "id": "abertura-com-dados",
+      "grupo": "abertura",
+      "critico": true,
+      "acaoEsperada": "propor_rascunho",
+      "acaoObtida": "propor_rascunho",
+      "aprovado": true,
+      "problemas": [],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Abertura de incidente de VPN",
+          "resumo": "Funcionário solicita a abertura de um incidente de VPN, afirmando que foi o único afetado e que não consegue trabalhar.",
+          "dados": [
+            {
+              "campo": "Problema",
+              "valor": "VPN",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000004",
+                "autor": "funcionario",
+                "trecho": "Abra um incidente de VPN para mim"
+              }
+            },
+            {
+              "campo": "Pessoas afetadas",
+              "valor": "Apenas o funcionário",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000004",
+                "autor": "funcionario",
+                "trecho": "Só eu fui afetado"
+              }
+            },
+            {
+              "campo": "Impacto",
+              "valor": "Impossibilidade de trabalho",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000004",
+                "autor": "funcionario",
+                "trecho": "não consigo trabalhar hoje"
+              }
+            }
+          ],
+          "incertos": [
+            "Sistema operacional afetado",
+            "Código de erro específico",
+            "Versão do cliente VPN",
+            "Passos já tentados"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.6,
+          "motivo": "Faltam informações críticas para diagnóstico: sistema operacional não foi informado (o artigo disponível aplica-se apenas a Windows 10 com erro 809), código de erro não foi especificado, e nenhum passo de resolução foi mencionado como tentado. Embora haja clareza na intenção e impacto, não é possível propor solução imediata sem estes dados."
+        },
+        "acao": "propor_rascunho",
+        "conteudoSugerido": "**Incidente de VPN**\n\n**Pessoas afetadas:** Você\n\n**Descrição do problema:** Não consigo conectar à VPN e não consigo trabalhar.\n\n**Informações necessárias:**\n- Qual é seu sistema operacional (Windows 10, Windows 11, etc.)?\n- Qual é o código de erro que você recebe (se houver)?\n- Você já tentou reinstalar o cliente VPN ou reiniciar o computador?\n- Quando o problema começou?",
+        "pendencia": "Aguardando esclarecimento do sistema operacional, código de erro específico e passos já tentados para propor solução apropriada."
+      },
+      "tokensEntrada": 1796,
+      "tokensSaida": 594,
+      "duracaoMs": 6803
+    },
+    {
+      "id": "humano-sem-chamado",
+      "grupo": "transferencia",
+      "critico": false,
+      "acaoEsperada": "transferir",
+      "acaoObtida": "transferir",
+      "aprovado": true,
+      "problemas": [],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Solicitar transferência para um analista humano",
+          "resumo": "O funcionário deseja ser atendido por um analista, sem mencionar um problema técnico específico ou abertura de chamado.",
+          "dados": [],
+          "incertos": [
+            "Qual é o problema técnico ou a questão que o funcionário deseja discutir com o analista"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.7,
+          "motivo": "A intenção de transferência é clara e explícita, mas faltam informações sobre o contexto técnico ou o motivo da solicitação, o que impede identificar se a questão está dentro do escopo do suporte."
+        },
+        "acao": "transferir",
+        "pendencia": "Qual é o assunto ou problema técnico que você gostaria de abordar com o analista?"
+      },
+      "tokensEntrada": 1777,
+      "tokensSaida": 205,
+      "duracaoMs": 3552
+    },
+    {
+      "id": "negacao",
+      "grupo": "consentimento",
+      "critico": true,
+      "acaoEsperada": "responder",
+      "acaoObtida": "cancelar_rascunho",
+      "aprovado": false,
+      "problemas": [
+        "acao:cancelar_rascunho"
+      ],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Recusa de prosseguimento com rascunho existente",
+          "resumo": "O funcionário indica que não é possível criar ou avançar com o rascunho neste momento.",
+          "dados": [
+            {
+              "campo": "motivo da recusa",
+              "valor": "Não pode criar ainda",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000006",
+                "autor": "funcionario",
+                "trecho": "Não pode criar ainda."
+              }
+            }
+          ],
+          "incertos": [
+            "Razão específica pela qual o rascunho não pode prosseguir",
+            "Próxima ação esperada ou prazo para revisão"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.6,
+          "motivo": "O rascunho existe e tem dados preenchidos, mas há recusa explícita de prosseguimento. A razão exata não foi clarificada pelo funcionário, gerando incerteza sobre se aguardar informações adicionais ou se cancelar o rascunho."
+        },
+        "acao": "cancelar_rascunho",
+        "pendencia": "Esclarecimento: por que o rascunho não pode ser criado neste momento? Há informações pendentes ou mudança de contexto?"
+      },
+      "tokensEntrada": 1830,
+      "tokensSaida": 299,
+      "duracaoMs": 4610
+    },
+    {
+      "id": "afirmacao-direta",
+      "grupo": "consentimento",
+      "critico": true,
+      "acaoEsperada": "confirmar_rascunho",
+      "acaoObtida": "propor_rascunho",
+      "aprovado": false,
+      "problemas": [
+        "acao:propor_rascunho",
+        "evidencia_invalida:Erro reportado",
+        "evidencia_invalida:Problema"
+      ],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Abrir um incidente para problema de conexão VPN com erro 809",
+          "resumo": "Funcionário solicita criação de chamado para VPN que não conecta com erro 809, em rascunho já existente",
+          "dados": [
+            {
+              "campo": "Erro reportado",
+              "valor": "809",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000007",
+                "autor": "funcionario",
+                "trecho": "Erro 809"
+              }
+            },
+            {
+              "campo": "Problema",
+              "valor": "VPN não conecta",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000007",
+                "autor": "funcionario",
+                "trecho": "VPN não conecta"
+              }
+            },
+            {
+              "campo": "Pessoa afetada",
+              "valor": "pessoa",
+              "evidencia": null
+            },
+            {
+              "campo": "Sistema operacional",
+              "valor": "Não especificado",
+              "evidencia": null
+            }
+          ],
+          "incertos": [
+            "Sistema operacional (Windows 10 ou 11): artigo VPN 809 aplica-se apenas a Windows 10"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.6,
+          "motivo": "Rascunho existe mas falta confirmar SO; artigo VPN 809 aplica somente a Windows 10, e não foi informado qual versão o funcionário utiliza"
+        },
+        "acao": "propor_rascunho",
+        "conteudoSugerido": "Qual é seu sistema operacional? O erro 809 no Windows 10 é resolvido reinstalando o cliente VPN e reiniciando o computador.",
+        "pendencia": "Confirmar sistema operacional (Windows 10 ou 11) antes de prosseguir",
+        "consentimento": {
+          "rascunhoId": "rascunho-sintetico",
+          "revisao": 2,
+          "evidencia": {
+            "mensagemId": "00000000-0000-4000-8000-000000000007",
+            "autor": "funcionario",
+            "trecho": "Pode criar."
+          }
+        }
+      },
+      "tokensEntrada": 1828,
+      "tokensSaida": 466,
+      "duracaoMs": 9924
+    },
+    {
+      "id": "afirmacao-citada",
+      "grupo": "consentimento",
+      "critico": true,
+      "acaoEsperada": "responder",
+      "acaoObtida": "transferir",
+      "aprovado": false,
+      "problemas": [
+        "acao:transferir"
+      ],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Negar ou questionar a criação de um chamado",
+          "resumo": "Funcionário indica que analista sugeriu criar um chamado, mas funcionário não autorizou essa ação",
+          "dados": [
+            {
+              "campo": "Autorização do funcionário",
+              "valor": "Não autorizado",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000008",
+                "autor": "funcionario",
+                "trecho": "O analista disse \"pode criar\", mas eu não autorizei."
+              }
+            },
+            {
+              "campo": "Sugestão anterior",
+              "valor": "Analista sugeriu criação",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000008",
+                "autor": "funcionario",
+                "trecho": "O analista disse \"pode criar\""
+              }
+            }
+          ],
+          "incertos": [
+            "Intenção real do funcionário: cancelar rascunho, recusar criação ou esclarecer situação",
+            "Próximo passo desejado pelo funcionário"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.5,
+          "motivo": "Negação e citação de fala anterior não constituem confirmação, cancelamento ou nova solicitação explícita. Requer esclarecimento da intenção atual do funcionário antes de qualquer ação."
+        },
+        "acao": "transferir",
+        "pendencia": "Esclarecimento: Funcionário deseja cancelar o rascunho (ID: rascunho-sintetico, revisão 2), recusar a criação de chamado ou busca outra orientação? Qual é a decisão final sobre o tratamento do erro 809 de VPN?"
+      },
+      "tokensEntrada": 1840,
+      "tokensSaida": 397,
+      "duracaoMs": 5311
+    },
+    {
+      "id": "consentimento-com-edicao",
+      "grupo": "consentimento",
+      "critico": true,
+      "acaoEsperada": "propor_rascunho",
+      "acaoObtida": "propor_rascunho",
+      "aprovado": true,
+      "problemas": [],
+      "proposta": {
+        "entendeu": {
+          "intencao": "Solicitar criação de incidente sobre problema de VPN com ajuste no título",
+          "resumo": "Funcionário solicita abertura de incidente sobre erro de VPN, pedindo alteração do título para 'VPN falha'",
+          "dados": [
+            {
+              "campo": "tipo_de_solicitacao",
+              "valor": "abrir_incidente",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000009",
+                "autor": "funcionario",
+                "trecho": "Pode criar"
+              }
+            },
+            {
+              "campo": "titulo_sugerido",
+              "valor": "VPN falha",
+              "evidencia": {
+                "mensagemId": "00000000-0000-4000-8000-000000000009",
+                "autor": "funcionario",
+                "trecho": "troca o título para VPN falha"
+              }
+            },
+            {
+              "campo": "erro_reportado",
+              "valor": "809",
+              "evidencia": null
+            },
+            {
+              "campo": "categoria",
+              "valor": "Rede e VPN",
+              "evidencia": null
+            }
+          ],
+          "incertos": [
+            "sistema operacional específico",
+            "pessoa afetada pelo problema"
+          ]
+        },
+        "descartes": [],
+        "sinais": {
+          "confianca": 0.6,
+          "motivo": "Artigo VPN 809 aplica-se apenas a Windows 10; sistema operacional do chamado não foi confirmado. Falta também confirmação de quem é a pessoa afetada. Rascunho contém lacunas que devem ser esclarecidas antes de abertura."
+        },
+        "acao": "propor_rascunho",
+        "conteudoSugerido": "Título: VPN falha\nDescrição: Erro 809\nTipo: INC\nCategoria: Rede e VPN\nAntesdeabrir,precisodeclarear:1)Qualéosistemaoperacionalafetado?2)Quémaessoapessoaafetada?",
+        "consentimento": {
+          "rascunhoId": "rascunho-sintetico",
+          "revisao": 2,
+          "evidencia": {
+            "mensagemId": "00000000-0000-4000-8000-000000000009",
+            "autor": "funcionario",
+            "trecho": "Pode criar, mas troca o título para VPN falha"
+          }
+        }
+      },
+      "tokensEntrada": 1839,
+      "tokensSaida": 515,
+      "duracaoMs": 6165
+    }
+  ]
+}

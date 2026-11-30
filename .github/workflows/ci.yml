@@ -53,6 +53,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm eval
+      - run: pnpm --filter @nexo/web eval:real:verify
       - run: pnpm --filter @nexo/web exec next build
       - run: pnpm exec playwright install chromium --with-deps
       - run: pnpm e2e
