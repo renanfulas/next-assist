@@ -10,6 +10,7 @@ import { avaliarDuplicidade } from "../domain/duplicidade";
 import { validarRascunho } from "../domain/rascunho";
 import { classificarPrioridade, type Impacto, type Urgencia } from "../domain/prioridade";
 import { decidir } from "../kernel/decidir";
+import { lerOpcaoDeAfetados } from "../kernel/opcoes-rapidas";
 import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao, listarChamadosDoDono } from "../infra/tickets";
 import { notificarConversa } from "./sinais";
@@ -106,6 +107,10 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     if (!descartado) {
       await client.query("UPDATE conversas SET versao=$2,estado=$3,atualizada_em=now() WHERE id=$1", [conversaId, estadoFinal.versao, estadoFinal]);
       if (turno.entrada.tipo === "mensagem") await evento(client, conversaId, estadoFinal.versao, "MensagemRecebida", { texto: turno.entrada.texto, clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
+      if (turno.entrada.tipo === "resposta_rapida" && decisao.acao !== "rejeitar" && decisao.acao !== "pausado") {
+        const opcao = lerOpcaoDeAfetados(turno.entrada.opcaoId);
+        if (opcao) await evento(client, conversaId, estadoFinal.versao, "RespostaRapidaSelecionada", { texto: opcao.texto, opcaoId: turno.entrada.opcaoId, clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
+      }
       if (decisao.operacao) {
         const op = decisao.operacao;
         const inserted = await client.query("INSERT INTO operacoes(id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao) VALUES($1,$2,$3,$4,$5,$6,'pendente',$7,$8) ON CONFLICT(conversa_id,rascunho_id,revisao) DO NOTHING RETURNING id", [op.operacaoId, conversaId, turnoId, op.tipo, op.donoId, op.payload, op.rascunhoId, op.revisao]);

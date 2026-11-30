@@ -6,10 +6,11 @@ import { ouvirConversa } from "../../../server/turno/sinais";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const usuario = await lerSessao(request.cookies.get("nexo_session")?.value);
+  const sessaoId = request.cookies.get("nexo_session")?.value;
+  const usuario = await lerSessao(sessaoId);
   if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
   if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Stream indisponível." } }, { status: 403 });
-  const initial = await snapshotDoDono(usuario);
+  const initial = await snapshotDoDono(usuario, sessaoId);
   const encoder = new TextEncoder();
   let stopped = false;
   let unsubscribe: () => void = () => undefined;
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
         if (stopped || sending) return;
         sending = true;
         try {
-          const snapshot = await snapshotDoDono(usuario);
+          const snapshot = await snapshotDoDono(usuario, sessaoId);
           if (sentInitial && snapshot.proximoCursor <= lastCursor) return;
           lastCursor = snapshot.proximoCursor;
           sentInitial = true;

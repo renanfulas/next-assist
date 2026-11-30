@@ -93,4 +93,21 @@ describe("kernel de confirmação M1", () => {
     const nova = { ...estado, rascunho: { ...estado.rascunho!, revisao: 3 } };
     expect(decidir(nova, { ...clique, revisao: 3 }, recusada).operacao?.revisao).toBe(3);
   });
+
+  it("aplica resposta rápida apenas ao rascunho e à revisão vigentes", () => {
+    const semAfetados: EstadoConversa = { ...estado, rascunho: { id: "r-1", revisao: 2, campos: { tipo: "INC", titulo: "VPN 809", descricao: "Erro 809", categoria: "Rede e VPN", urgencia: "parado" } } };
+    const entrada: Entrada = { tipo: "resposta_rapida", conversaId, clienteId, opcaoId: "afetados:r-1:2:equipe" };
+    const decisao = decidir(semAfetados, entrada, contexto);
+    expect(decisao).toMatchObject({ acao: "rascunho", estado: { rascunho: { revisao: 3, campos: { afetados: "equipe", impacto: "equipe", prioridade: "critica" } } }, operacao: null });
+    expect(decisao.regras).toContain("prioridade.critica");
+    expect(decidir(decisao.estado, entrada, contexto)).toMatchObject({ acao: "rejeitar", operacao: null });
+    expect(decidir(semAfetados, { ...entrada, opcaoId: "afetados:outro:2:equipe" }, contexto).acao).toBe("rejeitar");
+    expect(decidir(semAfetados, entrada, { ...contexto, operacaoDoRascunho: { status: "pendente", revisao: 2 } }).acao).toBe("rejeitar");
+  });
+
+  it("responde não sei sem inventar afetados nem criar operação", () => {
+    const semAfetados: EstadoConversa = { ...estado, rascunho: { id: "r-1", revisao: 2, campos: { titulo: "VPN 809" } } };
+    const entrada: Entrada = { tipo: "resposta_rapida", conversaId, clienteId, opcaoId: "afetados:r-1:2:nao_sei" };
+    expect(decidir(semAfetados, entrada, contexto)).toMatchObject({ acao: "responder", estado: { rascunho: { revisao: 2, campos: { titulo: "VPN 809" } } }, operacao: null });
+  });
 });

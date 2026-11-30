@@ -6,10 +6,11 @@ import { processarConversa } from "../../../server/turno/processar";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const usuario = await lerSessao(request.cookies.get("nexo_session")?.value);
+  const sessaoId = request.cookies.get("nexo_session")?.value;
+  const usuario = await lerSessao(sessaoId);
   if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
   if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Esta conversa pertence a um funcionário." } }, { status: 403 });
-  const snapshot = await snapshotDoDono(usuario);
+  const snapshot = await snapshotDoDono(usuario, sessaoId);
   void processarConversa(snapshot.conversaId).catch(() => undefined);
   return NextResponse.json(snapshot, { headers: { "Cache-Control": "no-store" } });
 }
