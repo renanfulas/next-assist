@@ -6,12 +6,15 @@ export type ChatMessage = {
   id: string;
   autor: "funcionario" | "assistente";
   texto: string;
+  clienteId?: string | undefined;
   progresso?: string[] | undefined;
   pergunta?: string | undefined;
   respostasRapidas?: Array<{ id: string; texto: string }> | undefined;
   respostaSelecionada?: string | undefined;
   decisao?: DecisionView | undefined;
 };
+
+export type EvidenceView = { mensagemId: string; campo: string; trecho: string; verificada: boolean };
 
 export type DecisionView = {
   turnoId: string;
@@ -26,6 +29,9 @@ export type DecisionView = {
   operacoes: Array<{ tipo: string; id: string }>;
   recibos: Array<{ numeroChamado: string | null; resultado: string }>;
   versoes: { contrato: string; regras: string; prompt: string | null; modelo: string | null };
+  seguranca?: { valor: number; componentes: Array<{ rotulo: string; delta: number }> } | null | undefined;
+  contrafactuais?: Array<{ se: string; entao: string }> | undefined;
+  evidencias?: EvidenceView[] | undefined;
 };
 
 export type DraftView = {
@@ -50,6 +56,7 @@ export type ChatSnapshot = {
   rascunho: DraftView | null;
   contagem: { usadas: number; limite: number };
   assistenteOnline: boolean;
+  progressoAtual?: string[] | undefined;
   proximoCursor?: number | undefined;
   carregando?: boolean | undefined;
   erro?: string | undefined;

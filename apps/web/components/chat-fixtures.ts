@@ -44,6 +44,7 @@ const base: ChatSnapshot = {
     {
       id: "m3",
       autor: "funcionario",
+      clienteId: "preview-m3",
       texto: "Só eu. Tenho reunião com um cliente às 14h e preciso da VPN funcionando.",
     },
     {
@@ -51,6 +52,16 @@ const base: ChatSnapshot = {
       autor: "assistente",
       progresso: ["classificou a prioridade", "consultou o SLA", "montou o rascunho"],
       texto: "Coloquei prioridade alta por causa da reunião — a resposta chega antes das 14h. Confira antes de eu criar:",
+      decisao: {
+        turnoId: "preview-m2", resumo: "Uma pessoa sem VPN precisa trabalhar antes da reunião das 14h.", consultou: ["1 chamado encontrado", "artigo de VPN consultado"],
+        descartes: [{ oQue: "Artigo do erro 809 para Windows 10", motivo: "O equipamento cadastrado usa Windows 11." }],
+        proposta: "propor_rascunho", autorizacao: "rascunho", regras: [{ id: "prioridade.alta", nome: "Prioridade alta", texto: "Uma pessoa impedida de trabalhar recebe prioridade Alta." }],
+        correcoes: [], confianca: 0.86, operacoes: [], recibos: [],
+        versoes: { contrato: "1", regras: "prévia", prompt: "prévia", modelo: "prévia" },
+        seguranca: { valor: 0.8, componentes: [{ rotulo: "Urgência a confirmar", delta: -0.06 }] },
+        contrafactuais: [{ se: "a equipe inteira estivesse parada", entao: "a prioridade seria Crítica" }],
+        evidencias: [{ mensagemId: "preview-m3", campo: "afetados", trecho: "Só eu", verificada: true }],
+      },
     },
   ],
 };
