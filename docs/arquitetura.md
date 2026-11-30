@@ -1,9 +1,9 @@
-# Nexo Assist — Arquitetura (v4, simplificada)
+# Nexo Assist — Arquitetura (v5)
 
 ## Princípio
 
 **O código monta o contexto, o modelo propõe, o kernel decide, a linha do tempo registra.**
-A resposta ao funcionário é escrita depois da decisão do kernel, nunca antes.
+O kernel é puro. Ele autoriza a ação e descreve o efeito. O orquestrador executa o efeito e compõe a resposta ao funcionário com o resultado registrado.
 
 ## Transparência: o centro do projeto
 
@@ -19,6 +19,7 @@ Nada na tela de transparência é escrito à parte; se não está no registro, n
 | **Consultou** | cada leitura, com resultado resumido e duração ("3 chamados abertos · 140 ms") | código |
 | **Considerou e descartou** | alternativas com motivo ("artigo VPN 809: vale só para Windows 10; o seu é Windows 11") | modelo + código |
 | **Decidiu** | a ação e as **regras do Anexo A aplicadas**, citadas pelo nome | kernel |
+| **Resultado** | identificador da operação, estado do envio e número real do chamado quando o recibo chega | orquestrador com o recibo do legado |
 | **Corrigido pelas regras** | o que o modelo propôs e o kernel mudou ("quis criar novo; já existe o INC-20311 → virou atualização") | kernel |
 | **Segurança** | valor e a conta que gerou ("0,86 = modelo 0,92 − 0,06 'afetados' não confirmado") | código |
 | **O que mudaria a decisão** | vizinhos da matriz de prioridade ("se fosse a equipe toda → Crítica, 1 h") | kernel, deterministicamente |
@@ -51,8 +52,8 @@ No console, o mesmo Raio-X aparece no motivo da transferência ("Agent pediu aju
 
 - **Evidência verificada:** um dado extraído sem trecho correspondente na conversa é marcado
   "suposição" e reduz a segurança. Isso combate a invenção de dados.
-- **Reprodutível:** o registro guarda o contexto usado. `pnpm replay <turno>` roda o kernel de novo
-  com a mesma proposta e deve chegar à mesma decisão. Os evals usam o mesmo formato.
+- **Reprodutível:** o turno preserva o estado anterior, a entrada efetiva (clique ou proposta validada), os dados de contexto usados na decisão, o instante, o calendário e a versão das regras. O replay usa a implementação correspondente e compara ação, regras e efeitos previstos, sem rede nem escrita. Se a versão estiver indisponível, informa a limitação.
+- **Confiança:** o painel explica os componentes de um indicador heurístico. Os evals verificam se a interpretação corresponde ao sentido da mensagem, inclusive negações. A presença de uma citação só comprova sua origem.
 - **Privado:** o registro do turno é visível só para o dono e para analistas.
 
 ## Processos
@@ -67,30 +68,17 @@ no próprio servidor e o SSE precisa de conexão longa.
 
 ## Fluxo de um turno
 
-```
-POST /api/entradas
-  1. grava a entrada na linha do tempo (sempre aceita) e marca a conversa como "turno pendente"
-  2. responde 202; o turno roda no mesmo processo, um por conversa (mutex em memória)
+1. Validar sessão, papel, limite e entrada. Em uma transação, deduplicar por conversa e `clienteId`, registrar a mensagem ou clique e reservar o turno. Responder 202 com o identificador. A repetição devolve o mesmo turno. Processar entradas em ordem por conversa. Durante a espera ou o atendimento humano, mensagens vão para o histórico e o console.
+2. Carregar estado versionado, relógio e contexto do dono. Incluir equipamentos, chamados, candidatos, oito artigos, últimas 12 mensagens, rascunho, pendência e nota do analista. Cada consulta emite progresso com a origem e o instante dos dados.
+3. Interpretar texto com uma chamada ao modelo e até uma nova tentativa após rejeição. Cliques estruturados seguem diretamente ao kernel. A proposta contém intenção, evidências, ação e conteúdo informativo sugerido. Cabe ao código redigir a mensagem sobre prazo, encaminhamento ou resultado de uma escrita.
+4. Decidir e conferir a versão do atendimento. Na mesma transação local, gravar estado, eventos, Registro de Decisão e, se houver escrita, a operação pendente com chave própria e conteúdo imutável. Se um analista assumiu antes da gravação, registrar o descarte e suprimir a resposta e os efeitos daquele turno. Eventos de progresso têm cursor próprio e não invalidam a versão de negócio.
+5. Executar a operação no legado. Ele grava a alteração e o recibo idempotente na mesma transação. Ao receber o recibo, o orquestrador registra o resultado e publica uma única confirmação com o número real. Se o atendimento já mudou para humano, o resultado entra no histórico como evento de sistema e o agent continua pausado.
 
-Turno
-  3. lê a conversa (estado + versão). Se não está com o agent → fim.
-  4. Contexto (código, sem modelo):
-       perfil + equipamentos, chamados do dono (ao vivo, do legado),
-       candidatos a duplicidade, central de ajuda inteira (8 artigos, cabe e é cacheável),
-       últimas 12 mensagens, rascunho aberto, pendência, nota do analista
-     → cada passo vira etiqueta de progresso no SSE ("consultou seus chamados")
-  5. Modelo: UMA chamada com saída estruturada → Proposta
-       { entendeu, sinais, acao, resposta, pendencia? }
-  6. Kernel: decide(estado, proposta) → { novoEstado, eventos } | rejeição com motivo
-       rejeição → nova chamada com o motivo (1 vez); de novo → transferência
-  7. Grava novoEstado + eventos numa transação, só se a versão não mudou
-       (analista assumiu no meio → turno descartado e registrado)
-  8. Efeito no legado (criar/atualizar/transferir), chave de idempotência = id do rascunho,
-     3 tentativas dentro do turno. Falhou → rascunho fica "não enviado" com botão de tentar de novo.
-```
+### Confirmação e recuperação
 
-Ao iniciar, o servidor retoma conversas com turno pendente e rascunhos "enviando".
-Isso cobre reinício no meio de um turno.
+O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para texto como “pode criar”, o kernel exige consentimento explícito referente à revisão apresentada e ainda vigente. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
+
+Timeout ou queda após o envio deixa o resultado **em verificação**. A retomada na subida e o botão de tentar de novo usam a mesma chave, dono, tipo e conteúdo. Uma resposta definitiva de recusa registra o motivo. A conversa distingue a entrada aceita, a operação autorizada e o recibo do legado. Chat e console consultam esses eventos pelo mesmo identificador.
 
 SSE: um `EventEmitter` em memória empurra os eventos novos; ao reconectar, o cliente pede
 `desde=N` e o servidor lê do banco. Chat e console usam o mesmo endpoint.
@@ -113,17 +101,15 @@ kernel, sem passar pelo modelo, quando não precisam de interpretação.
 
 ## Regras de atendimento
 
-- **Duplicidade:** o código acha candidatos (mesma categoria, abertos ou resolvidos ≤ 7 dias); o modelo
-  julga; criar novo com candidato exige justificativa, senão o kernel devolve a pergunta "é sobre o INC-x?".
+- **Campos obrigatórios:** título, descrição, tipo, categoria, prioridade calculada e quem é afetado. Ao atingir três perguntas com lacunas, manter o rascunho pendente e oferecer ajuda humana. A confirmação só fica disponível com os obrigatórios preenchidos.
+- **Duplicidade:** procurar candidatos do dono, inclusive resolvidos há até sete dias. O mesmo problema aberto gera rascunho de atualização. Em caso de dúvida, o funcionário seleciona o chamado ou indica que é outro problema. A justificativa do modelo sozinha não libera a criação. Revalidar os candidatos ao confirmar; se os dados mudarem, reapresentar o rascunho.
 - **Confiança:** autoavaliação do modelo com descontos (campo obrigatório faltando, mais de um
   candidato, rejeição no turno). Abaixo de 0,5 → transferência "sem segurança".
 - **Transferência obrigatória:** pedido explícito, Crítica, chamado vencido em foco, baixa confiança,
   duas rejeições.
-- **Transferência:** N1 por padrão, N2 se vencido ou Crítico. Prazo = menor entre o restante do chamado
-  e o da prioridade; fora do horário conta do próximo horário útil (Crítico: plantão 24 h).
-  Resumo do modelo, ou por template quando o kernel força. No legado: transferir → aguardando
-  analista; assumir → em andamento; encerrar → o analista escolhe se resolve.
-- **Prazos:** uma função do core, usada no kernel e nas telas. Nada é recalculado na interface.
+- **Transferência:** gravar motivo, resumo e estado `aguardando_analista` na conversa, mesmo sem chamado, e pausar o agent imediatamente. Quando houver chamado vinculado, sincronizar seu status por operação idempotente. A fila permanece acessível durante falha do legado. Ao assumir, o analista passa o chamado a “em andamento”; ao encerrar, pode resolvê-lo.
+- **Vencido em foco:** mostrar o prazo original e encaminhar automaticamente a N2. Na Tela 3, a ação de oferecer ajuda dá lugar ao aviso de encaminhamento. Novo prazo de atendimento contado da transferência, com a janela da prioridade e o calendário útil (Crítica em plantão). Sem prioridade de chamado definida, exibir a espera sem estimativa. N1 é o destino padrão; Crítica também vai para N2.
+- **Prazos:** a primeira resposta conta da abertura; o prazo da atualização seguinte conta da última atualização aplicável. O domínio calcula o vencimento e o servidor envia os horários para as telas. Havendo compromisso antes do prazo previsto, oferecer transferência; pedido explícito efetiva o encaminhamento.
 - **Privacidade:** o dono vem da sessão; o contexto só tem dados dele; o legado responde
   "não encontrado" para chamado de outra pessoa.
 - **Limite de 30:** só mensagens digitadas, só com o agent. Sessão nova no login ou após 8 h parada.
@@ -142,7 +128,7 @@ Sem Redis: com uma instância, ele só acrescenta um processo. Os gargalos reais
 |---|---|---|
 | Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início) | menos latência e custo por turno |
 | Chamados do funcionário | cache em memória por dono, TTL 30 s, invalidado em toda escrita nossa | evita ir ao legado a cada turno |
-| Legado fora do ar | serve o último valor conhecido, marcado como "pode estar desatualizado" | o chat continua respondendo consultas |
+| Legado fora do ar | serve o último valor conhecido em consultas, com data e aviso; confirmação que exige revalidação aguarda o legado | o chat continua respondendo consultas |
 | Artigos, equipamentos, prazos do calendário | carregados na subida, em memória | zero consultas |
 | Respostas repetidas do modelo | não fazer cache | depende do contexto de cada pessoa; arriscado para privacidade |
 
@@ -158,17 +144,17 @@ nexo-assist/
 │  ├─ components/
 │  └─ server/                 camadas com fronteira verificada por lint
 │     ├─ domain/              prioridade, prazo útil, duplicidade, confiança (puro)
-│     ├─ kernel/              decide, tipos de estado, propostas e eventos (puro)
-│     ├─ agent/               Mastra: instruções, schema da Proposta, montagem do contexto
+│     ├─ kernel/              decide a partir dos contratos compartilhados (puro)
+│     ├─ agent/               adaptador do modelo, instruções e validação da Proposta compartilhada
 │     ├─ turno/               orquestra um turno: contexto → modelo → kernel → gravação → efeito
 │     ├─ infra/               Drizzle/SQLite, cliente do legado, mutex, emitter
 │     └─ evals/
 ├─ services/tickets/          Hono + SQLite próprio, idempotência, falhas, seed
-├─ packages/shared/           Zod da API do legado (usado pelos dois lados)
+├─ packages/shared/           schemas Zod e tipos de entradas, propostas, ações, estado, eventos, registro e API do legado
 └─ docs/
 ```
 
-`domain` e `kernel` não importam nada de fora deles (regra do `eslint-plugin-boundaries`).
+O lint permite ao kernel usar domínio e contratos puros de `packages/shared`; domínio pode usar os contratos puros. Banco, rede, modelo, Next e Mastra ficam nas camadas externas.
 
 ## Limites conscientes e como escalar
 

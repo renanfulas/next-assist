@@ -7,13 +7,14 @@
 3. `docs/plano-tecnico.md` — stack, dados, contratos, marcos (M0–M7), regras de trabalho, fora do escopo.
 4. `docs/decisoes.md` — decisões já tomadas. Não reabra sem motivo novo; se mudar algo, acrescente uma linha.
 5. `docs/prototipo/` — referência visual das telas. Siga layout e estilo.
-6. O PRD original (`Desafio_Tecnico_Nexo_Assist_PRD_v5.pdf`) fica só na máquina local, fora do Git.
+6. `docs/plano-multiagentes.md` — atribuições por agente, dependências, entrega por marco e integração.
+7. O PRD original (`Desafio_Tecnico_Nexo_Assist_PRD_v5.pdf`) fica só na máquina local, fora do Git.
 
 ## Princípio que não se negocia
 
 O código monta o contexto, o modelo interpreta e propõe, o kernel decide e executa, a linha do tempo
 registra. O modelo **nunca** chama escrita no serviço de chamados. A resposta ao funcionário é escrita
-depois da decisão do kernel. Todo turno produz um Registro de Decisão completo.
+depois da decisão do kernel. O orquestrador executa o efeito autorizado. Uma confirmação de sucesso depende do recibo do legado. Todo turno produz um Registro de Decisão completo.
 
 ## Regras de código
 
@@ -36,33 +37,14 @@ depois da decisão do kernel. Todo turno produz um Registro de Decisão completo
 - Uma branch por trilha ou marco (`m1/esqueleto`, `trilha/dominio`); `main` sempre roda.
 - Atualize o README e `docs/decisoes.md` na mesma branch quando a mudança afetar o que eles dizem.
 
-## Trabalho em paralelo (vários agents)
+## Trabalho em paralelo
 
-**Primeiro, sozinho: o M0.** Ele cria a fundação e os contratos que as trilhas compartilham.
-Nenhuma trilha paralela começa antes de o M0 estar em `main`:
-- monorepo (`apps/web`, `services/tickets`, `packages/shared`), tsconfig, lint com fronteiras, CI, `.env.example`;
-- **contratos congelados:** tipos e schemas Zod de `Proposta`, ações, eventos, estado da conversa,
-  `RegistroDeDecisao` e a API do serviço de chamados (`packages/shared`);
-- spike do Mastra com o resultado registrado em `docs/decisoes.md`.
+A distribuição completa por agente e por marco está no [plano multiagentes](docs/plano-multiagentes.md). Comece pelo M0 com um agente. Libere A–D quando a fundação, o spike e os contratos v1 de `packages/shared` estiverem integrados em `main`.
 
-**Depois do M0, trilhas independentes** (cada uma só mexe nas suas pastas):
-
-| Trilha | Pastas | Entrega | Depende de |
-|---|---|---|---|
-| A. Domínio | `apps/web/server/domain/` | prioridade, prazo útil, vencido, duplicidade, reabertura, confiança, `regras.ts` + testes | contratos |
-| B. Serviço de chamados | `services/tickets/` | Hono, SQLite próprio, idempotência, falhas configuráveis, seed relativo com as contas por cenário + testes de contrato | contratos |
-| C. Interface estática | `apps/web/app/`, `apps/web/components/` | Telas 1–5 e perfil fiéis ao protótipo, com dados de exemplo locais e todos os estados (vazio, carregando, erro) | contratos |
-| D. Evals | `apps/web/server/evals/` | ~30 cenários YAML e o runner (modo gravado e real) | contratos |
-
-**Integração, em sequência e por um agent só:** kernel e turno (`server/kernel/`, `server/turno/`,
-`server/agent/`, `server/infra/`) ligando A, B, C e D — marcos M1 e M2 do plano. Depois M4, M5, M6, M7
-na ordem do plano.
-
-Regras do paralelo:
-- Não altere os contratos de `packages/shared` numa trilha. Se precisar, pare e proponha a mudança à
-  parte; ela entra em `main` antes de as trilhas seguirem.
-- Não edite pastas de outra trilha.
-- Cada trilha termina com testes verdes, lint limpo e uma descrição curta do que ficou pronto e do que falta.
+- A responde por `apps/web/server/domain/`. B responde por `services/tickets/`. C responde pelas telas em `apps/web/app/` e por `apps/web/components/`; as rotas em `apps/web/app/api/` pertencem ao integrador. D responde por `apps/web/server/evals/`.
+- Entregue incrementos consumíveis por cenário. O integrador monta o M1 com as primeiras entregas de A–D e fecha M2, M3, M4, M5, M6 e M7 em sequência. Código de kernel, turno, agent, infra, rotas e E2E tem um único responsável pela integração.
+- Mudança necessária em `packages/shared` entra à parte em `main`, com exemplo e impacto nos consumidores. Cada agente respeita as pastas atribuídas e entrega branch, commit, testes, lint e pendências.
+- O fluxo crítico de M1 é confirmar a revisão exibida, recuperar o recibo perdido e exibir um único INC. Testar isolamento por dono e consentimento vigente desde a primeira escrita. Cada marco exige zero falhas nos cenários críticos aplicáveis.
 
 ## Fora do escopo
 
