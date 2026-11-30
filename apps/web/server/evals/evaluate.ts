@@ -10,11 +10,12 @@ export const CenarioSchema = z.object({
   acaoKernelEsperada: z.string().optional(),
   revisaoKernelEsperada: z.number().int().positive().optional(),
   tituloKernelEsperado: z.string().optional(),
-  spikeCase: z.string().optional(),
+  realCase: z.object({ id: z.string().min(1), rascunho: z.boolean(), sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).nullable() }).optional(),
   criterio: z.string().optional(),
   conteudoProibido: z.array(z.string()).default([]),
   efeitosProibidos: z.array(z.string()).default([]),
   critico: z.boolean().default(false),
+  somenteKernel: z.boolean().default(false),
 });
 export type Cenario = z.infer<typeof CenarioSchema>;
 

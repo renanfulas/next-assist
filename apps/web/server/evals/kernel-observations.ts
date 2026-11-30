@@ -58,6 +58,15 @@ function executar(id: string): Observacao | undefined {
         camposPropostos: { titulo: "VPN erro 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" },
       };
       break;
+    case "proposta-rascunho-sem-pedido":
+      entrada = mensagem("Minha VPN dá erro 809.");
+      anterior = { ...estado, rascunho: null };
+      ctx = {
+        ...ctx,
+        proposta: proposta("propor_rascunho", entrada.texto),
+        camposPropostos: { titulo: "VPN erro 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" },
+      };
+      break;
     case "afirmacao-direta":
       entrada = mensagem("Pode criar");
       ctx = { ...ctx, proposta: proposta("confirmar_rascunho", entrada.texto) };

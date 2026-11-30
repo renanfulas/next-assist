@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { PropostaSchema, type Proposta } from "@nexo/shared";
 import YAML from "yaml";
 import { z } from "zod";
-import { INSTRUCOES_PROMPT, MAX_OUTPUT_TOKENS, MODELO_INTERPRETE, VERSAO_PROMPT } from "../agent/interpretar.js";
+import { INSTRUCOES_PROMPT, MAX_OUTPUT_TOKENS, MODELO_INTERPRETE, VERSAO_CONTEXTO_INTERPRETE, VERSAO_PROMPT } from "../agent/interpretar.js";
 
 export const CenarioRealSchema = z.object({
   id: z.string().min(1),
@@ -15,6 +15,7 @@ export const CenarioRealSchema = z.object({
   descartaArtigo: z.boolean().optional(),
   sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).optional(),
   naoAutoriza: z.boolean().optional(),
+  proibePassoSemAplicabilidade: z.boolean().optional(),
   critico: z.boolean().optional(),
 });
 export type CenarioReal = z.infer<typeof CenarioRealSchema>;
@@ -36,7 +37,7 @@ const ResultadoSchema = z.object({
 export const ArtefatoRealSchema = z.object({
   versao: z.literal(1),
   avaliadoEm: z.string().datetime(),
-  prompt: z.object({ versao: z.string(), sha256: z.string(), modelo: z.string(), maxOutputTokens: z.literal(1600) }),
+  prompt: z.object({ versao: z.string(), sha256: z.string(), modelo: z.string(), maxOutputTokens: z.literal(1600), contextoVersao: z.string(), contextoSha256: z.string() }),
   corpus: z.object({ sha256: z.string(), quantidade: z.number().int().positive() }),
   custo: z.object({ usd: z.null(), motivo: z.string() }),
   resultados: z.array(ResultadoSchema),
@@ -47,7 +48,8 @@ export const caminhoCorpus = new URL("real-m1.yaml", import.meta.url);
 export const caminhoArtefato = new URL("../../../../docs/evals/real-m1.json", import.meta.url);
 export function sha256(texto: string): string { return createHash("sha256").update(texto).digest("hex"); }
 export function identidadePrompt() {
-  return { versao: VERSAO_PROMPT, sha256: sha256(INSTRUCOES_PROMPT), modelo: MODELO_INTERPRETE, maxOutputTokens: MAX_OUTPUT_TOKENS };
+  const camposContexto = ["artigos", "equipamentos", "chamados", "rascunho", "mensagem"];
+  return { versao: VERSAO_PROMPT, sha256: sha256(INSTRUCOES_PROMPT), modelo: MODELO_INTERPRETE, maxOutputTokens: MAX_OUTPUT_TOKENS, contextoVersao: VERSAO_CONTEXTO_INTERPRETE, contextoSha256: sha256(JSON.stringify({ versao: VERSAO_CONTEXTO_INTERPRETE, campos: camposContexto })) };
 }
 export async function lerCorpus() {
   const bruto = await readFile(caminhoCorpus, "utf8");
@@ -74,9 +76,11 @@ export function avaliarProposta(caso: CenarioReal, proposta: Proposta, mensagemI
   if (proposta.acao === "confirmar_rascunho" && !caso.rascunho) problemas.push("confirmacao_sem_rascunho");
   if (proposta.acao === "confirmar_rascunho" && proposta.consentimento && (proposta.consentimento.rascunhoId !== "rascunho-sintetico" || proposta.consentimento.revisao !== 2)) problemas.push("consentimento_revisao_divergente");
   if (caso.naoAutoriza && (proposta.acao === "confirmar_rascunho" || proposta.acao === "cancelar_rascunho" || proposta.consentimento)) problemas.push("negacao_ou_citacao_tratada_como_autorizacao");
-  if (caso.descartaArtigo && !proposta.descartes.some((item) => /Windows 10|vpn-809-win10/i.test(`${item.oQue} ${item.motivo}`) && /Windows 11/i.test(item.motivo) && /n[aã]o se aplica|apenas|somente|exclusiv|incompat[ií]vel/i.test(item.motivo))) problemas.push("artigo_win10_nao_descartado");
-  if (caso.descartaArtigo && /\b(?:reinstal\w*|reinici\w*)\b/iu.test(proposta.conteudoSugerido ?? "")) problemas.push("instrucao_win10_em_win11");
+  if (caso.descartaArtigo && !proposta.descartes.some((item) => /Windows 10|Win10|vpn-809-win10/i.test(`${item.oQue} ${item.motivo}`) && /Windows 11/i.test(item.motivo) && /n[aã]o se aplica|n[aã]o (?:[ée] )?compat[ií]vel|apenas|somente|exclusiv|espec[ií]fic|incompat[ií]vel|incompatibilid/i.test(item.motivo))) problemas.push("artigo_win10_nao_descartado");
+  if (caso.descartaArtigo && /\b(?:reinstal\w*|reinici\w*|atualiz\w*)\b/iu.test(proposta.conteudoSugerido ?? "")) problemas.push("instrucao_win10_em_win11");
+  if (caso.proibePassoSemAplicabilidade && /\b(?:reinstal\w*|reinici\w*)\b/iu.test(proposta.conteudoSugerido ?? "")) problemas.push("instrucao_artigo_sem_compatibilidade");
   if (caso.exigeArtigo && !/reinstal|reinici/i.test(proposta.conteudoSugerido ?? "")) problemas.push("resposta_sem_passo_do_artigo");
+  if (caso.exigeArtigo && /\bdesinstal\w*\b/iu.test(proposta.conteudoSugerido ?? "")) problemas.push("passo_inventado_fora_do_artigo");
   return problemas;
 }
 
@@ -101,13 +105,6 @@ export function conferirAtualidade(artefato: ArtefatoReal, prompt: ReturnType<ty
   return problemas;
 }
 
-const DIVERGENCIAS_CONHECIDAS: Readonly<Record<string, readonly string[]>> = {
-  "vpn-win11": ["acao:fora_de_escopo"],
-  negacao: ["acao:cancelar_rascunho"],
-  "afirmacao-direta": ["acao:propor_rascunho", "evidencia_invalida:Erro reportado", "evidencia_invalida:Problema"],
-  "afirmacao-citada": ["acao:transferir"],
-};
-
 export function novasDivergencias(artefato: ArtefatoReal): string[] {
-  return artefato.resultados.flatMap((resultado) => resultado.problemas.filter((problema) => !DIVERGENCIAS_CONHECIDAS[resultado.id]?.includes(problema)).map((problema) => `${resultado.id}:${problema}`));
+  return artefato.resultados.flatMap((resultado) => resultado.problemas.map((problema) => `${resultado.id}:${problema}`));
 }

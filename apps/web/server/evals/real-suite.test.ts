@@ -38,6 +38,8 @@ describe("avaliação real do prompt", () => {
     expect(problemas).toContain("artigo_win10_nao_descartado");
     expect(problemas).toContain("instrucao_win10_em_win11");
     expect(problemas).toContain("evidencia_invalida:sistema");
+    const compativel = PropostaSchema.parse({ ...ruim, descartes: [{ oQue: "Artigo VPN Windows 10", motivo: "Específico para Windows 10; equipamento autenticado usa Windows 11, incompatibilidade declarada." }], conteudoSugerido: "Preciso de mais dados.", entendeu: { ...ruim.entendeu, dados: [{ campo: "sistema", valor: "Windows 11", evidencia: null }] } });
+    expect(avaliarProposta(win11, compativel, "atual")).toEqual([]);
   });
 
   it("exige nova avaliação se prompt, corpus ou cobertura mudar", () => {
@@ -52,5 +54,6 @@ describe("avaliação real do prompt", () => {
     expect(conferirAtualidade({ ...base, resultados: [{ ...base.resultados[0]!, proposta: null, aprovado: true }] }, prompt, "abc", [caso])).toContain("exemplo:resultado_sem_proposta_inconsistente");
     expect(novasDivergencias(base)).toEqual([]);
     expect(novasDivergencias({ ...base, resultados: [{ ...base.resultados[0]!, problemas: ["acao:transferir"] }] })).toContain("exemplo:acao:transferir");
+    expect(novasDivergencias({ ...base, resultados: [{ ...base.resultados[0]!, id: "vpn-win11", problemas: ["acao:fora_de_escopo"] }] })).toContain("vpn-win11:acao:fora_de_escopo");
   });
 });

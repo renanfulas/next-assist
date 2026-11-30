@@ -2,14 +2,18 @@ import { describe, expect, it } from "vitest";
 import { violacoesDoGate } from "./gate";
 
 describe("gate de regressão dos evals", () => {
-  it("mantém visíveis as dívidas conhecidas do M1 sem aprová-las no modo estrito", () => {
+  it("mantém pendências sem amostra explícitas e exige cobertura completa no modo estrito", () => {
     const modelo = [
-      { id: "vpn-win10", status: "divergente" as const, desvios: ["conteúdo proibido: Desinstale"], regressao: false },
       { id: "confirmacao-dupla", status: "pendente" as const, desvios: [], regressao: false },
     ];
     const kernel = [{ id: "chamado-outro-dono", status: "pendente" as const, desvios: [], regressao: false }];
     expect(violacoesDoGate(modelo, kernel, false)).toEqual([]);
     expect(violacoesDoGate(modelo, kernel, true)).toContain("modo estrito exige todos os cenários aprovados");
+  });
+
+  it("não tolera os desvios do spike antigo como linha de base atual", () => {
+    const modelo = [{ id: "vpn-win11", status: "divergente" as const, desvios: ["ação propor_rascunho; esperada responder"], regressao: true }];
+    expect(violacoesDoGate(modelo, [], false)).toContain("modelo vpn-win11: ação propor_rascunho; esperada responder");
   });
 
   it("barra ação divergente do kernel mesmo sem efeito proibido", () => {
@@ -25,6 +29,7 @@ describe("gate de regressão dos evals", () => {
     const kernel = [{ id: "m2-kernel", status: "pendente" as const, desvios: [], regressao: false }];
     expect(violacoesDoGate(modelo, kernel, false)).toEqual([
       "modelo m2-novo: cenário novo sem observação",
+      "modelo vpn-win10: conteúdo proibido: Desinstale",
       "modelo vpn-win10: ação transferir; esperada responder",
       "kernel m2-kernel: cenário novo sem observação",
     ]);
