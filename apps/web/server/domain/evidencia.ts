@@ -1,5 +1,6 @@
 import type { CriarChamadoRequest, Proposta } from "@nexo/shared";
 import { classificarPrioridade, type Classificacao, type Impacto, type Urgencia } from "./prioridade";
+import { retirarCitacoes } from "./texto-intencao";
 
 type Dado = Proposta["entendeu"]["dados"][number];
 
@@ -39,7 +40,7 @@ export function verificarEvidencia(dado: Dado, mensagens: readonly MensagemAuten
   if (evidencia.autor !== mensagem.autor || mensagem.autor !== "funcionario") {
     return { valida: false, motivo: "autor_divergente" };
   }
-  if (!evidencia.trecho.trim() || !mensagem.texto.includes(evidencia.trecho)) {
+  if (!evidencia.trecho.trim() || !retirarCitacoes(mensagem.texto).includes(evidencia.trecho)) {
     return { valida: false, motivo: "trecho_inexistente" };
   }
   return { valida: true, mensagem };
@@ -152,7 +153,7 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
       continue;
     }
     const mensagem = verificado.mensagem;
-    const texto = normalizar(mensagem.texto);
+    const texto = normalizar(retirarCitacoes(mensagem.texto));
     const trecho = normalizar(dado.evidencia!.trecho);
     const campo = campoCanonico(dado.campo);
     let aceito = false;
@@ -195,6 +196,16 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
     if (aceito) resultado.verificados.push({ campo: dado.campo, mensagemId: mensagem.id, trecho: dado.evidencia!.trecho });
     else resultado.rejeitados.push({ campo: dado.campo, motivo: "valor_sem_suporte" });
   }
+  // Uma citação válida libera apenas esta mensagem autenticada para inferência determinística.
+  const idsVerificados = new Set(resultado.verificados.map((item) => item.mensagemId));
+  const mensagensApoiadas = mensagens.filter((mensagem) => idsVerificados.has(mensagem.id) && mensagem.autor === "funcionario");
+  for (const mensagem of mensagensApoiadas) {
+    const texto = normalizar(retirarCitacoes(mensagem.texto));
+    const impacto = extrairImpacto(texto);
+    const urgencia = extrairUrgencia(texto);
+    if (impacto) impactos.add(impacto);
+    if (urgencia) urgencias.add(urgencia);
+  }
   if (impactos.size === 1) {
     resultado.impacto = [...impactos][0]!;
     resultado.campos.afetados = resultado.impacto;
@@ -204,12 +215,9 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
   if (urgencias.size === 1) resultado.urgencia = [...urgencias][0]!;
   else if (urgencias.size > 1) resultado.rejeitados.push({ campo: "urgencia", motivo: "dados_conflitantes" });
 
-  // Só uma citação conferida pode liberar o uso do texto completo autenticado.
-  // Tipo, categoria, título e descrição mínimos vêm do texto, não dos nomes ou valores livres do modelo.
-  const idsVerificados = new Set(resultado.verificados.map((item) => item.mensagemId));
-  const mensagensApoiadas = mensagens.filter((mensagem) => idsVerificados.has(mensagem.id) && mensagem.autor === "funcionario");
-  const tipos = new Set(mensagensApoiadas.map((mensagem) => extrairTipo(normalizar(mensagem.texto))).filter((tipo) => tipo !== null));
-  const categorias = new Set(mensagensApoiadas.map((mensagem) => extrairCategoria(normalizar(mensagem.texto))).filter((categoria) => categoria !== null));
+  // Tipo, categoria, título e descrição mínimos também vêm do texto autenticado.
+  const tipos = new Set(mensagensApoiadas.map((mensagem) => extrairTipo(normalizar(retirarCitacoes(mensagem.texto)))).filter((tipo) => tipo !== null));
+  const categorias = new Set(mensagensApoiadas.map((mensagem) => extrairCategoria(normalizar(retirarCitacoes(mensagem.texto)))).filter((categoria) => categoria !== null));
   if (tipos.size === 1) resultado.campos.tipo = [...tipos][0]!;
   else if (tipos.size > 1) {
     delete resultado.campos.tipo;
@@ -220,9 +228,11 @@ export function extrairDadosDaProposta(proposta: Proposta, mensagens: readonly M
     delete resultado.campos.categoria;
     resultado.rejeitados.push({ campo: "categoria", motivo: "dados_conflitantes" });
   }
-  const mensagemDoProblema = mensagensApoiadas.find((mensagem) => extrairTipo(normalizar(mensagem.texto)) && extrairCategoria(normalizar(mensagem.texto)));
+  const mensagemDoProblema = mensagensApoiadas.find((mensagem) => extrairTipo(normalizar(retirarCitacoes(mensagem.texto))) && extrairCategoria(normalizar(retirarCitacoes(mensagem.texto))));
   if (mensagemDoProblema && tipos.size === 1 && categorias.size === 1) {
-    const titulo = mensagemDoProblema.texto.trim().split(/[.!?]/)[0]?.trim();
+    const titulo = retirarCitacoes(mensagemDoProblema.texto).split(/[.!?]/)
+      .map((frase) => frase.trim())
+      .find((frase) => extrairTipo(normalizar(frase)) && extrairCategoria(normalizar(frase)));
     if (titulo) resultado.campos.titulo ??= titulo.slice(0, 120);
     resultado.campos.descricao ??= mensagemDoProblema.texto.trim();
   }

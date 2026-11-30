@@ -57,13 +57,15 @@ describe("evidência autenticada", () => {
       dado("afetados", "equipe", "equipe"),
     ]), [{ ...mensagem, texto }]);
     expect(resultado.urgencia).toBeNull();
-    expect(resultado.impacto).toBeNull();
+    expect(resultado.impacto).toBe("pessoa");
     expect(resultado.classificacao).toBeNull();
     expect(resultado.rejeitados.map((item) => item.campo)).toEqual(["urgencia", "afetados"]);
   });
 
   it("campos ausentes deixam prioridade sem classificação e bloqueiam rascunho", () => {
-    const resultado = extrairDadosDaProposta(proposta([dado("problema", "erro 809", "Minha VPN dá erro 809")]), [mensagem]);
+    const resultado = extrairDadosDaProposta(proposta([dado("problema", "erro 809", "Minha VPN dá erro 809")]), [
+      { ...mensagem, texto: "Minha VPN dá erro 809." },
+    ]);
     expect(resultado.classificacao).toBeNull();
     expect(resultado.campos.afetados).toBeUndefined();
     expect(validarRascunho(resultado.campos, resultado.classificacao?.prioridade ?? null)).toMatchObject({
@@ -146,5 +148,64 @@ describe("evidência autenticada", () => {
     const resultado = extrairDadosDaProposta(proposta([dado("Código de erro", "809", "erro 999")]), [relato]);
     expect(resultado.campos).toEqual({});
     expect(resultado.classificacao).toBeNull();
+  });
+
+  it("completa urgência omitida pelo modelo a partir da mensagem autenticada já citada", () => {
+    const relato = {
+      ...mensagem,
+      texto: "Minha VPN dá erro 809 no Windows 11. Só eu estou afetado e não consigo trabalhar. Por favor abra um incidente.",
+    };
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("Código de erro", "809", "erro 809"),
+      dado("Pessoas afetadas", "Apenas o funcionário", "Só eu estou afetado"),
+    ]), [relato]);
+    expect(resultado.impacto).toBe("pessoa");
+    expect(resultado.urgencia).toBe("parado");
+    expect(resultado.classificacao).toMatchObject({ prioridade: "alta", regraId: "prioridade.alta" });
+    expect(resultado.campos.afetados).toBe("pessoa");
+  });
+
+  it("citação válida de outro dado permite inferir sinais explícitos, sem aceitar dado inventado", () => {
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("Código de erro", "809", "erro 809"),
+      dado("Pessoas afetadas", "empresa", "Só eu"),
+    ]), [mensagem]);
+    expect(resultado.rejeitados).toContainEqual({ campo: "Pessoas afetadas", motivo: "valor_sem_suporte" });
+    expect(resultado.impacto).toBe("pessoa");
+    expect(resultado.urgencia).toBe("parado");
+    expect(resultado.classificacao?.prioridade).toBe("alta");
+  });
+
+  it("não usa afirmação só citada nem citação do modelo dentro de aspas", () => {
+    const relato = { ...mensagem, texto: "O analista escreveu “Só eu estou afetado e não consigo trabalhar”. Minha VPN dá erro 809." };
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("Código de erro", "809", "erro 809"),
+      dado("Pessoas afetadas", "pessoa", "Só eu estou afetado"),
+    ]), [relato]);
+    expect(resultado.rejeitados).toContainEqual({ campo: "Pessoas afetadas", motivo: "trecho_inexistente" });
+    expect(resultado.impacto).toBeNull();
+    expect(resultado.urgencia).toBeNull();
+    expect(resultado.classificacao).toBeNull();
+    expect(resultado.campos.titulo).toBe("Minha VPN dá erro 809");
+  });
+
+  it("negação explícita não vira urgência no fallback", () => {
+    const relato = { ...mensagem, texto: "Minha VPN dá erro 809. Só eu estou afetado, mas não estou parado." };
+    const resultado = extrairDadosDaProposta(proposta([dado("Código de erro", "809", "erro 809")]), [relato]);
+    expect(resultado.impacto).toBe("pessoa");
+    expect(resultado.urgencia).toBeNull();
+    expect(resultado.classificacao).toBeNull();
+  });
+
+  it("mensagens autenticadas com impactos conflitantes mantêm a classificação pendente", () => {
+    const pessoal = { ...mensagem, texto: "Minha VPN dá erro 809. Só eu estou parado." };
+    const coletivo = { id: "m-2", autor: "funcionario" as const, texto: "Agora a equipe está parada por erro na VPN." };
+    const resultado = extrairDadosDaProposta(proposta([
+      dado("Código de erro", "809", "erro 809"),
+      dado("Problema", "erro na VPN", "erro na VPN", "m-2"),
+    ]), [pessoal, coletivo]);
+    expect(resultado.impacto).toBeNull();
+    expect(resultado.classificacao).toBeNull();
+    expect(resultado.rejeitados).toContainEqual({ campo: "impacto", motivo: "dados_conflitantes" });
   });
 });

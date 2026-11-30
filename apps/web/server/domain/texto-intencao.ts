@@ -3,11 +3,14 @@ function normalizar(texto: string): string {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function fragmentosSemCitacoes(texto: string): string[] {
-  const semCitacoes = texto
+export function retirarCitacoes(texto: string): string {
+  return texto
     .replace(/^\s*>.*$/gm, " ")
     .replace(/"[^"]*"|“[^”]*”|'[^']*'|‘[^’]*’|`[^`]*`/g, " ");
-  return semCitacoes.split(/[.!?;,\n]+/).map(normalizar).filter(Boolean);
+}
+
+export function fragmentosSemCitacoes(texto: string): string[] {
+  return retirarCitacoes(texto).split(/[.!?;,\n]+/).map(normalizar).filter(Boolean);
 }
 
 export function negadoAntes(fragmento: string, inicio: number): boolean {
