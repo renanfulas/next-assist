@@ -24,6 +24,7 @@ jobs:
     env:
       WEB_DATABASE_URL: postgresql://nexo_web:local-web-password@localhost:5432/nexo_atendimento
       TICKETS_DATABASE_URL: postgresql://nexo_tickets:local-tickets-password@localhost:5432/nexo_chamados
+      TICKETS_SERVICE_TOKEN: ci-local-token
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -53,3 +54,7 @@ jobs:
       - run: pnpm test
       - run: pnpm eval
       - run: pnpm --filter @nexo/web exec next build
+      - run: pnpm exec playwright install chromium --with-deps
+      - run: pnpm e2e
+      - run: pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts
+      - run: pnpm exec playwright test --config apps/web/server/evals/playwright-pendente.config.ts

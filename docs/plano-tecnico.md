@@ -44,7 +44,7 @@ artigos(id, titulo, corpo, aplica_a JSON)
 `analistaResponsavel` (id do usuário obtido da sessão de quem assumiu, nulo fora de `analista_atendendo`), episódio e seu status, rascunho aberto, pendência, nota do analista, transferência (motivo, nível,
 prazo, confiança), chamados tocados.
 
-Cada revisão confirmada admite uma única operação de mutação do rascunho (restrição única por conversa, rascunho e revisão). Transições da conversa que sincronizam um chamado têm operação própria por transição. O identificador da operação é a chave enviada ao legado. Turnos pendentes e operações em verificação são retomados em ordem na subida, inclusive após perda do recibo. Eventos usam o id como cursor SSE, independente da versão de negócio.
+Cada revisão confirmada admite uma única operação de mutação do rascunho (restrição única por conversa, rascunho e revisão). Uma revisão com operação pendente ou aplicada bloqueia edição e nova autorização, para não criar outro chamado antes do recibo. Transições da conversa que sincronizam um chamado têm operação própria por transição. O identificador da operação é a chave enviada ao legado. No M1, a próxima leitura ou entrada retoma turnos e operações pendentes em ordem, inclusive após perda do recibo; a varredura automática na subida fica para a evolução operacional. Eventos usam o id como cursor SSE, independente da versão de negócio.
 
 `eventos` é a linha do tempo: mensagens, etiquetas de progresso, propostas, decisões e rejeições,
 mudanças de atendimento. É dela que saem o chat, o histórico do console e o painel de decisão.

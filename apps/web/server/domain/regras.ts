@@ -5,6 +5,10 @@ export const REGRAS = {
     nome: "Campos obrigatórios",
     texto: "Título, descrição, tipo, categoria, prioridade calculada e pessoas afetadas devem estar completos antes da confirmação.",
   },
+  "abertura.pedido-explicito": {
+    nome: "Pedido de abertura",
+    texto: "Pedido explícito do funcionário para abrir, criar ou registrar um chamado inicia um rascunho; a escrita ainda exige confirmação da revisão exibida.",
+  },
   "prioridade.critica": {
     nome: "Prioridade crítica",
     texto: "Algo parado para uma equipe ou para a empresa recebe prioridade Crítica e primeira resposta em 1 hora corrida.",
@@ -44,6 +48,10 @@ export const REGRAS = {
   "privacidade.dono": {
     nome: "Isolamento por funcionário",
     texto: "Só os chamados do funcionário autenticado participam da decisão e podem aparecer na resposta.",
+  },
+  "transferencia.pedido-explicito": {
+    nome: "Pedido de atendimento humano",
+    texto: "O funcionário pode pedir diretamente um analista ou atendente; relatar um incidente ou citar esse pedido não equivale a solicitá-lo.",
   },
 } as const;
 

@@ -6,10 +6,10 @@ export type ChatMessage = {
   id: string;
   autor: "funcionario" | "assistente";
   texto: string;
-  progresso?: string[];
-  pergunta?: string;
-  respostasRapidas?: Array<{ id: string; texto: string }>;
-  respostaSelecionada?: string;
+  progresso?: string[] | undefined;
+  pergunta?: string | undefined;
+  respostasRapidas?: Array<{ id: string; texto: string }> | undefined;
+  respostaSelecionada?: string | undefined;
 };
 
 export type DraftView = {
@@ -23,8 +23,8 @@ export type DraftView = {
   prazoResposta: string;
   afetados: string;
   estado: "aguardando_confirmacao" | "verificando" | "enviado" | "erro";
-  numeroChamado?: string;
-  erro?: string;
+  numeroChamado?: string | undefined;
+  erro?: string | undefined;
 };
 
 export type ChatSnapshot = {
@@ -34,8 +34,9 @@ export type ChatSnapshot = {
   rascunho: DraftView | null;
   contagem: { usadas: number; limite: number };
   assistenteOnline: boolean;
-  carregando?: boolean;
-  erro?: string;
+  proximoCursor?: number | undefined;
+  carregando?: boolean | undefined;
+  erro?: string | undefined;
 };
 
 export function entradaDeConfirmacao(conversaId: string, rascunho: DraftView, clienteId: string): ChatEntry {

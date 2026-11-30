@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { calcularPrazo, estaNoExpediente } from "./calendario.js";
-import { avaliarDuplicidade, type ChamadoCandidato } from "./duplicidade.js";
-import { classificarPrioridade } from "./prioridade.js";
-import { validarRascunho } from "./rascunho.js";
-import { descreverRegra, REGRAS } from "./regras.js";
+import { calcularPrazo, estaNoExpediente } from "./calendario";
+import { avaliarDuplicidade, type ChamadoCandidato } from "./duplicidade";
+import { classificarPrioridade } from "./prioridade";
+import { validarRascunho } from "./rascunho";
+import { descreverRegra, REGRAS } from "./regras";
 
 const calendario = { feriados: [] };
 const agora = new Date("2026-11-30T12:00:00.000Z");

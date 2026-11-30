@@ -1,0 +1,16 @@
+import { defineConfig } from "@playwright/test";
+
+try { process.loadEnvFile(".env"); } catch (error) { if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error; }
+
+export default defineConfig({
+  testDir: ".",
+  testMatch: "**/m1-limites.pw.ts",
+  timeout: 45_000,
+  expect: { timeout: 15_000 },
+  workers: 1,
+  use: { baseURL: "http://localhost:3000", browserName: "chromium", ...(process.env.CI ? {} : { channel: "chrome" }), trace: "retain-on-failure" },
+  webServer: [
+    { command: "pnpm --filter @nexo/tickets exec tsx src/index.ts", url: "http://localhost:4000/pronto", reuseExistingServer: !process.env.CI, timeout: 60_000 },
+    { command: "pnpm --filter @nexo/web exec next dev -p 3000", url: "http://localhost:3000", reuseExistingServer: !process.env.CI, timeout: 60_000 },
+  ],
+});

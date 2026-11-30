@@ -1,4 +1,4 @@
-import type { RegraId } from "./regras.js";
+import type { RegraId } from "./regras";
 
 export type Impacto = "pessoa" | "equipe" | "empresa";
 export type Urgencia = "parado" | "compromisso_hoje" | "com_alternativa" | "sem_urgencia";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import React, { useState, type FormEvent, type ReactNode } from "react";
 import type { ChatEntry, ChatSnapshot, DraftView } from "@/components/chat-types";
 import { entradaDeConfirmacao } from "@/components/chat-types";
 
@@ -8,6 +8,7 @@ type Props = {
   snapshot: ChatSnapshot;
   onEntry: (entrada: ChatEntry) => Promise<void> | void;
   onRetryLoad?: () => void;
+  onLogout?: () => void;
   modoPrevia?: boolean;
 };
 
@@ -70,7 +71,7 @@ function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
   </section>;
 }
 
-export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = false }: Props) {
+export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoPrevia = false }: Props) {
   const [texto, setTexto] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmando, setConfirmando] = useState<string | null>(null);
@@ -81,15 +82,17 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = fa
   const draft = snapshot.rascunho;
   const estadoDraft = draft?.estado === "aguardando_confirmacao" && confirmando === `${draft.id}:${draft.revisao}` ? "verificando" : draft?.estado;
 
-  async function enviar(entrada: ChatEntry) {
-    if (busy) return;
+  async function enviar(entrada: ChatEntry): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setErroLocal(null);
     try {
       await onEntry(entrada);
+      return true;
     } catch {
       setConfirmando(null);
       setErroLocal("Não foi possível enviar agora. Tente novamente.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -119,7 +122,7 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = fa
     if (!mensagem || busy) return;
     const entrada: ChatEntry = { tipo: "mensagem", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), texto: mensagem, revisaoApresentada: draft && estadoDraft === "aguardando_confirmacao" ? { rascunhoId: draft.id, revisao: draft.revisao } : null };
     setTexto("");
-    void enviar(entrada);
+    void enviar(entrada).then((aceita) => { if (!aceita) setTexto(mensagem); });
   }
 
   return <div className="app-shell">
@@ -129,9 +132,10 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = fa
         <a className="nav-active" href="/"><Icon nome="chat" />Atendimento</a>
         <a href="/perfil"><Icon nome="user" />Meu perfil</a>
       </nav>
+      {onLogout && <button className="mobile-logout" type="button" onClick={onLogout} aria-label="Sair da sessão"><Icon nome="logout" /></button>}
       <div className="sidebar-account">
         <div className="account-main"><span className="avatar">{snapshot.funcionario.iniciais}</span><span><strong>{snapshot.funcionario.nome}</strong><small>{snapshot.funcionario.email}</small></span></div>
-        <button className="logout-button" type="button" disabled title="Disponível após integrar a sessão"><Icon nome="logout" />Sair</button>
+        <button className="logout-button" type="button" disabled={!onLogout} onClick={onLogout} title={onLogout ? "Encerrar sessão" : "Disponível após integrar a sessão"}><Icon nome="logout" />Sair</button>
       </div>
     </aside>
     <div className="app-main">
@@ -141,7 +145,7 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = fa
         <div className="chat-column">
           {snapshot.erro && <div className="error-banner" role="alert"><span>{snapshot.erro}</span><button type="button" onClick={onRetryLoad}>Tentar novamente</button></div>}
           {erroLocal && <div className="error-banner" role="alert"><span>{erroLocal}</span><button type="button" onClick={() => setErroLocal(null)}>Fechar</button></div>}
-          {snapshot.carregando ? <div className="loading-view" role="status"><span className="spinner" />Carregando conversa…</div> : snapshot.mensagens.length === 0 && !snapshot.erro ? <div className="empty-view"><span className="empty-icon"><Icon nome="chat" size={24} /></span><h1>Como posso ajudar?</h1><p>Descreva seu problema de TI ou pergunte sobre um chamado.</p></div> : <div className="message-list">
+          {snapshot.carregando ? <div className="loading-view" role="status"><span className="spinner" />Carregando conversa…</div> : snapshot.mensagens.length === 0 && !draft && !snapshot.erro ? <div className="empty-view"><span className="empty-icon"><Icon nome="chat" size={24} /></span><h1>Como posso ajudar?</h1><p>Descreva seu problema de TI ou pergunte sobre um chamado.</p></div> : <div className="message-list">
             {snapshot.mensagens.map((mensagem) => <div className={`message-row ${mensagem.autor === "funcionario" ? "message-user" : "message-assistant"}`} key={mensagem.id}>
               {mensagem.autor === "assistente" && <div className="message-head"><strong>Nexo Assist</strong>{mensagem.progresso?.map((item) => <Metadata key={item}><Icon nome="check" size={11} />{item}</Metadata>)}</div>}
               <div className="message-bubble"><p>{mensagem.texto}</p>{mensagem.pergunta && <strong className="message-question">{mensagem.pergunta}</strong>}{mensagem.respostasRapidas && <div className="quick-replies">{mensagem.respostasRapidas.map((opcao) => <button type="button" key={opcao.id} className={mensagem.respostaSelecionada === opcao.id ? "selected" : ""} onClick={() => void enviar({ tipo: "resposta_rapida", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), opcaoId: opcao.id })} disabled={busy || Boolean(mensagem.respostaSelecionada)}>{opcao.texto}</button>)}</div>}</div>
@@ -149,7 +153,7 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, modoPrevia = fa
             {draft && <DraftCard draft={draft} state={estadoDraft ?? draft.estado} onConfirm={confirmar} onCancel={cancelar} onEdit={() => setEditando(true)} busy={busy} />}
           </div>}
           {editando && draft && <form className="edit-panel" onSubmit={editar}><h2>Editar rascunho</h2><label>Título<input value={tituloEditado} onChange={(e) => setTituloEditado(e.target.value)} required /></label><label>Descrição<textarea value={descricaoEditada} onChange={(e) => setDescricaoEditada(e.target.value)} required /></label><div><button type="submit" className="primary-button" disabled={busy}>Salvar alteração</button><button type="button" className="text-button" onClick={() => setEditando(false)}>Voltar</button></div><p>A nova revisão precisa ser confirmada antes do envio.</p></form>}
-          <form className="composer" onSubmit={enviarMensagem}><label className="visually-hidden" htmlFor="chat-message">Mensagem para o Nexo</label><input id="chat-message" placeholder="Escreva para o Nexo..." value={texto} onChange={(e) => setTexto(e.target.value)} disabled={busy || snapshot.carregando} /><button className="primary-button" type="submit" disabled={!texto.trim() || busy || snapshot.carregando}><Icon nome="send" size={16} />Enviar</button></form>
+          <form className="composer" onSubmit={enviarMensagem}><label className="visually-hidden" htmlFor="chat-message">Mensagem para o Nexo</label><input id="chat-message" placeholder="Escreva para o Nexo..." value={texto} onChange={(e) => setTexto(e.target.value)} disabled={busy || snapshot.carregando || Boolean(snapshot.erro && snapshot.mensagens.length === 0)} /><button className="primary-button" type="submit" disabled={!texto.trim() || busy || snapshot.carregando || Boolean(snapshot.erro && snapshot.mensagens.length === 0)}><Icon nome="send" size={16} />Enviar</button></form>
           <div className="message-count">{snapshot.contagem.usadas}/{snapshot.contagem.limite} mensagens nesta sessão</div>
         </div>
       </main>

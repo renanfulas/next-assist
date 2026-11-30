@@ -1,0 +1,118 @@
+import type { Entrada, EstadoConversa, Operacao, Proposta } from "@nexo/shared";
+import { avaliarDuplicidade } from "../domain/duplicidade";
+import { validarRascunho } from "../domain/rascunho";
+import type { ChamadoCandidato } from "../domain/duplicidade";
+import type { Prioridade } from "../domain/prioridade";
+import type { RegraId } from "../domain/regras";
+import { detectarPedidoHumano } from "../domain/pedido-humano";
+import { detectarPedidoAbertura } from "../domain/pedido-abertura";
+
+export type ContextoKernel = {
+  donoId: string;
+  agora: Date;
+  prioridade: Prioridade | null;
+  candidatos: readonly ChamadoCandidato[];
+  operacaoId: string;
+  proposta?: Proposta;
+  camposPropostos?: Record<string, unknown>;
+  operacaoDoRascunho?: { status: "pendente" | "aplicada" | "recusada"; revisao: number } | null;
+};
+
+export type Decisao = {
+  estado: EstadoConversa;
+  acao: "responder" | "rascunho" | "transferir" | "confirmar" | "rejeitar" | "pausado";
+  resposta: string;
+  regras: RegraId[];
+  operacao: Operacao | null;
+};
+
+function resultado(estado: EstadoConversa, acao: Decisao["acao"], resposta: string, regras: RegraId[] = [], operacao: Operacao | null = null): Decisao {
+  return { estado, acao, resposta, regras, operacao };
+}
+
+function textoConfirma(texto: string): boolean {
+  return /^(?:sim,?\s*)?(?:pode\s+(?:criar|abrir)|confirmo(?:\s+(?:a abertura|o chamado))?)\s*[.!]?$/iu.test(texto.trim());
+}
+
+function consentimentoTexto(entrada: Extract<Entrada, { tipo: "mensagem" }>, proposta: Proposta, estado: EstadoConversa): boolean {
+  const consentimento = proposta.consentimento;
+  const rascunho = estado.rascunho;
+  return proposta.acao === "confirmar_rascunho" && !!consentimento && !!rascunho &&
+    consentimento.rascunhoId === rascunho.id && consentimento.revisao === rascunho.revisao &&
+    entrada.revisaoApresentada?.rascunhoId === rascunho.id && entrada.revisaoApresentada.revisao === rascunho.revisao &&
+    consentimento.evidencia.autor === "funcionario" && consentimento.evidencia.mensagemId === entrada.clienteId &&
+    entrada.texto.includes(consentimento.evidencia.trecho) && textoConfirma(entrada.texto);
+}
+
+function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
+  const rascunho = estado.rascunho;
+  if (!rascunho) return resultado(estado, "rejeitar", "Não há rascunho para confirmar.");
+  const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
+  if (!validacao.pronto) return resultado(estado, "rejeitar", `Antes de enviar, informe: ${validacao.faltando.join(", ")}.`, validacao.regraIds);
+  const duplicidade = avaliarDuplicidade({ donoId: contexto.donoId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora });
+  if (duplicidade.acao === "esclarecer") return resultado(estado, "rejeitar", "Há chamados parecidos. Escolha o chamado correto ou confirme que é outro problema.", duplicidade.regraIds);
+  if (duplicidade.acao === "reabrir") return resultado(estado, "rejeitar", "Este problema pode ser reaberto. Confirme o chamado existente antes de enviar.", duplicidade.regraIds);
+  const tipo = duplicidade.acao === "atualizar" ? "atualizar_chamado" : "criar_chamado";
+  const payload = duplicidade.acao === "criar" ? { ...validacao.chamado, donoId: contexto.donoId } : { numeroChamado: duplicidade.numeroChamado, texto: validacao.chamado.descricao };
+  const operacao: Operacao = { operacaoId: contexto.operacaoId, conversaId: estado.conversaId, rascunhoId: rascunho.id, revisao: rascunho.revisao, sequencia: null, tipo, donoId: contexto.donoId, payload };
+  return resultado(estado, "confirmar", "Envio autorizado. Verificando o resultado do serviço de chamados.", [...validacao.regraIds, ...duplicidade.regraIds], operacao);
+}
+
+export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: ContextoKernel): Decisao {
+  if (entrada.conversaId !== estado.conversaId || contexto.donoId !== estado.funcionarioId) return resultado(estado, "rejeitar", "Conversa não encontrada.", ["privacidade.dono"]);
+  if (estado.estado !== "agent") return resultado(estado, "pausado", "A conversa está com o atendimento humano.");
+  const operacaoDoRascunho = contexto.operacaoDoRascunho;
+  if (operacaoDoRascunho?.status === "pendente" || operacaoDoRascunho?.status === "aplicada") {
+    if (entrada.tipo === "confirmar_rascunho") return resultado(estado, "pausado", "Esta revisão já foi enviada.");
+    if (entrada.tipo === "editar_rascunho" || entrada.tipo === "cancelar_rascunho") return resultado(estado, "rejeitar", "Esta revisão já foi enviada. Aguarde o recibo ou abra um novo rascunho.");
+    if (entrada.tipo === "mensagem" && operacaoDoRascunho.status === "pendente") return resultado(estado, "rejeitar", "O envio está em verificação. Aguarde o recibo antes de continuar.");
+  }
+  if (operacaoDoRascunho?.status === "recusada" && operacaoDoRascunho.revisao === estado.rascunho?.revisao && (entrada.tipo === "confirmar_rascunho" || (entrada.tipo === "mensagem" && contexto.proposta?.acao === "confirmar_rascunho"))) return resultado(estado, "rejeitar", "O serviço recusou esta revisão. Edite o rascunho antes de reenviar.");
+
+  if (entrada.tipo === "pedir_analista") {
+    return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", "Encaminhei a conversa para um analista.", ["transferencia.pedido-explicito"]);
+  }
+  if (entrada.tipo === "mensagem" && contexto.proposta?.acao === "transferir") {
+    const pedido = detectarPedidoHumano(entrada.texto);
+    if (pedido.pedidoExplicito || contexto.prioridade === "critica" || contexto.proposta.sinais.confianca < 0.5) {
+      const regras: RegraId[] = pedido.pedidoExplicito ? [pedido.regraId] : contexto.prioridade === "critica" ? ["prioridade.critica"] : [];
+      return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", "Encaminhei a conversa para um analista.", regras);
+    }
+  }
+  if (entrada.tipo === "editar_rascunho") {
+    const atual = estado.rascunho;
+    if (!atual || atual.id !== entrada.rascunhoId || atual.revisao !== entrada.revisaoEsperada) return resultado(estado, "rejeitar", "O rascunho mudou. Confira a revisão atual.");
+    const permitidos = ["titulo", "descricao", "tipo", "categoria", "afetados"];
+    const campos = Object.fromEntries(Object.entries(entrada.campos).filter(([chave]) => permitidos.includes(chave)));
+    if (Object.keys(campos).length === 0) return resultado(estado, "rejeitar", "Nenhum campo editável informado.");
+    const novo = { ...atual, revisao: atual.revisao + 1, campos: { ...atual.campos, ...campos, ...(Object.hasOwn(campos, "afetados") ? { prioridade: null } : {}) } };
+    return resultado({ ...estado, versao: estado.versao + 1, rascunho: novo }, "rascunho", "Atualizei o rascunho. Confira a nova revisão antes de confirmar.");
+  }
+  if (entrada.tipo === "cancelar_rascunho") {
+    const atual = estado.rascunho;
+    if (!atual || atual.id !== entrada.rascunhoId || atual.revisao !== entrada.revisao) return resultado(estado, "rejeitar", "O rascunho mudou. Confira a revisão atual.");
+    return resultado({ ...estado, versao: estado.versao + 1, rascunho: null }, "responder", "Rascunho cancelado.");
+  }
+  if (entrada.tipo === "confirmar_rascunho") {
+    const atual = estado.rascunho;
+    if (!atual || atual.id !== entrada.rascunhoId || atual.revisao !== entrada.revisao) return resultado(estado, "rejeitar", "O rascunho mudou. Confira a revisão atual.");
+    return confirmar(estado, contexto);
+  }
+  if (entrada.tipo === "mensagem") {
+    const pedidoAbertura = detectarPedidoAbertura(entrada.texto);
+    if (operacaoDoRascunho?.status === "aplicada" && !pedidoAbertura.pedidoExplicito) return resultado(estado, "responder", "O chamado anterior foi enviado. Conte o novo problema se precisar abrir outro.");
+    if (contexto.proposta?.acao === "confirmar_rascunho") {
+      return consentimentoTexto(entrada, contexto.proposta, estado) ? confirmar(estado, contexto) : resultado(estado, "rejeitar", "Para enviar, confirme o rascunho atual pelo botão ou diga diretamente que posso criar.");
+    }
+    if (contexto.proposta?.acao === "cancelar_rascunho") return resultado(estado, "rejeitar", "Mantive o rascunho. Use Cancelar se quiser descartá-lo.");
+    if (contexto.camposPropostos && (pedidoAbertura.pedidoExplicito || contexto.proposta?.acao === "propor_rascunho" || contexto.proposta?.acao === "transferir" || (estado.rascunho && Object.keys(contexto.camposPropostos).length > 0))) {
+      const anterior = operacaoDoRascunho?.status === "aplicada" ? null : estado.rascunho;
+      const rascunho = { id: anterior?.id ?? contexto.operacaoId, revisao: (anterior?.revisao ?? 0) + 1, campos: { ...anterior?.campos, ...contexto.camposPropostos } };
+      const proximo = { ...estado, versao: estado.versao + 1, rascunho };
+      const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
+      return resultado(proximo, "rascunho", validacao.pronto ? "Confira o rascunho antes de confirmar." : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`, [...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []), ...validacao.regraIds]);
+    }
+    return resultado(estado, "responder", "Conte mais sobre o problema para eu ajudar com segurança.");
+  }
+  return resultado(estado, "responder", "Entendi. Vou considerar sua escolha no próximo passo.");
+}

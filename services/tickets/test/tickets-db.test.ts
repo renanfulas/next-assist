@@ -120,6 +120,58 @@ describe.skipIf(!connectionString)("chamados em PostgreSQL real", () => {
     expect(count.rows[0]?.total).toBe("1");
   });
 
+  it("atualiza uma vez e devolve o mesmo recibo na repetição", async () => {
+    const app = createApp({ pool, serviceToken });
+    const creation = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()) });
+    const created = EscritaChamadoRespostaSchema.parse(await creation.json());
+    const key = randomUUID();
+    const path = `/chamados/${created.chamado.numero}?dono=bruno`;
+    const send = () => app.request(path, { method: "PATCH", body: JSON.stringify({ texto: "VPN segue indisponível após reinício" }), headers: headers(key) });
+    const first = await send();
+    const replay = await send();
+    expect(first.status).toBe(200);
+    expect(replay.status).toBe(200);
+    const updated = EscritaChamadoRespostaSchema.parse(await first.json());
+    expect(updated.recibo).toEqual({ operacaoId: key, resultado: "aplicada", numeroChamado: created.chamado.numero });
+    expect(EscritaChamadoRespostaSchema.parse(await replay.json())).toEqual(updated);
+    const count = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM atualizacoes WHERE numero = $1", [created.chamado.numero]);
+    expect(count.rows[0]?.total).toBe("1");
+  });
+
+  it("retorna 404 para outro dono e 409 para chave reutilizada com outro conteúdo", async () => {
+    const app = createApp({ pool, serviceToken });
+    const creation = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()) });
+    const created = EscritaChamadoRespostaSchema.parse(await creation.json());
+    const key = randomUUID();
+    const foreign = await app.request(`/chamados/${created.chamado.numero}?dono=ana`, { method: "PATCH", body: JSON.stringify({ texto: "nota" }), headers: headers(key) });
+    const missing = await app.request("/chamados/INC-inexistente?dono=ana", { method: "PATCH", body: JSON.stringify({ texto: "nota" }), headers: headers(randomUUID()) });
+    expect(foreign.status).toBe(404);
+    expect(await foreign.json()).toEqual(await missing.json());
+
+    const path = `/chamados/${created.chamado.numero}?dono=bruno`;
+    const first = await app.request(path, { method: "PATCH", body: JSON.stringify({ texto: "primeira nota" }), headers: headers(key) });
+    expect(first.status).toBe(200);
+    const changed = await app.request(path, { method: "PATCH", body: JSON.stringify({ texto: "outra nota" }), headers: headers(key) });
+    const otherOwner = await app.request(`/chamados/${created.chamado.numero}?dono=ana`, { method: "PATCH", body: JSON.stringify({ texto: "primeira nota" }), headers: headers(key) });
+    expect(changed.status).toBe(409);
+    expect(otherOwner.status).toBe(404);
+  });
+
+  it("serializa duas atualizações concorrentes com a mesma chave", async () => {
+    const app = createApp({ pool, serviceToken });
+    const creation = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()) });
+    const created = EscritaChamadoRespostaSchema.parse(await creation.json());
+    const key = randomUUID();
+    const send = () => app.request(`/chamados/${created.chamado.numero}?dono=bruno`, {
+      method: "PATCH", body: JSON.stringify({ texto: "complemento simultâneo" }), headers: headers(key),
+    });
+    const [first, second] = await Promise.all([send(), send()]);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(EscritaChamadoRespostaSchema.parse(await first.json())).toEqual(EscritaChamadoRespostaSchema.parse(await second.json()));
+    const count = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM atualizacoes WHERE numero = $1", [created.chamado.numero]);
+    expect(count.rows[0]?.total).toBe("1");
+  });
+
   it("reancora o seed de Bruno em datas relativas sem abrir VPN", async () => {
     await seedChamados(pool);
     const first = await pool.query<{ aberto_em: Date }>("SELECT aberto_em FROM chamados WHERE numero = 'INC-20290'");

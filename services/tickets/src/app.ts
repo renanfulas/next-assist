@@ -1,8 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import type { Pool } from "pg";
-import { CriarChamadoRequestSchema } from "@nexo/shared";
-import { ChaveEmConflito, criarChamadoIdempotente, listarChamados, obterChamado, verificarBanco } from "./repository.js";
+import { AtualizarChamadoRequestSchema, CriarChamadoRequestSchema } from "@nexo/shared";
+import { ChamadoNaoEncontrado, ChaveEmConflito, atualizarChamadoIdempotente, criarChamadoIdempotente, listarChamados, obterChamado, verificarBanco } from "./repository.js";
 
 export type AppOptions = {
   pool: Pool;
@@ -85,6 +85,35 @@ export function createApp({ pool, serviceToken, afterCreateCommit }: AppOptions)
       if (nova) await afterCreateCommit?.(chave);
       return context.json(resposta, nova ? 201 : 200);
     } catch (error) {
+      if (error instanceof ChaveEmConflito) {
+        return context.json({ erro: { codigo: "CHAVE_EM_CONFLITO", mensagem: error.message } }, 409);
+      }
+      return context.json({ erro: { codigo: "ENVIO_EM_VERIFICACAO", mensagem: "Verifique o resultado com a mesma chave." } }, 503);
+    }
+  });
+
+  app.patch("/chamados/:numero", async (context) => {
+    const donoId = context.req.query("dono")?.trim();
+    if (!donoId) return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Dono obrigatório." } }, 400);
+    const chave = context.req.header("Idempotency-Key");
+    if (!chave || !uuid.test(chave)) {
+      return context.json({ erro: { codigo: "CHAVE_INVALIDA", mensagem: "Idempotency-Key UUID obrigatória." } }, 400);
+    }
+    let body: unknown;
+    try {
+      body = await context.req.json();
+    } catch {
+      return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "JSON inválido." } }, 400);
+    }
+    const result = AtualizarChamadoRequestSchema.safeParse(body);
+    if (!result.success) return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise o texto da atualização." } }, 400);
+    try {
+      const resposta = await atualizarChamadoIdempotente(pool, chave, context.req.param("numero"), donoId, result.data);
+      return context.json(resposta);
+    } catch (error) {
+      if (error instanceof ChamadoNaoEncontrado) {
+        return context.json({ erro: { codigo: "NAO_ENCONTRADO", mensagem: "Chamado não encontrado." } }, 404);
+      }
       if (error instanceof ChaveEmConflito) {
         return context.json({ erro: { codigo: "CHAVE_EM_CONFLITO", mensagem: error.message } }, 409);
       }
