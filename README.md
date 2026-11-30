@@ -2,7 +2,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M0 concluído localmente.** O workspace, os contratos v1, os exemplos, a CI e o PostgreSQL local estão preparados. O spike real do Mastra + Claude Haiku foi executado; seus resultados e limitações estão em [docs/spike-mastra-haiku.json](docs/spike-mastra-haiku.json). Os fluxos de atendimento e as telas serão implementados nos marcos seguintes.
+**Estado atual — M1 em integração.** M0 está no `main`; a branch `m1/integracao` reúne domínio, serviço de chamados, chat, evals e as rotas iniciais de turno. O fluxo crítico ainda precisa passar no navegador com duplo clique e recuperação do recibo antes do merge. O [spike real](docs/spike-mastra-haiku.json) expõe divergências do modelo que o kernel deve conter.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -23,12 +23,15 @@ pnpm install
 pnpm db:setup
 pnpm db:isolation
 pnpm db:seed:web
+pnpm --filter @nexo/tickets seed
 pnpm dev
 ```
 
 A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/saude`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. A rota de criação do serviço valida o contrato, mas ainda não persiste chamados. O M1 entregará persistência, seed e fluxos de atendimento.
 
-O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. Pode ser repetido sem redefinir conversas existentes. Use os e-mails `nome@nexo.local` com qualquer senha não vazia quando o login do M1 estiver disponível.
+O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. O seed do serviço cria seus chamados de demonstração. Podem ser repetidos sem redefinir conversas existentes. Use os e-mails `nome@nexo.local` com qualquer senha não vazia no login de demonstração.
+
+As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` já estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. O navegador nunca envia o id do dono do chamado.
 
 `pnpm eval` executa os cenários gravados sem chamar o modelo. A linha de base do spike contém três divergências observadas em onze cenários; sete ainda aguardam observações do kernel e do legado. O comando reporta as divergências, mas a CI só falha por schema inválido, regressão da linha de base ou efeito proibido observado. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação final.
 

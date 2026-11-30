@@ -68,7 +68,7 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
     const permitidos = ["titulo", "descricao", "tipo", "categoria", "afetados"];
     const campos = Object.fromEntries(Object.entries(entrada.campos).filter(([chave]) => permitidos.includes(chave)));
     if (Object.keys(campos).length === 0) return resultado(estado, "rejeitar", "Nenhum campo editável informado.");
-    const novo = { ...atual, revisao: atual.revisao + 1, campos: { ...atual.campos, ...campos } };
+    const novo = { ...atual, revisao: atual.revisao + 1, campos: { ...atual.campos, ...campos, ...(Object.hasOwn(campos, "afetados") ? { prioridade: null } : {}) } };
     return resultado({ ...estado, versao: estado.versao + 1, rascunho: novo }, "rascunho", "Atualizei o rascunho. Confira a nova revisão antes de confirmar.");
   }
   if (entrada.tipo === "cancelar_rascunho") {
@@ -86,13 +86,13 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
       return consentimentoTexto(entrada, contexto.proposta, estado) ? confirmar(estado, contexto) : resultado(estado, "rejeitar", "Para enviar, confirme o rascunho atual pelo botão ou diga diretamente que posso criar.");
     }
     if (contexto.proposta?.acao === "cancelar_rascunho") return resultado(estado, "rejeitar", "Mantive o rascunho. Use Cancelar se quiser descartá-lo.");
-    if (contexto.proposta?.acao === "propor_rascunho" && contexto.camposPropostos) {
-      const rascunho = { id: contexto.operacaoId, revisao: 1, campos: contexto.camposPropostos };
+    if (contexto.camposPropostos && (contexto.proposta?.acao === "propor_rascunho" || (estado.rascunho && Object.keys(contexto.camposPropostos).length > 0))) {
+      const rascunho = { id: estado.rascunho?.id ?? contexto.operacaoId, revisao: (estado.rascunho?.revisao ?? 0) + 1, campos: { ...estado.rascunho?.campos, ...contexto.camposPropostos } };
       const proximo = { ...estado, versao: estado.versao + 1, rascunho };
       const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
       return resultado(proximo, "rascunho", validacao.pronto ? "Confira o rascunho antes de confirmar." : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`, validacao.regraIds);
     }
-    return resultado(estado, "responder", contexto.proposta?.conteudoSugerido ?? "Conte mais sobre o problema para eu ajudar.");
+    return resultado(estado, "responder", "Conte mais sobre o problema para eu ajudar com segurança.");
   }
   return resultado(estado, "responder", "Entendi. Vou considerar sua escolha no próximo passo.");
 }

@@ -1,0 +1,36 @@
+import { NextRequest, NextResponse } from "next/server";
+import { lerSessao } from "../../../server/infra/sessoes";
+import { snapshotDoDono } from "../../../server/turno/projecao";
+import { ouvirConversa } from "../../../server/turno/sinais";
+
+export const runtime = "nodejs";
+
+export async function GET(request: NextRequest) {
+  const usuario = await lerSessao(request.cookies.get("nexo_session")?.value);
+  if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
+  if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Stream indisponível." } }, { status: 403 });
+  const initial = await snapshotDoDono(usuario);
+  const encoder = new TextEncoder();
+  let stopped = false;
+  let unsubscribe: () => void = () => undefined;
+  let lastCursor = Number(request.nextUrl.searchParams.get("desde") ?? 0);
+  if (!Number.isSafeInteger(lastCursor) || lastCursor < 0) lastCursor = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = async () => {
+        if (stopped) return;
+        try {
+          const snapshot = await snapshotDoDono(usuario);
+          if (snapshot.proximoCursor < lastCursor) return;
+          lastCursor = snapshot.proximoCursor;
+          controller.enqueue(encoder.encode(`id: ${lastCursor}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`));
+        } catch { if (!stopped) controller.enqueue(encoder.encode(": indisponível\n\n")); }
+      };
+      unsubscribe = ouvirConversa(initial.conversaId, () => { void send(); });
+      await send();
+      request.signal.addEventListener("abort", () => { stopped = true; unsubscribe(); try { controller.close(); } catch { /* já fechado */ } }, { once: true });
+    },
+    cancel() { stopped = true; unsubscribe(); },
+  });
+  return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" } });
+}
