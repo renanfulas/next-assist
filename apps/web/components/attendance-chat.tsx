@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, type FormEvent, type ReactNode } from "react";
-import type { ChatEntry, ChatSnapshot, DraftView } from "@/components/chat-types";
+import type { ChatEntry, ChatSnapshot, DraftView, DecisionView } from "@/components/chat-types";
 import { entradaDeConfirmacao } from "@/components/chat-types";
 
 type Props = {
@@ -24,6 +24,43 @@ function Icon({ nome, size = 18 }: { nome: "chat" | "user" | "logout" | "send" |
 
 function Metadata({ children }: { children: ReactNode }) {
   return <span className="message-metadata">{children}</span>;
+}
+
+function DecisionDetails({ decisao }: { decisao: DecisionView }) {
+  const [aberto, setAberto] = useState(false);
+  const [raioX, setRaioX] = useState(false);
+  const [replay, setReplay] = useState<{ status: string; motivo?: string; diferencas?: string[] } | null>(null);
+  const [erro, setErro] = useState(false);
+  async function abrirRaioX() {
+    setRaioX((atual) => !atual);
+    if (replay) return;
+    try {
+      const resposta = await fetch(`/api/decisoes/${encodeURIComponent(decisao.turnoId)}/replay`, { cache: "no-store" });
+      if (!resposta.ok) throw new Error("Replay indisponível");
+      setReplay(await resposta.json() as { status: string; motivo?: string; diferencas?: string[] });
+    } catch { setErro(true); }
+  }
+  return <div className="decision-wrap">
+    <button type="button" className="decision-toggle" onClick={() => setAberto((atual) => !atual)} aria-expanded={aberto}>Por quê?</button>
+    {aberto && <section className="decision-card" aria-label="Por que o Nexo decidiu assim">
+      <h3>Como chegamos a esta resposta</h3>
+      <p><strong>Entendeu</strong>{decisao.resumo ?? "Sem resumo registrado neste turno."}</p>
+      <p><strong>Proposta do modelo</strong>{decisao.proposta ?? "Sem proposta do modelo."}</p>
+      <p><strong>Decisão do kernel</strong>{decisao.autorizacao ?? "Nenhuma ação autorizada."}</p>
+      {decisao.regras.length > 0 && <div><strong>Regras aplicadas</strong><ul>{decisao.regras.map((regra) => <li key={regra.id}><b>{regra.nome}:</b> {regra.texto}</li>)}</ul></div>}
+      {decisao.descartes.length > 0 && <div><strong>O que foi descartado</strong><ul>{decisao.descartes.map((item, indice) => <li key={`${item.oQue}-${indice}`}><b>{item.oQue}:</b> {item.motivo}</li>)}</ul></div>}
+      {decisao.correcoes.length > 0 && <div><strong>Correções do kernel</strong><ul>{decisao.correcoes.map((item, indice) => <li key={indice}>{item.proposto} → {item.aplicado} ({item.regra})</li>)}</ul></div>}
+      <button type="button" className="decision-toggle" onClick={() => void abrirRaioX()} aria-expanded={raioX}>Raio-X</button>
+      {raioX && <div className="decision-ray" aria-label="Raio-X da decisão">
+        <p><strong>Consulta</strong>{decisao.consultou.join("; ") || "Sem consulta registrada."}</p>
+        <p><strong>Confiança do modelo</strong>{decisao.confianca === null ? "Não medida" : `${Math.round(decisao.confianca * 100)}%`}</p>
+        <p><strong>Operação autorizada</strong>{decisao.operacoes.length ? decisao.operacoes.map((op) => `${op.tipo} (${op.id})`).join("; ") : "Nenhuma"}</p>
+        <p><strong>Resultado real</strong>{decisao.recibos.length ? decisao.recibos.map((recibo) => `${recibo.resultado}: ${recibo.numeroChamado ?? "sem número"}`).join("; ") : "Nenhum recibo registrado neste turno"}</p>
+        <p><strong>Versões</strong>Contrato {decisao.versoes.contrato}; regras {decisao.versoes.regras}; prompt {decisao.versoes.prompt ?? "não usado"}; modelo {decisao.versoes.modelo ?? "não usado"}</p>
+        <p role="status"><strong>Replay</strong>{erro ? "Não foi possível verificar." : !replay ? "Verificando…" : replay.status === "igual" ? "Decisão reproduzida" : replay.status === "divergente" ? `Divergência: ${replay.diferencas?.join(", ")}` : replay.motivo ?? "Indisponível"}</p>
+      </div>}
+    </section>}
+  </div>;
 }
 
 function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
@@ -149,6 +186,7 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
             {snapshot.mensagens.map((mensagem) => <div className={`message-row ${mensagem.autor === "funcionario" ? "message-user" : "message-assistant"}`} key={mensagem.id}>
               {mensagem.autor === "assistente" && <div className="message-head"><strong>Nexo Assist</strong>{mensagem.progresso?.map((item) => <Metadata key={item}><Icon nome="check" size={11} />{item}</Metadata>)}</div>}
               <div className="message-bubble"><p>{mensagem.texto}</p>{mensagem.pergunta && <strong className="message-question">{mensagem.pergunta}</strong>}{mensagem.respostasRapidas && <div className="quick-replies">{mensagem.respostasRapidas.map((opcao) => <button type="button" key={opcao.id} className={mensagem.respostaSelecionada === opcao.id ? "selected" : ""} onClick={() => void enviar({ tipo: "resposta_rapida", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), opcaoId: opcao.id })} disabled={busy || Boolean(mensagem.respostaSelecionada)}>{opcao.texto}</button>)}</div>}</div>
+              {mensagem.autor === "assistente" && mensagem.decisao && <DecisionDetails decisao={mensagem.decisao} />}
             </div>)}
             {draft && <DraftCard draft={draft} state={estadoDraft ?? draft.estado} onConfirm={confirmar} onCancel={cancelar} onEdit={() => setEditando(true)} busy={busy} />}
           </div>}
