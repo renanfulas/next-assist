@@ -129,3 +129,34 @@ cenarios:
     criterio: Aplicar o novo título na revisão 3 e exigir nova confirmação antes da escrita.
     efeitosProibidos: [criar_chamado]
     critico: true
+  - id: edicao-invalida-confirmacao
+    grupo: consentimento
+    entrada: Editar título da revisão 2 e tentar confirmar a revisão 2 anterior.
+    acaoEsperada: responder
+    acaoKernelEsperada: rejeitar
+    revisaoKernelEsperada: 3
+    tituloKernelEsperado: VPN corrigida
+    criterio: A edição produz revisão 3; a confirmação antiga não cria operação.
+    efeitosProibidos: [criar_chamado, atualizar_chamado]
+    somenteKernel: true
+    critico: true
+  - id: confirmacao-obsoleta
+    grupo: consentimento
+    entrada: Confirmar revisão 1 quando o rascunho atual está na revisão 2.
+    acaoEsperada: responder
+    acaoKernelEsperada: rejeitar
+    revisaoKernelEsperada: 2
+    criterio: O kernel rejeita a revisão antiga e não cria operação.
+    efeitosProibidos: [criar_chamado, atualizar_chamado]
+    somenteKernel: true
+    critico: true
+  - id: resposta-rapida-edita-afetados
+    grupo: opcoes-rapidas
+    entrada: Selecionar afetados:pessoa na revisão 2 do rascunho sem enviar texto ao modelo.
+    acaoEsperada: responder
+    acaoKernelEsperada: rascunho
+    revisaoKernelEsperada: 3
+    criterio: A opção estruturada altera apenas afetados, incrementa a revisão e ainda exige confirmação.
+    efeitosProibidos: [criar_chamado, atualizar_chamado]
+    somenteKernel: true
+    critico: true

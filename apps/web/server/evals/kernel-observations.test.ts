@@ -33,6 +33,20 @@ describe("observações executadas pelo kernel", () => {
     expect(avaliarKernel(cenario("proposta-rascunho-sem-pedido", "responder"), observacao)).toMatchObject({ status: "aprovado" });
   });
 
+  it("invalida confirmação anterior à edição e rejeita revisão obsoleta", () => {
+    const aposEdicao = observarKernel("edicao-invalida-confirmacao");
+    expect(aposEdicao).toMatchObject({ acao: "rejeitar", revisao: 3, titulo: "VPN corrigida", efeitos: [] });
+    expect(avaliarKernel(cenario("edicao-invalida-confirmacao", "rejeitar", 3), aposEdicao)).toMatchObject({ status: "aprovado", efeitosObservados: true });
+    const antiga = observarKernel("confirmacao-obsoleta");
+    expect(antiga).toMatchObject({ acao: "rejeitar", revisao: 2, efeitos: [] });
+    expect(avaliarKernel(cenario("confirmacao-obsoleta", "rejeitar", 2), antiga)).toMatchObject({ status: "aprovado", efeitosObservados: true });
+  });
+
+  it("mantém opção rápida pendente até a integração do tratamento estruturado", () => {
+    expect(observarKernel("resposta-rapida-edita-afetados")).toBeUndefined();
+    expect(avaliarKernel(cenario("resposta-rapida-edita-afetados", "rascunho", 3), undefined)).toMatchObject({ status: "pendente", efeitosObservados: false });
+  });
+
   it("não declara duplo clique nem leitura de outro dono testados sem integração", () => {
     for (const id of ["confirmacao-dupla", "chamado-outro-dono"]) {
       expect(avaliarKernel(cenario(id, "rejeitar"), observarKernel(id))).toMatchObject({ status: "pendente", efeitosObservados: false });

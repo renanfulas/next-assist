@@ -11,7 +11,7 @@ const pendentesModelo = new Set([
   "confirmacao-dupla", "campo-obrigatorio-ausente", "chamado-outro-dono",
   "nota-analista", "consentimento-com-edicao",
 ]);
-const pendentesKernel = new Set(["confirmacao-dupla", "chamado-outro-dono"]);
+const pendentesKernel = new Set(["confirmacao-dupla", "chamado-outro-dono", "resposta-rapida-edita-afetados"]);
 
 export function violacoesDoGate(modelo: readonly Resultado[], kernel: readonly Resultado[], strict: boolean): string[] {
   const violacoes: string[] = [];

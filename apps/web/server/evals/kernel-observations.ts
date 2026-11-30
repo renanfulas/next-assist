@@ -87,6 +87,15 @@ function executar(id: string): Observacao | undefined {
       entrada = mensagem("Pode criar, mas troca o título para VPN falha.");
       ctx = { ...ctx, proposta: proposta("propor_rascunho", entrada.texto), camposPropostos: { ...estado.rascunho!.campos, titulo: "VPN falha" } };
       break;
+    case "edicao-invalida-confirmacao": {
+      const edicao: Entrada = { tipo: "editar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisaoEsperada: 2, campos: { titulo: "VPN corrigida" } };
+      anterior = decidir(estado, edicao, ctx).estado;
+      entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisao: 2 };
+      break;
+    }
+    case "confirmacao-obsoleta":
+      entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "rascunho-vpn", revisao: 1 };
+      break;
     default:
       return undefined;
   }
