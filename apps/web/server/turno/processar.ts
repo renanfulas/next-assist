@@ -4,12 +4,17 @@ import { z } from "zod";
 import { interpretar, VERSAO_PROMPT } from "../agent/interpretar";
 import { VERSAO_REGRAS } from "../domain/regras";
 import { extrairDadosDaProposta } from "../domain/evidencia";
+import { avaliarSeguranca } from "../domain/seguranca";
+import { contrafactuaisPrioridade } from "../domain/contrafactuais";
+import { avaliarDuplicidade } from "../domain/duplicidade";
+import { validarRascunho } from "../domain/rascunho";
 import { classificarPrioridade, type Impacto, type Urgencia } from "../domain/prioridade";
 import { decidir } from "../kernel/decidir";
 import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao, listarChamadosDoDono } from "../infra/tickets";
 import { notificarConversa } from "./sinais";
 import { prepararArtigos } from "./contexto-artigos";
+import { correcaoDaProposta } from "./correcao";
 
 const TurnoRowSchema = z.object({ id: z.string(), entrada: EntradaSchema, status: z.string() });
 const ArtigoRowSchema = z.object({ id: z.string(), titulo: z.string(), corpo: z.string(), aplica_a: z.unknown() });
@@ -33,26 +38,31 @@ function prioridadeDoRascunho(estado: EstadoConversa) {
 async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const pool = getWebPool();
   const inicio = performance.now();
-  const [turnoResult, conversaResult, artigosResult] = await Promise.all([
+  const inicioArtigos = performance.now();
+  const [turnoResult, conversaResult, artigosMedidos] = await Promise.all([
     pool.query("SELECT id,entrada,status FROM turnos WHERE id=$1 AND conversa_id=$2", [turnoId, conversaId]),
     pool.query("SELECT estado FROM conversas WHERE id=$1", [conversaId]),
-    pool.query("SELECT id,titulo,corpo,aplica_a FROM artigos ORDER BY id LIMIT 8"),
+    pool.query("SELECT id,titulo,corpo,aplica_a FROM artigos ORDER BY id LIMIT 8").then((result) => ({ result, ms: Math.round(performance.now() - inicioArtigos) })),
   ]);
   const turno = TurnoRowSchema.parse(turnoResult.rows[0]);
   if (turno.status !== "pendente") return;
   const anterior = EstadoConversaSchema.parse(conversaResult.rows[0]?.estado);
+  const inicioEquipamentos = performance.now();
   const equipamentosResult = await pool.query("SELECT id,tipo,modelo,sistema FROM equipamentos WHERE usuario_id=$1 ORDER BY id LIMIT 8", [anterior.funcionarioId]);
+  const msEquipamentos = Math.round(performance.now() - inicioEquipamentos);
   const equipamentos = equipamentosResult.rows.map((row: unknown) => EquipamentoRowSchema.parse(row));
   const operacaoResult = anterior.rascunho ? await pool.query("SELECT status,revisao FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 ORDER BY revisao DESC LIMIT 1", [conversaId, anterior.rascunho.id]) : null;
   const operacaoDoRascunho = operacaoResult?.rows[0] ? z.object({ status: z.enum(["pendente", "aplicada", "recusada"]), revisao: z.number().int() }).parse(operacaoResult.rows[0]) : null;
-  const artigosOriginais = artigosResult.rows.map((row: unknown) => ArtigoRowSchema.parse(row)).map((row) => ({ id: row.id, titulo: row.titulo, corpo: row.corpo, aplicaA: row.aplica_a }));
+  const artigosOriginais = artigosMedidos.result.rows.map((row: unknown) => ArtigoRowSchema.parse(row)).map((row) => ({ id: row.id, titulo: row.titulo, corpo: row.corpo, aplicaA: row.aplica_a }));
   const { artigos, descartes: descartesDoCodigo } = prepararArtigos(artigosOriginais, equipamentos, turno.entrada.tipo === "mensagem" ? turno.entrada.texto : "");
   await registrarProgresso(conversaId, anterior.versao, turnoId, "contexto", `Consultou ${artigos.length} artigos e ${equipamentos.length} equipamentos`);
   const agora = new Date();
   let chamados: Awaited<ReturnType<typeof listarChamadosDoDono>> | null = null;
   let interpretacao: Awaited<ReturnType<typeof interpretar>> | null = null;
   let falha: string | null = null;
+  const inicioChamados = performance.now();
   try { chamados = await listarChamadosDoDono(anterior.funcionarioId); } catch { falha = "Consulta de chamados indisponível."; }
+  const msChamados = Math.round(performance.now() - inicioChamados);
   await registrarProgresso(conversaId, anterior.versao, turnoId, "chamados", chamados === null ? "Consulta de chamados indisponível" : `Consultou ${chamados.length} chamados seus`);
   if (turno.entrada.tipo === "mensagem" && anterior.estado === "agent") {
     try { interpretacao = await interpretar({ clienteId: turno.entrada.clienteId, texto: turno.entrada.texto }, anterior, artigos, chamados ?? [], equipamentos); }
@@ -73,6 +83,15 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const operacaoId = randomUUID();
   const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados ?? [], operacaoId, operacaoDoRascunho, ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
   if (falha && !interpretacao && turno.entrada.tipo === "mensagem") { decisao.acao = "rejeitar"; decisao.resposta = falha; decisao.operacao = null; decisao.estado = anterior; }
+  const correcao = correcaoDaProposta(proposta, decisao);
+  const rascunhoDecidido = decisao.estado.rascunho;
+  const validacao = rascunhoDecidido ? validarRascunho(rascunhoDecidido.campos, prioridadeDoRascunho(decisao.estado)) : null;
+  const faltando = validacao && !validacao.pronto ? validacao.faltando : [];
+  const duplicidade = validacao?.pronto && chamados && decisao.regras.includes("duplicidade.ambigua")
+    ? avaliarDuplicidade({ donoId: anterior.funcionarioId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados, agora }) : null;
+  const candidatosAmbiguos = duplicidade?.acao === "esclarecer" ? duplicidade.numerosPossiveis.length : 0;
+  const seguranca = proposta ? avaliarSeguranca({ confiancaModelo: proposta.sinais.confianca, extracao, camposObrigatoriosFaltando: faltando, candidatosAmbiguos, propostaCorrigida: correcao !== null, decisaoRejeitada: decisao.acao === "rejeitar" }) : null;
+  const contrafactuais = contrafactuaisPrioridade({ impacto, urgencia, inicio: agora, calendario: { feriados: [] } });
   const client = await pool.connect();
   let operacaoParaEnviar: string | null = null;
   try {
@@ -105,9 +124,13 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
       turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: interpretacao ? VERSAO_PROMPT : null, modelo: interpretacao?.modelo ?? null,
       estadoAnterior: anterior, entradaEfetiva: turno.entrada, agora: agora.toISOString(), calendario: { fuso: "America/Sao_Paulo", feriados: [] },
       contextoUsado: { artigos, equipamentos, chamados: chamados ?? [], consultaFalhou: chamados === null, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
-      entendeu: proposta?.entendeu ?? null, consultou: [{ etapa: "contexto", resumo: `${artigos.length} artigos · ${equipamentos.length} equipamentos · ${chamados === null ? "chamados indisponíveis" : `${chamados.length} chamados`}`, ms: Math.round(performance.now() - inicio) }],
-      descartes: [...descartesDoCodigo, ...(proposta?.descartes ?? []).filter((item) => !descartesDoCodigo.some((descarte) => descarte.oQue === item.oQue))], decidiu: descartado ? null : { acao: decisao.acao, regras: decisao.regras }, correcoes: proposta && proposta.acao !== decisao.acao ? [{ proposto: proposta.acao, aplicado: decisao.acao, regra: "kernel.guardas" }] : [], seguranca: proposta ? { valor: proposta.sinais.confianca, componentes: [] } : null,
-      contrafactuais: [], custo: { tokensEntrada: interpretacao?.tokensEntrada ?? 0, tokensSaida: interpretacao?.tokensSaida ?? 0, cacheados: 0, usd: null }, latencia: { total: Math.round(performance.now() - inicio), modelo: interpretacao?.duracaoMs ?? 0 }, origem: { acao: "Regra" }, operacoes: descartado || !operacaoRegistrada ? [] : [operacaoRegistrada], recibos: [],
+      entendeu: proposta?.entendeu ?? null, consultou: [
+        { etapa: "central_de_ajuda", resumo: `${artigos.length} artigos consultados`, ms: artigosMedidos.ms },
+        { etapa: "equipamentos", resumo: `${equipamentos.length} equipamentos do funcionário`, ms: msEquipamentos },
+        { etapa: "chamados", resumo: chamados === null ? "Consulta de chamados indisponível" : `${chamados.length} chamados do funcionário`, ms: msChamados },
+      ],
+      descartes: [...descartesDoCodigo, ...(proposta?.descartes ?? []).filter((item) => !descartesDoCodigo.some((descarte) => descarte.oQue === item.oQue))], decidiu: descartado ? null : { acao: decisao.acao, regras: decisao.regras }, correcoes: correcao ? [correcao] : [], seguranca,
+      contrafactuais, custo: { tokensEntrada: interpretacao?.tokensEntrada ?? 0, tokensSaida: interpretacao?.tokensSaida ?? 0, cacheados: 0, usd: null }, latencia: { total: Math.round(performance.now() - inicio), artigos: artigosMedidos.ms, equipamentos: msEquipamentos, chamados: msChamados, modelo: interpretacao?.duracaoMs ?? 0 }, origem: { acao: "Regra", seguranca: "Regra", contrafactuais: "Regra", ...(proposta ? { entendeu: "IA" as const } : {}) }, operacoes: descartado || !operacaoRegistrada ? [] : [operacaoRegistrada], recibos: [],
     });
     await evento(client, conversaId, estadoFinal.versao, "DecisaoRegistrada", { registro }, { papel: "sistema" });
     if (!descartado && decisao.acao !== "pausado" && !respostaJaPublicada) await evento(client, conversaId, estadoFinal.versao, "RespostaPublicada", { texto: resposta }, { papel: "assistente" });

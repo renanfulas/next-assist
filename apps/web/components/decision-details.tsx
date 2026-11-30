@@ -81,7 +81,7 @@ function RaioX({ decisao, detalhe, detalheErro, replay, replayErro, carregando, 
           <h3>Segurança e alternativas</h3>
           {linha(decisao.seguranca ? "Indicador heurístico" : "Confiança informada pelo modelo", decisao.seguranca ? `${Math.round(decisao.seguranca.valor * 100)}%` : decisao.confianca === null ? "Não medida" : `${Math.round(decisao.confianca * 100)}%`)}
           {decisao.seguranca?.componentes.length ? <ul>{decisao.seguranca.componentes.map((item, indice) => <li key={`${item.rotulo}-${indice}`}>{item.rotulo}: {item.delta > 0 ? "+" : ""}{item.delta}</li>)}</ul> : null}
-          {decisao.contrafactuais?.length ? <div><strong>O que mudaria a decisão</strong><ul>{decisao.contrafactuais.map((item, indice) => <li key={indice}>Se {item.se}, então {item.entao}</li>)}</ul></div> : <p>Não há alternativa calculada para este turno.</p>}
+          {decisao.contrafactuais?.length ? <div><strong>O que mudaria a decisão</strong><ul>{decisao.contrafactuais.map((item, indice) => <li key={indice}>{item.se}, então {item.entao}</li>)}</ul></div> : <p>Não há alternativa calculada para este turno.</p>}
         </section>
         <section aria-label="Dados técnicos" className="decision-section">
           <h3>Dados técnicos</h3>
@@ -146,8 +146,8 @@ export function DecisionDetails({ decisao }: { decisao: DecisionView }) {
       {decisao.descartes[0] && <p className="decision-brief-item"><strong>O que foi descartado</strong><span><b>{decisao.descartes[0].oQue}:</b> {decisao.descartes[0].motivo}</span></p>}
       {decisao.correcoes[0] && <p className="decision-brief-item"><strong>Corrigido pelas regras</strong><span>{decisao.correcoes[0].proposto} → {decisao.correcoes[0].aplicado}</span></p>}
       <div className="decision-brief-footer">
-        <span><b>{decisao.seguranca ? "Segurança" : "Confiança do modelo"}</b> {decisao.seguranca ? `${Math.round(decisao.seguranca.valor * 100)}%` : decisao.confianca === null ? "não medida" : `${Math.round(decisao.confianca * 100)}%`}</span>
-        {decisao.contrafactuais?.[0] && <span><b>O que mudaria:</b> Se {decisao.contrafactuais[0].se}, então {decisao.contrafactuais[0].entao}</span>}
+        <span><b>{decisao.seguranca ? "Indicador heurístico" : "Confiança do modelo"}</b> {decisao.seguranca ? `${Math.round(decisao.seguranca.valor * 100)}%` : decisao.confianca === null ? "não medida" : `${Math.round(decisao.confianca * 100)}%`}</span>
+        {decisao.contrafactuais?.[0] && <span><b>O que mudaria:</b> {decisao.contrafactuais[0].se}, então {decisao.contrafactuais[0].entao}</span>}
         <button ref={botaoRaioX} type="button" className="decision-toggle" onClick={abrirRaioX}>Raio-X</button>
       </div>
     </section>}
