@@ -13,16 +13,21 @@ Referências: [arquitetura.md](arquitetura.md), [distribuição por agente](plan
 | Agent | Mastra Agent com saída estruturada, sem memória/storage próprios | preferência do PRD |
 | Modelo | Claude Haiku (padrão), trocável no `.env` | rápido, barato |
 | Validação | Zod nas fronteiras | contratos únicos |
-| Banco | SQLite (better-sqlite3, WAL) + Drizzle | zero instalação, persiste |
-| Legado | Hono + SQLite próprio | separado do agent |
+| Banco | PostgreSQL + Drizzle com driver `pg` | transações, restrições únicas e atualizações concorrentes por linha |
+| Legado | Hono + banco PostgreSQL próprio | separado do agent |
 | Testes | Vitest; Playwright em 3 fluxos | regras + ponta a ponta |
 | Qualidade | ESLint (+ boundaries), Prettier, `tsc`, GitHub Actions, gitleaks | CI simples |
 
-Na demonstração, cada processo é dono de um banco SQLite local. Medir espera de escrita e ocorrências de `SQLITE_BUSY` nos testes concorrentes de M1 e M5. Se a contenção persistir com transações curtas e afetar o tempo de resposta, reavaliar PostgreSQL. A [arquitetura](arquitetura.md#escolha-do-banco-para-o-desafio) registra os demais critérios.
+### Preparação do PostgreSQL no M0
+
+- O Compose local terá um serviço `postgres`, versão de imagem fixada, volume nomeado e verificação de prontidão com `pg_isready`. O CI usará a mesma versão principal em um serviço descartável por execução.
+- Após configurar o ambiente, `pnpm db:setup` subirá o serviço local, aguardará a prontidão, provisionará os bancos e papéis que faltarem e aplicará migrações pendentes. Uma segunda execução preservará os dados. No CI, reaproveitar o provisionamento e as migrações contra o PostgreSQL do job.
+- A web usará `WEB_DATABASE_URL` para `nexo_atendimento`; o legado usará `TICKETS_DATABASE_URL` para `nexo_chamados`. Listar essas variáveis e as de inicialização no `.env.example` no M0. Reservar a credencial administrativa ao provisionamento. Para cada banco, revogar `CONNECT` de `PUBLIC` e conceder acesso apenas ao papel do serviço e aos responsáveis pela administração. Validar as duas conexões permitidas e a recusa das conexões cruzadas.
+- Abrir um pool limitado por processo e usar a mesma conexão do início ao fim de cada transação. Ativar a prontidão da aplicação após conexão e migrações bem-sucedidas. Erros devem identificar o serviço e a etapa, preservando as credenciais. O seed de demonstração tem execução separada das migrações.
 
 ## 2. Dados
 
-### Atendimento (`apps/web`)
+### Atendimento (`apps/web` · `nexo_atendimento`)
 
 ```
 usuarios(id, nome, email UNIQUE, area, papel: funcionario|analista, nivel: N1|N2|null, senha_alterada_em)
@@ -44,7 +49,7 @@ Cada revisão confirmada admite uma única operação de mutação do rascunho (
 `eventos` é a linha do tempo: mensagens, etiquetas de progresso, propostas, decisões e rejeições,
 mudanças de atendimento. É dela que saem o chat, o histórico do console e o painel de decisão.
 
-### Legado (`services/tickets`)
+### Legado (`services/tickets` · `nexo_chamados`)
 
 ```
 chamados(numero PK, tipo, dono_id, titulo, descricao, categoria, subcategoria, prioridade,
@@ -53,6 +58,8 @@ atualizacoes(id, numero, autor, texto, criado_em)
 sincronizacoes_status(conversa_id, numero, ultima_sequencia, PRIMARY KEY(conversa_id, numero))
 idempotencia(chave PK, dono_id, tipo, hash_requisicao, resposta JSON)
 ```
+
+Usar `timestamptz` para instantes e `jsonb` para as estruturas JSON dos esquemas acima. Cada serviço versiona e aplica suas próprias migrações Drizzle. Os ids de usuário e conversa no legado são referências de contrato entre serviços.
 
 ## 3. Contratos
 
@@ -186,7 +193,7 @@ Turnos descartados e propostas rejeitadas também aparecem. O console reutiliza 
   proposta, então estado e eventos".
 - **Turno:** analista assume no meio → descartado; reinício com turno pendente → retomado;
   perda de resposta do legado após o commit → operação em verificação, mesmo recibo na retomada.
-- **Legado:** contrato, idempotência, 404 de outro dono, seed reancorado.
+- **Legado:** contrato, idempotência, 404 de outro dono, seed reancorado. Nos testes de integração, usar PostgreSQL real com migrações aplicadas e dados isolados do ambiente de desenvolvimento. Usar conexões distintas para disputar a mesma operação ou atribuição. Os testes puros do domínio e do kernel rodam em memória.
 - **Evals (`pnpm eval`):** ~30 cenários YAML (VPN 809 Win10 × Win11, vencido, RH, chamado de outro,
   prompt injection, duas intenções, "pode criar" por texto, reabertura). Gravados para CI, reais para medir.
 - **E2E (Playwright):** abrir chamado; consultar vencido e transferir; analista assume e devolve.
@@ -202,7 +209,7 @@ A aprovação requer **zero falhas críticas** nos cenários aplicáveis a cada 
 - Chaves só no `.env` (`.env.example` completo); cookie `httpOnly`, assinado; papel checado no console.
 - 30 mensagens/sessão, 10/min por usuário, teto diário de tokens (`ORCAMENTO_DIARIO_TOKENS`).
 - Logs sem conteúdo de mensagens.
-- Dockerfile com web + tickets, volume em `/data`, Fly.io.
+- Deploy opcional no Fly.io com web e tickets conectados a PostgreSQL persistente. Aplicar as migrações de cada serviço antes de liberar a aplicação e, se houver publicação, configurar backup e verificar uma restauração dos dois bancos em ambiente separado.
 
 ## 11. Linha de desenvolvimento
 
@@ -218,7 +225,7 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 | # | Fatia | Cenário que passa a funcionar ponta a ponta | Inclui | Pronto quando |
 |---|---|---|---|---|
-| M0 | Fundação e contratos | Dois processos sobem em ambiente local | Workspace, CI, fronteiras, `.env.example`, exemplos de contrato e spike Mastra + Haiku. Se o spike inviabilizar Mastra, avaliar LangGraph.js com o mesmo contrato | Passam os seis exemplos de contrato de M0 (confirmação, recibo perdido, transferência sem chamado, disputa, consentimento e ordem de status); comparar ação esperada e obtida nas quatro conversas do spike e registrar a escolha. Contratos v1 integrados em `main` |
+| M0 | Fundação e contratos | Dois processos sobem em ambiente local | Workspace, PostgreSQL com Compose, migrações por serviço, CI com banco real, fronteiras, `.env.example`, exemplos de contrato e spike Mastra + Haiku. Se o spike inviabilizar Mastra, avaliar LangGraph.js com o mesmo contrato | Passam os seis exemplos de contrato de M0 (confirmação, recibo perdido, transferência sem chamado, disputa, consentimento e ordem de status); comparar ação esperada e obtida nas quatro conversas do spike e registrar a escolha. Em checkout limpo, repetir a preparação, reiniciar o banco preservando dados e verificar isolamento de credenciais. Contratos v1 integrados em `main` |
 | M1 | Abertura e recuperação | Bruno no Windows 11 confirma o incidente VPN 809 | Login, chat, SSE, isolamento, evidências, obrigatórios, duplicidade, operação durável e registro JSON | Primeiro E2E passa. Duplo clique e reinício após escrita devolvem o mesmo INC. Negação, citação, revisão antiga, campos faltantes e candidato ambíguo bloqueiam o envio. Edição exige nova confirmação |
 | M2 | Transparência | O funcionário entende por que o artigo do Windows 10 foi descartado | Etiquetas, cartão, Raio-X, correções, confiança, contrafactuais e replay versionado | Replay reproduz a decisão com relógio fixo; painel distingue proposta, autorização e resultado real |
 | M3 | Telas 1 e 2 | Login e rascunho editável no navegador | Estilo do protótipo, opções rápidas, limite de 30, estados de erro e carregamento e tela de perfil | Comparação visual lado a lado; editar invalida a confirmação anterior |

@@ -14,7 +14,7 @@ Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poder�
 
 ## Como rodar
 
-O M0 entregará o workspace, as versões validadas de Node e pnpm, o `.env.example` e o comando `pnpm dev` para iniciar a web e o serviço de chamados. As instruções de instalação entram aqui após o teste em um checkout limpo. O M1 acrescentará as contas de exemplo e o primeiro fluxo utilizável no navegador.
+A execução local planejada requer Node.js, pnpm e Docker com Compose. No M0, após configurar o ambiente e instalar as dependências, `pnpm db:setup` deverá subir o PostgreSQL, aguardar a conexão e preparar os dois bancos. Em seguida, `pnpm dev` iniciará a web e o serviço de chamados. O banco usará um volume nomeado para preservar os dados entre reinícios. Os comandos serão validados em checkout limpo no M0; as contas de demonstração entram no M1.
 
 ## Como o atendimento vai funcionar
 
@@ -27,8 +27,9 @@ flowchart LR
     M --> T
     T --> K["Kernel e domínio · decisão"]
     K --> T
-    T --> DB["SQLite · decisões e operações"]
-    T --> L["Serviço de chamados · Hono e SQLite"]
+    T --> DB["PostgreSQL · nexo_atendimento"]
+    T --> L["Serviço de chamados · Hono"]
+    L --> TicketsDB["PostgreSQL · nexo_chamados"]
     L -->|recibo| T
 ```
 
@@ -63,10 +64,10 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
 | Mastra com Claude Haiku | O M0 comparará as ações esperadas e obtidas em quatro conversas, além da validade do schema, latência e custo. LangGraph.js é a alternativa se o spike inviabilizar Mastra. |
-| Dois processos com SQLite e uma instância | Permite simular indisponibilidade real do legado e testar persistência local. Escala horizontal exigiria mudar a coordenação dos turnos. |
+| Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 
-O deploy é opcional no M7. A proposta é usar volume persistente, segredos de ambiente, limite por sessão e orçamento diário do modelo. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
+O deploy é opcional no M7. A proposta é usar PostgreSQL persistente, credenciais por serviço, backup dos dois bancos, limite por sessão e orçamento diário do modelo. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
 
 ## Ordem de desenvolvimento
 

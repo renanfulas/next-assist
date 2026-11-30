@@ -63,8 +63,7 @@ No console, o mesmo Raio-X aparece no motivo da transferência ("Agent pediu aju
 | `apps/web` (Next.js, Node runtime) | telas, API, turnos do agent, SSE |
 | `services/tickets` (Hono) | sistema legado simulado, banco próprio, falhas configuráveis |
 
-Deploy: um container com volume persistente (Fly.io ou Railway). Não serverless: os turnos rodam
-no próprio servidor e o SSE precisa de conexão longa.
+Os dois processos de aplicação usam um servidor PostgreSQL. Localmente, o Docker Compose mantém os dados em volume nomeado. No deploy opcional, web e legado mantêm conexão com um PostgreSQL persistente. A web continua em instância única para coordenar turnos e conexões SSE.
 
 ## Fluxo de um turno
 
@@ -153,9 +152,9 @@ nexo-assist/
 │     ├─ kernel/              decide a partir dos contratos compartilhados (puro)
 │     ├─ agent/               adaptador do modelo, instruções e validação da Proposta compartilhada
 │     ├─ turno/               orquestra um turno: contexto → modelo → kernel → gravação → efeito
-│     ├─ infra/               Drizzle/SQLite, cliente do legado, mutex, emitter
+│     ├─ infra/               Drizzle/PostgreSQL, cliente do legado, mutex, emitter
 │     └─ evals/
-├─ services/tickets/          Hono + SQLite próprio, idempotência, falhas, seed
+├─ services/tickets/          Hono + banco PostgreSQL próprio, idempotência, falhas, seed
 ├─ packages/shared/           schemas Zod e tipos de entradas, propostas, ações, estado, eventos, registro e API do legado
 └─ docs/
 ```
@@ -164,9 +163,11 @@ O lint permite ao kernel usar domínio e contratos puros de `packages/shared`; d
 
 ## Escolha do banco para o desafio
 
-Manter SQLite em WAL, com um arquivo local por serviço e transações de escrita curtas. Cada arquivo admite um escritor por vez, enquanto as leituras podem prosseguir. As chamadas ao modelo e ao legado ocorrem fora dessas transações. Para o avaliador, basta subir a aplicação sem provisionar um servidor de banco. [Concorrência no SQLite](https://www.sqlite.org/wal.html)
+PostgreSQL é o banco do projeto desde M0. Um único servidor hospeda dois bancos lógicos. `nexo_atendimento` guarda sessões, conversas, turnos e operações da web. `nexo_chamados` guarda os chamados e os recibos do legado. Cada serviço tem credencial, pool de conexões e histórico de migrações próprios. A web só consulta ou altera chamados pela API do legado.
 
-PostgreSQL é a escolha preferida se várias instâncias precisarem gravar em um banco comum ou se a espera por escrita comprometer o tempo de resposta. Seu bloqueio por linha permite atualizar chamados distintos concorrentemente. Nos dois bancos, a correção ainda depende da versão do atendimento, da sequência do vínculo e do recibo da operação. [Bloqueios no PostgreSQL](https://www.postgresql.org/docs/current/explicit-locking.html)
+Uma transação na web grava a decisão e a operação pendente. Outra, no legado, grava a alteração e seu recibo. A chave idempotente permite retomar uma entrega interrompida entre as duas. Chamadas HTTP e inferência do modelo ficam fora das transações. A disputa por atendimento continua condicionada à versão vista pelo analista.
+
+O custo adicional é operar um serviço de banco, provisionar acessos e aplicar duas séries de migrações. No M0, Compose e o script de preparação cuidarão disso para o avaliador. Uma indisponibilidade do PostgreSQL compartilhado afeta os dois processos; as falhas simuladas do legado continuam restritas à sua API.
 
 ## Limites conscientes e como escalar
 
@@ -175,6 +176,5 @@ PostgreSQL é a escolha preferida se várias instâncias precisarem gravar em um
 | Central de ajuda inteira no contexto | > ~50 artigos | busca lexical/vetorial como ferramenta |
 | Mutex e emitter em memória | mais de uma instância | lock no banco + pub/sub (ex.: Postgres LISTEN/NOTIFY) |
 | Retentativa dentro do turno | volume alto ou legado lento | fila de efeitos |
-| SQLite | contenção de escrita medida ou necessidade de acesso por várias máquinas | PostgreSQL com propriedade dos dados separada por serviço |
 
-Uma mudança de banco envolve adaptar a persistência, migrar dados e revalidar concorrência e retomada. Com múltiplas instâncias também será preciso coordenar turnos e entrega de eventos. As regras puras continuam aplicáveis.
+Uma expansão para múltiplas instâncias exigiria coordenar turnos e entrega de eventos entre os processos web. PostgreSQL já atende à persistência compartilhada.
