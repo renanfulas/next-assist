@@ -2,7 +2,7 @@
 
 O primeiro resultado demonstrável será Bruno confirmar um rascunho de VPN, perder a conexão depois da criação e recuperar um único INC. Os agentes entregam primeiro as partes necessárias para esse cenário. As prioridades seguintes vêm dos [marcos técnicos](plano-tecnico.md#marcos). As regras de contribuição estão no [AGENTS.md](../AGENTS.md).
 
-**Situação atual:** M0 e M1 estão integrados; A, C e D entregaram a [sprint M2](sprints/m2-transparencia.md), e o integrador conectou contexto, kernel, projeção, API e E2E. B não precisou mudar o serviço de chamados no M2. O corpus real vigente passou em 10/10 casos sintéticos numa execução por caso; há cenários gravados ainda sem amostra equivalente. A próxima distribuição é M3, após os gates e a integração do M2 em `main`.
+**Situação atual:** M0–M2 estão integrados e as trilhas C e D entregaram o [M3](sprints/m3-fidelidade.md) com integração do kernel, projeção, rotas e E2E. A e B não precisaram mudar nesta sprint. O prompt real vigente segue em 10/10 casos sintéticos numa execução por caso; há cenários gravados do modelo ainda sem amostra equivalente. A próxima distribuição é M4, após os gates e a integração do M3 em `main`.
 
 **Base M0 usada pelas trilhas A–D:** os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples` permanecem congelados. As [quatro propostas reais do spike](spike-mastra-haiku.json) registram a linha de base histórica: JSON válido em todos os casos, com divergências de Windows 11 e negação. O kernel trata obrigatórios e consentimento como bloqueios; o prompt atual é medido pelo corpus real M2.
 
@@ -59,7 +59,7 @@ O responsável pelo M0 integra e responde pelo kernel, turno, adaptador do model
 | M6 · regras e avaliação real | A regras restantes, B reabertura, C estados associados, D suíte completa | Exercitar artigo que resolve, complemento, reabertura, escopo e confiança. Registrar ≥ 90% global e zero falhas críticas para aprovar; se falhar, corrigir e repetir. |
 | M7 · entrega | Incrementos integrados M1–M6 | Repetir instalação e os três fluxos em checkout limpo. Publicar comandos e métricas reais no README. Se houver deploy, verificar backup e restauração dos dois bancos. Presença, digitação e deploy são os primeiros itens adiáveis. |
 
-### Próxima distribuição: M3
+### Distribuição concluída: M3
 
 | Responsável | Entrega delimitada | Aceite antes da integração |
 |---|---|---|
@@ -69,6 +69,18 @@ O responsável pelo M0 integra e responde pelo kernel, turno, adaptador do model
 | A e B | Sem mudança planejada em M3; apoiar apenas se surgir um caso reproduzível que exija regra de domínio ou contrato do legado. | Teste da regra ou do contrato no mesmo commit, sem alterar pastas de outra trilha. |
 
 O integrador parte do M2 já integrado em `main`, distribui branches independentes e recebe C e D por commits pequenos. Mantém `packages/shared`, CI, README e decisões sob um único dono. Uma necessidade de novo contrato é proposta com exemplo mínimo e integrada separadamente antes do trabalho dependente, conforme as regras do paralelo.
+
+### Próxima distribuição: M4
+
+| Responsável | Entrega delimitada | Aceite antes da integração |
+|---|---|---|
+| A · domínio | Vencimento do chamado, preservação do prazo original e previsão desde a transferência, com calendário e relógio injetados em `apps/web/server/domain/`. | Testes de sexta 17h50, fim de semana, feriado, prioridade e compromisso antes do prazo. |
+| B · chamados | Seed relativo de Ana, leitura por dono e falha configurável da API em `services/tickets/`. | Contrato e isolamento no PostgreSQL; leitura degradada reproduzível, sem escrita indevida. |
+| C · interface | Seletor de chamados, estado vencido, aviso de N2 e data recebida do servidor nas telas. | Comparação com `docs/prototipo/03-consulta-chamado.png` em desktop/mobile; vazio, erro e cache com data visível. |
+| D · avaliações | Cenários de chamado vencido, consulta degradada, prioridade e pausa, em `apps/web/server/evals/`. | Efeitos proibidos explícitos e observações equivalentes, sem aprovar cenário pendente por suposição. |
+| Integrador | Conectar consulta, cache identificado, transferência persistida, pausa imediata do agent, previsão e segundo E2E em `server/turno/`, `server/kernel/`, `app/api/` e `e2e/`. | E2E de Ana no build de produção e PostgreSQL, incluindo dado antigo sinalizado e previsão não vencida; CI verde. |
+
+O integrador usa o commit M3 de `main` como base comum. A, B, C e D trabalham em branches com pastas exclusivas; qualquer mudança necessária em `packages/shared` é discutida e integrada antes dos consumidores.
 
 ## Passagem entre agentes
 

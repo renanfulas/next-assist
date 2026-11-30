@@ -11,7 +11,7 @@ boa o bastante.
   independentes, com integração e testes de ponta a ponta sob um único responsável.
 
 O resultado até aqui é uma arquitetura que coloca o modelo no lugar certo, explica cada decisão e usa
-menos peças do que o primeiro desenho. M0, M1 e M2 foram implementados; M3 a M7 continuam no plano.
+menos peças do que o primeiro desenho. M0 a M3 foram implementados; M4 a M7 continuam no plano.
 Comecei o código depois de revisar o desenho e voltei a questioná-lo quando os testes e o uso real
 mostraram diferenças entre o plano e a execução.
 
@@ -42,7 +42,7 @@ Decisões posteriores a esta sessão (como a adoção do PostgreSQL desde o M0) 
 ## Os momentos, em ordem
 
 Os itens 1–14 registram decisões de desenho. Quando um resultado aparece ali, ele descreve a solução
-escolhida para o plano; a implementação comprovada até agora é a dos marcos M0–M2, relatada adiante.
+escolhida para o plano; a implementação comprovada até agora é a dos marcos M0–M3, relatada adiante.
 
 ### 1. 🧭 Verificar antes de descartar
 
@@ -248,7 +248,21 @@ escolhida para o plano; a implementação comprovada até agora é a dos marcos 
   por caso. O [PR #7](https://github.com/renanfulas/next-assist/pull/7) foi mesclado com os checks
   verdes, e o `main` terminou com a CI verde. O resultado do modelo ainda não prova estabilidade:
   cinco cenários gravados aguardam amostra real equivalente e a segurança exibida é heurística, não
-  uma probabilidade calibrada. M3 a M7 continuam como marcos a entregar.
+  uma probabilidade calibrada. M4 a M7 continuam como marcos a entregar.
+
+### 22. 🧭 Fazer a interface responder ao estado real no M3
+
+- **O que eu direcionei:** pedi a próxima fatia completa, com tela fiel ao protótipo e trabalho
+  paralelo de interface e avaliações, deixando kernel, projeção e E2E com o integrador.
+- **O que a integração revelou:** os botões de resposta rápida já existiam visualmente, mas não
+  estavam ligados a uma pergunta nem a uma escolha validada no servidor. O contador podia ler a sessão
+  mais recente do usuário, não a sessão aberta; o cartão precisava de um sinal de completude do domínio.
+- **Resultado:** uma opção rápida fica vinculada ao id e à revisão do rascunho, e o kernel rejeita a
+  opção antiga. A pergunta aparece antes do cartão; a edição cria outra revisão e invalida a
+  confirmação anterior. O perfil lê a sessão e informa que redefinir senha não faz parte da
+  demonstração. Testes de PostgreSQL e navegador verificam que a 31ª mensagem digitada é barrada,
+  enquanto cliques estruturados continuam disponíveis. O prompt não mudou no M3, e a avaliação real
+  de M2 continua sendo a amostra vigente.
 
 ## O que essa forma de conduzir produziu
 
@@ -258,7 +272,7 @@ escolhida para o plano; a implementação comprovada até agora é a dos marcos 
 - **A prioridade do PRD preservada:** transparência no centro do produto (12).
 - **Um caminho que não se perde:** fatias verticais e trilhas paralelas coordenadas (13 e AGENTS.md).
 - **Aceite com evidência:** decisões do kernel, efeitos nos bancos, comportamento do modelo, navegador
-  e CI medidos antes de integrar cada fatia (18–21).
+  e CI medidos antes de integrar cada fatia (18–22).
 
 A IA multiplicou a velocidade. A direção, os cortes e os nãos foram meus.
 
