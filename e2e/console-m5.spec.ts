@@ -103,6 +103,20 @@ test("sessões por papel coexistem e duas tentativas da mesma versão geram um 2
     await paginaPerdedor.getByRole("listitem").filter({ hasText: nomeFuncionario }).click();
     await expect(paginaPerdedor.getByText("Outro analista está atendendo esta conversa.")).toBeVisible();
 
+    const negada = await perdedor.request.post(`/api/console/conversas/${conversaId}`, { data: { tipo: "mensagem_analista", versaoEsperada: versaoInicial + 1, texto: "Não sou responsável." } });
+    expect(negada.status()).toBe(403);
+    const mensagem = await vencedor.request.post(`/api/console/conversas/${conversaId}`, { data: { tipo: "mensagem_analista", versaoEsperada: versaoInicial + 1, texto: "Vou acompanhar seu caso." } });
+    expect(mensagem.status()).toBe(200);
+    expect(DetalheSchema.parse(await mensagem.json()).conversa.versao).toBe(versaoInicial + 2);
+    const visaoFuncionario = await somenteFuncionario.request.get("/api/conversa");
+    expect(visaoFuncionario.status()).toBe(200);
+    expect(await visaoFuncionario.json()).toMatchObject({ assistenteOnline: false, mensagens: expect.arrayContaining([expect.objectContaining({ autor: "analista", texto: "Vou acompanhar seu caso." })]) });
+
+    const devolucao = await vencedor.request.post(`/api/console/conversas/${conversaId}`, { data: { tipo: "devolver", versaoEsperada: versaoInicial + 2, nota: "Diagnóstico concluído; o assistente pode continuar." } });
+    expect(devolucao.status()).toBe(200);
+    expect(DetalheSchema.parse(await devolucao.json()).conversa).toMatchObject({ versao: versaoInicial + 3, estado: "agent", analistaResponsavel: null });
+    expect(await (await somenteFuncionario.request.get("/api/conversa")).json()).toMatchObject({ assistenteOnline: true, mensagens: expect.arrayContaining([expect.objectContaining({ autor: "sistema", texto: expect.stringContaining("Diagnóstico concluído") })]) });
+
     const saidaFuncionario = await a.request.delete("/api/sessao?papel=funcionario");
     expect(saidaFuncionario.status()).toBe(200);
     expect((await a.request.get("/api/sessao?papel=funcionario")).status()).toBe(401);
