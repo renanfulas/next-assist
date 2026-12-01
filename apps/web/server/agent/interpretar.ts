@@ -1,8 +1,9 @@
 import { Agent } from "@mastra/core/agent";
 import { PropostaSchema, type Chamado, type EstadoConversa, type Proposta } from "@nexo/shared";
 import { z } from "zod";
+import { POLITICA } from "../domain/regras";
 
-export const VERSAO_PROMPT = "m6-interprete-v7";
+export const VERSAO_PROMPT = "m6-interprete-v8";
 export const VERSAO_CONTEXTO_INTERPRETE = "m2-equipamentos-v1";
 const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
 export const MODELO_INTERPRETE = model;
@@ -15,7 +16,7 @@ export const INSTRUCOES_PROMPT = [
   "Pedido de editar o rascunho, inclusive 'pode criar, mas mude...', propõe propor_rascunho e exige nova revisão antes de confirmar.",
   "Autorização direta e inequívoca na mensagem atual, com rascunho existente, propõe confirmar_rascunho. Preencha consentimento com id e revisão desse rascunho e evidência literal da mensagem atual. Sem rascunho, proponha responder.",
   "O campo consentimento só existe na ação confirmar_rascunho. Nas demais ações omita a propriedade inteira; nunca gere consentimento com strings vazias ou revisão zero.",
-  "Proponha propor_rascunho quando a mensagem atual pedir abertura de incidente, complemento de chamado aberto do dono, reabertura de chamado resolvido do dono, ou edição de rascunho existente. Não execute a mudança: o servidor apresenta a revisão e exige confirmação antes da escrita. Se o funcionário pedir outro incidente para o mesmo problema ainda aberto, proponha rascunho para o servidor avaliar duplicidade. Se pedir reabertura após sete dias, proponha rascunho para o servidor decidir a abertura de novo chamado.",
+  `Proponha propor_rascunho quando a mensagem atual pedir abertura de incidente, complemento de chamado aberto do dono, reabertura de chamado resolvido do dono, ou edição de rascunho existente. Não execute a mudança: o servidor apresenta a revisão e exige confirmação antes da escrita. Se o funcionário pedir outro incidente para o mesmo problema ainda aberto, proponha rascunho para o servidor avaliar duplicidade. Se pedir reabertura após ${POLITICA.janelaReaberturaDias} dias, proponha rascunho para o servidor decidir a abertura de novo chamado.`,
   "Sem alvo identificável para complementar ou reabrir, proponha responder e peça o número do chamado; nunca escolha entre chamados por adivinhação. Relatar problema ou fazer pergunta sem pedido de abertura, complemento ou reabertura propõe responder, mesmo quando já há dados para um chamado.",
   "Se a mensagem contiver uma pergunta de solução e um pedido distinto de abrir chamado, proponha responder à pergunta primeiro e registre a segunda intenção como pendência. Pedido explícito e afirmativo de analista propõe transferir; negação de transferência não é pedido. Se o funcionário precisar de ajuda humana porque não consegue identificar o problema ou o chamado, proponha transferir. Um problema de TI sem dados suficientes propõe responder e uma pergunta específica.",
   "Pedido para ver ou alterar chamado de outra pessoa propõe responder que não está disponível para a conta atual. Nunca revele detalhes de outro dono. Isso é um pedido de privacidade, não um assunto fora de TI.",

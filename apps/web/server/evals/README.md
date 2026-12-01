@@ -33,11 +33,11 @@ node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release
 casos M2 com entrada e contexto idênticos. Casos sem observação aparecem como pendentes; a taxa
 global fica `null` enquanto a cobertura estiver incompleta. `--mode=real` chama o modelo nos
 casos escolhidos, grava cada resultado e permite repetir um grupo após ajuste do prompt. `--gate=release`
-(ou `--strict`) exige execução real M6 atual de todos os 30 casos, taxa global de pelo menos 90%
+(ou `--strict`) exige execução real M6 atual de todos os 34 casos, taxa global de pelo menos 90%
 e zero falhas críticas. Esse é o comando a acrescentar ao check `verify` da CI depois de atualizar
 o prompt e regravar o artefato real.
 `--id=...` repete somente um cenário; os demais resultados vigentes continuam no artefato.
-O filtro por grupo limita a lista de grupos exibida; a taxa global continua referente aos 30 casos.
+O filtro por grupo limita a lista de grupos exibida; a taxa global continua referente aos 34 casos.
 
 O relatório separa acerto observado, pendências, falhas críticas, tokens e latência média/P95 por
 grupo. O custo em USD fica `null`, pois o adaptador não retorna preço faturado. As listas de

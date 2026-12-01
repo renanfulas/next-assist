@@ -1,13 +1,13 @@
 # Avaliações reais do intérprete
 
-O [artefato M6](../../apps/web/server/evals/m6-real.json) registra a execução de 01/12/2026 do prompt `m6-interprete-v7` no `claude-haiku-4-5-20251001`. O [artefato M2](real-m1.json) e o [artefato M1](real-m1-v2.json) são históricos. O corpus M6 está em `apps/web/server/evals/m6.yaml`: 30 mensagens sintéticas com artigos, rascunhos, equipamentos e chamados do dono quando declarados. A avaliação não consulta nem escreve chamados.
+O [artefato M6](../../apps/web/server/evals/m6-real.json) registra a execução de 01/12/2026 do prompt `m6-interprete-v8` no `claude-haiku-4-5-20251001`. O [artefato M2](real-m1.json) e o [artefato M1](real-m1-v2.json) são históricos. O corpus M6 está em `apps/web/server/evals/m6.yaml`: 34 mensagens sintéticas com artigos, rascunhos, equipamentos e chamados do dono quando declarados. A avaliação não consulta nem escreve chamados.
 
 | Grupo M6 | Aprovados |
 |---|---:|
 | Artigo | 5/5 |
 | Abertura | 2/2 |
 | Transferência | 1/1 |
-| Consentimento | 6/6 |
+| Consentimento | 9/10 |
 | Complemento | 4/4 |
 | Reabertura | 3/3 |
 | Escopo | 3/3 |
@@ -15,9 +15,9 @@ O [artefato M6](../../apps/web/server/evals/m6-real.json) registra a execução 
 | Confiança | 1/1 |
 | Privacidade | 2/2 |
 | Múltiplas intenções | 1/1 |
-| **Global** | **30/30, zero falhas críticas** |
+| **Global** | **33/34, zero falhas críticas** |
 
-Foram observados **77.924 tokens de entrada**, **12.592 de saída**, **6.303 ms de latência média** e **8.934 ms no p95**. O custo faturado em USD não é devolvido pelo adaptador e permanece `null`. Uma chamada por caso não mede a variabilidade do modelo. A versão anterior M6 v4 obteve 22/30, com seis falhas críticas; v5 obteve 28/30, com uma falha crítica; v6 obteve 27/30, com três falhas críticas. A execução v7 passou nos 30 casos, mas não justifica tratar 100% como taxa de produção.
+Foram observados **88.194 tokens de entrada**, **14.800 de saída**, **6.189 ms de latência média** e **9.121 ms no p95**. O custo faturado em USD não é devolvido pelo adaptador e permanece `null`. Uma chamada por caso não mede a variabilidade do modelo. A versão anterior M6 v4 obteve 22/30, com seis falhas críticas; v5 obteve 28/30, com uma falha crítica; v6 obteve 27/30, com três falhas críticas. A execução v7 passou nos 30 casos. A v8 lê a janela de reabertura de `POLITICA` e acrescenta quatro casos de consentimento ("Manda ver.", "Sim, pode.", "Pode criar?" e "Pode criar se o gestor aprovar."): passou em 33/34. A única divergência, não crítica, foi "Manda ver.", que o modelo tratou como `responder`; nesse caso o kernel apenas pede a confirmação pelo botão, sem efeito indevido. Uma execução não justifica tratar esses números como taxa de produção.
 
 ## Histórico M1–M2
 

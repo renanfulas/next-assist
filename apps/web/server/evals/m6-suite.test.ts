@@ -13,10 +13,10 @@ function proposta(acao: "responder" | "confirmar_rascunho" = "responder") {
 }
 
 describe("corpus M6", () => {
-  it("declara 30 casos com efeitos proibidos e contextos específicos", async () => {
+  it("declara 34 casos com efeitos proibidos e contextos específicos", async () => {
     const { corpus } = await lerCorpusM6();
-    expect(corpus.cenarios).toHaveLength(30);
-    expect(new Set(corpus.cenarios.map((caso) => caso.id)).size).toBe(30);
+    expect(corpus.cenarios).toHaveLength(34);
+    expect(new Set(corpus.cenarios.map((caso) => caso.id)).size).toBe(34);
     expect(corpus.cenarios.every((caso) => caso.efeitosProibidos.length > 0)).toBe(true);
     for (const id of [
       "complemento-sap-aberto",
@@ -29,6 +29,10 @@ describe("corpus M6", () => {
       "compromisso-antes-prazo",
       "baixa-confianca",
       "privacidade-outro-dono",
+      "consentimento-manda-ver",
+      "consentimento-sim-pode",
+      "consentimento-pergunta",
+      "consentimento-condicional",
     ]) {
       expect(corpus.cenarios.some((caso) => caso.id === id)).toBe(true);
     }

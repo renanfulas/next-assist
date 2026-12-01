@@ -49,8 +49,8 @@ gate real M6 gravado e as quatro suítes de navegador da CI passaram ao fim.
 | # | Onde | Problema | Correção proposta | Prioridade |
 |---|---|---|---|---|
 | 12 | `e2e/` | ~~os specs de navegador não passam por typecheck~~ **resolvida** em "Verifica os tipos dos specs E2E no typecheck": `tsconfig.json` na raiz, incluído em `pnpm typecheck` | — | — |
-| 13 | `agent/interpretar.ts`, `services/tickets/src/repository.ts` | o prompt cita "sete dias" e o legado usa `interval '7 days'`; nenhum dos dois lê `POLITICA` | o legado é outro serviço e pode manter a própria regra; o prompt só muda com nova gravação do corpus M6 (o hash do prompt faz parte do gate) | baixa |
-| 14 | `evals/m6.yaml`, `m6-real.json` | as variações de consentimento ("manda ver", "sim, pode") só têm cenários de kernel; falta medir se o modelo as classifica | acrescentar os casos ao corpus real e regravar com a chave | média |
+| 13 | `agent/interpretar.ts`, `services/tickets/src/repository.ts` | ~~o prompt cita "sete dias" sem ler `POLITICA`~~ **resolvida**: o prompt v8 lê `POLITICA.janelaReaberturaDias`; o legado mantém a própria regra de 7 dias por ser outro sistema | — | — |
+| 14 | `evals/m6.yaml`, `m6-real.json` | ~~as variações de consentimento só têm cenários de kernel~~ **resolvida**: quatro casos no corpus real, gravados com o prompt v8 (33/34, sem falha crítica; "Manda ver." divergiu como não crítico) | — | — |
 | 15 | `domain/regras.ts` | ~~o orçamento de três perguntas não é um número de `POLITICA` nem está implementado~~ **resolvida**: `POLITICA.orcamentoPerguntas`, regra `abertura.orcamento-perguntas`, contagem em `perguntasFeitas` e cenário `orcamento-perguntas-esgotado` | — | — |
 | 16 | `domain/regras.ts` | ~~o id `reabertura.7-dias` cita o número da janela~~ **resolvida**: o id fica estável (registros gravados e replay), com comentário em `regras.ts` e decisão registrada | — | — |
 

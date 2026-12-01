@@ -49,7 +49,7 @@ No M6, a suíte passou em 9 testes dos contratos, 212 da web e 30 do serviço, a
 
 No [ensaio limpo do M7](docs/sprints/m7-entrega.md), `pnpm install --frozen-lockfile`, setup e seed em volume novo, isolamento, lint, typecheck, build e gate M6 passaram. Foram **252/252 testes** e **13/13 E2E** contra o build de produção; as capturas desktop e mobile do chamado vencido foram revisadas. Para repetir os E2E locais no build de produção, execute `pnpm --filter @nexo/web exec next build`, `pnpm exec playwright install chromium` e defina `CI=1` ao rodar `pnpm e2e`.
 
-O [relatório M6](docs/evals/README.md) registra **30/30 casos sintéticos aprovados**, sem falhas críticas, com 77.924 tokens de entrada, 12.592 de saída, 6.303 ms de latência média e 8.934 ms no p95. O adaptador não informa custo faturado em USD. Uma amostra por caso não mede variabilidade entre chamadas. As avaliações M1 e M2 continuam disponíveis como histórico.
+O [relatório M6](docs/evals/README.md) registra **33/34 casos sintéticos aprovados**, sem falhas críticas, com 88.194 tokens de entrada, 14.800 de saída, 6.189 ms de latência média e 9.121 ms no p95. A divergência é não crítica: "Manda ver." foi tratado como resposta, e o kernel pede a confirmação pelo botão. O adaptador não informa custo faturado em USD. Uma amostra por caso não mede variabilidade entre chamadas. As avaliações M1 e M2 continuam disponíveis como histórico.
 
 ## Como o atendimento vai funcionar
 
@@ -100,7 +100,7 @@ No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, f
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O prompt M6 atingiu 30/30 em casos sintéticos, uma chamada por caso. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras para medir estabilidade. |
+| Mastra com Claude Haiku | O prompt M6 atingiu 33/34 em casos sintéticos, uma chamada por caso, sem falha crítica. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras para medir estabilidade. |
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 

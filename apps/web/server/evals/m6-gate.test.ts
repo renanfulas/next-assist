@@ -80,7 +80,7 @@ describe("gate release M6", () => {
       rows[indice] = { ...rows[indice]!, problemas: ["ação divergente"] };
     }
     expect(violacoesReleaseM6(corpus.cenarios, rows)).toContain(
-      "acerto global 86.7% abaixo de 90%",
+      "acerto global 88.2% abaixo de 90%",
     );
   });
 });
