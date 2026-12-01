@@ -70,6 +70,12 @@ Quando um rascunho interno ainda não informa quem foi afetado, a projeção ofe
 
 O contador de 30 usa a sessão identificada pelo cookie atual. Somente entradas do tipo mensagem incrementam a cota, em transação com a reserva do turno; cliques de confirmação, edição e resposta rápida continuam disponíveis. O snapshot lê até 500 eventos recentes da conversa para conservar as mensagens de uma sessão completa. Conversas muito longas precisarão de paginação posterior.
 
+### Consulta e transferência no M4
+
+O seletor envia `selecionar_chamado` com o número visto; o servidor localiza o chamado somente na lista do dono autenticado. O domínio preserva `prazoRespostaEm` como prazo original e não reinicia a primeira resposta ao ver apenas `atualizadoEm`. Se o chamado aberto está vencido após consulta vigente, o kernel muda a conversa para `aguardando_analista` e cita `transferencia.vencido`. O turno grava o número em foco, nível N2, motivo, instante da transferência e nova previsão em `conversas`; a previsão nasce do instante da transferência, não da abertura. O assistente não responde a mensagens posteriores enquanto a conversa estiver na fila.
+
+O cache de chamados fica em `cache_chamados` no banco da web, por `dono_id`, com TTL de 30 segundos. A persistência permite que rotas do Next com módulos separados usem o mesmo último resultado. A consulta degradada expõe origem e horário dos dados; seleção e confirmação exigem revalidação no legado, mesmo durante o TTL. Sem leitura vigente, a seleção não altera o foco nem transfere. A tela recebe vencimento, prazo e previsão do servidor. O contrato atual do legado não distingue primeira resposta de atualização interna; o domínio já aceita esses instantes quando o contrato evoluir.
+
 ## Processos
 
 | Processo | Papel |
@@ -147,13 +153,13 @@ Sem Redis: com uma instância, ele só acrescenta um processo. Os gargalos reais
 | O quê | Técnica | Ganho |
 |---|---|---|
 | Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início) | menos latência e custo por turno |
-| Chamados do funcionário | cache em memória por dono, TTL 30 s, invalidado em toda escrita nossa | evita ir ao legado a cada turno |
+| Chamados do funcionário | `cache_chamados` no PostgreSQL por dono, TTL 30 s, invalidado em toda escrita nossa | compartilha a leitura entre módulos Next e evita ir ao legado a cada turno |
 | Legado fora do ar | serve o último valor conhecido em consultas, com data e aviso; confirmação que exige revalidação aguarda o legado | o chat continua respondendo consultas |
 | Artigos, equipamentos, prazos do calendário | carregados na subida, em memória | zero consultas |
 | Respostas repetidas do modelo | não fazer cache | depende do contexto de cada pessoa; arriscado para privacidade |
 
-Redis entra quando houver mais de uma instância: lock por conversa, pub/sub do SSE, limite de taxa
-compartilhado e o cache de chamados.
+Redis ou coordenação equivalente entra quando houver mais de uma instância: lock por conversa,
+pub/sub do SSE e limite de taxa compartilhado. O cache de chamados já é compartilhado pelo PostgreSQL.
 
 ## Estrutura
 

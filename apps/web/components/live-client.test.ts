@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { fixtureDeChat } from "./chat-fixtures.js";
+import { fixtureDeChat, fixtureDeConsulta } from "./chat-fixtures.js";
 import { ChatSnapshotSchema, lerEventoSnapshot } from "./live-client.js";
 
 it("aceita o snapshot completo e rejeita mensagem sem autoria", () => {
@@ -33,4 +33,14 @@ it("preserva evidências e progresso transmitidos pelo servidor", () => {
   expect(recebido.mensagens[0]?.clienteId).toBe("cliente-1");
   expect(recebido.mensagens[1]?.decisao?.evidencias?.[0]?.verificada).toBe(true);
   expect(ChatSnapshotSchema.safeParse({ ...comDados, mensagens: [{ ...comDados.mensagens[1], decisao: { ...decisao, evidencias: [{ ...decisao.evidencias[0], verificada: "sim" }] } }] }).success).toBe(false);
+});
+
+it("valida chamado selecionado, prazo original e origem do cache no SSE", () => {
+  const snapshot = fixtureDeConsulta("selecionado");
+  const recebido = lerEventoSnapshot(JSON.stringify(snapshot));
+  expect(recebido.chamadoSelecionado?.vencido).toBe(true);
+  expect(recebido.chamadoSelecionado?.prazoOriginalTexto).toBe("19 out, 14:20");
+  expect(recebido.transferencia?.nivel).toBe("N2");
+  expect(lerEventoSnapshot(JSON.stringify(fixtureDeConsulta("cache"))).consulta?.origem).toBe("cache");
+  expect(ChatSnapshotSchema.safeParse({ ...snapshot, chamadoSelecionado: { ...snapshot.chamadoSelecionado, vencido: "sim" } }).success).toBe(false);
 });

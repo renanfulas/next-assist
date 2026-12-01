@@ -100,7 +100,6 @@ test("erro de carregamento permite tentar novamente sem perder a sessão", async
   let falhar = true;
   await page.route("**/api/conversa", async (route) => {
     if (falhar) {
-      falhar = false;
       await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ erro: { codigo: "INDISPONIVEL", mensagem: "Falha temporária de teste." } }) });
     } else await route.continue();
   });
@@ -109,6 +108,7 @@ test("erro de carregamento permite tentar novamente sem perder a sessão", async
   await page.getByLabel("Senha", { exact: true }).fill("demo");
   await page.getByRole("button", { name: "Entrar", exact: false }).click();
   await expect(page.locator(".error-banner[role='alert']")).toContainText("Falha temporária de teste.");
+  falhar = false;
   await page.getByRole("button", { name: "Tentar novamente" }).click();
   await expect(page.locator(".error-banner[role='alert']")).toHaveCount(0);
   await expect(page.locator(".message-list")).toBeVisible();

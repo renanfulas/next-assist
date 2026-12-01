@@ -51,11 +51,44 @@ const RascunhoSchema = z.object({
   erro: z.string().optional(),
 });
 
+const StatusCorSchema = z.enum(["azul", "amarelo", "verde", "cinza"]);
+
+const ChamadoResumoSchema = z.object({
+  numero: z.string().min(1),
+  titulo: z.string(),
+  status: z.string(),
+  statusCor: StatusCorSchema,
+  dataResumo: z.string(),
+});
+
+const ChamadoDetalheSchema = ChamadoResumoSchema.omit({ dataResumo: true }).extend({
+  descricao: z.string(),
+  categoria: z.string(),
+  prioridade: z.string(),
+  abertoEm: z.string(),
+  ultimaAtualizacaoEm: z.string(),
+  prazoOriginalEm: z.string().nullable(),
+  prazoOriginalTexto: z.string(),
+  vencido: z.boolean(),
+  explicacaoAtraso: z.string().nullable(),
+  previsaoAtendimentoEm: z.string().nullable(),
+  encaminhadoN2: z.boolean(),
+});
+
 export const ChatSnapshotSchema = z.object({
   conversaId: z.string().min(1),
   funcionario: z.object({ nome: z.string(), email: z.email(), iniciais: z.string() }),
   mensagens: z.array(MensagemSchema),
   rascunho: RascunhoSchema.nullable(),
+  consulta: z.object({
+    estado: z.enum(["pronto", "carregando", "erro"]),
+    chamados: z.array(ChamadoResumoSchema),
+    atualizadoEm: z.string().nullable(),
+    origem: z.enum(["atual", "cache"]).nullable(),
+    mensagem: z.string().optional(),
+  }).optional(),
+  chamadoSelecionado: ChamadoDetalheSchema.nullable().optional(),
+  transferencia: z.object({ nivel: z.enum(["N1", "N2"]), previsaoEm: z.string().nullable(), motivo: z.string() }).nullable().optional(),
   contagem: z.object({ usadas: z.number().int().nonnegative(), limite: z.number().int().positive() }),
   assistenteOnline: z.boolean(),
   progressoAtual: z.array(z.string()).optional(),

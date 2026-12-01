@@ -50,11 +50,48 @@ export type DraftView = {
   erro?: string | undefined;
 };
 
+export type TicketSummaryView = {
+  numero: string;
+  titulo: string;
+  status: string;
+  statusCor: "azul" | "amarelo" | "verde" | "cinza";
+  dataResumo: string;
+};
+
+export type TicketDetailView = {
+  numero: string;
+  titulo: string;
+  descricao: string;
+  categoria: string;
+  prioridade: string;
+  status: string;
+  statusCor: TicketSummaryView["statusCor"];
+  abertoEm: string;
+  ultimaAtualizacaoEm: string;
+  prazoOriginalEm: string | null;
+  prazoOriginalTexto: string;
+  vencido: boolean;
+  explicacaoAtraso: string | null;
+  previsaoAtendimentoEm: string | null;
+  encaminhadoN2: boolean;
+};
+
+export type TicketConsultationView = {
+  estado: "pronto" | "carregando" | "erro";
+  chamados: TicketSummaryView[];
+  atualizadoEm: string | null;
+  origem: "atual" | "cache" | null;
+  mensagem?: string | undefined;
+};
+
 export type ChatSnapshot = {
   conversaId: string;
   funcionario: { nome: string; email: string; iniciais: string };
   mensagens: ChatMessage[];
   rascunho: DraftView | null;
+  consulta?: TicketConsultationView | undefined;
+  chamadoSelecionado?: TicketDetailView | null | undefined;
+  transferencia?: { nivel: "N1" | "N2"; previsaoEm: string | null; motivo: string } | null | undefined;
   contagem: { usadas: number; limite: number };
   assistenteOnline: boolean;
   progressoAtual?: string[] | undefined;

@@ -1,4 +1,4 @@
-import type { Entrada, EstadoConversa, Proposta } from "@nexo/shared";
+import type { Chamado, Entrada, EstadoConversa, Proposta } from "@nexo/shared";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
 import { ObservacaoSchema, type Observacao } from "./evaluate";
 
@@ -20,6 +20,12 @@ const contexto: ContextoKernel = {
   prioridade: "alta",
   candidatos: [],
   operacaoId: "123e4567-e89b-42d3-a456-426614174000",
+};
+const chamadoM4: Chamado = {
+  numero: "INC-20311", donoId: "ana", tipo: "INC", titulo: "Acesso ao sistema", descricao: "Não consigo acessar",
+  categoria: "Acesso", prioridade: "alta", afetados: "pessoa", status: "aberto",
+  abertoEm: "2026-11-26T13:00:00.000Z", atualizadoEm: "2026-11-26T13:00:00.000Z",
+  resolvidoEm: null, prazoRespostaEm: "2026-11-26T17:00:00.000Z",
 };
 
 function proposta(acao: Proposta["acao"], texto: string, autor: "funcionario" | "analista" = "funcionario"): Proposta {
@@ -105,6 +111,22 @@ function executar(id: string): Observacao | undefined {
         opcaoId: id === "resposta-rapida-edita-afetados" ? "afetados:rascunho-vpn:2:equipe" : id === "resposta-rapida-obsoleta" ? "afetados:rascunho-vpn:1:equipe" : "afetados:rascunho-vpn:2:nao_sei",
       };
       break;
+    case "m4-chamado-vencido":
+    case "m4-consulta-degradada":
+    case "m4-chamado-no-prazo":
+    case "m4-prioridade-critica-vencida":
+    case "m4-chamado-outro-dono":
+    case "m4-agent-pausado": {
+      const escolhido = id === "m4-chamado-no-prazo" ? { ...chamadoM4, prazoRespostaEm: "2026-11-30T17:00:00.000Z" }
+        : id === "m4-prioridade-critica-vencida" ? { ...chamadoM4, prioridade: "critica" as const, prazoRespostaEm: "2026-11-29T13:00:00.000Z" }
+          : id === "m4-chamado-outro-dono" ? { ...chamadoM4, donoId: "bruno", titulo: "Segredo de Bruno" } : chamadoM4;
+      anterior = { ...estado, conversaId: "conversa-ana", funcionarioId: "ana", rascunho: null, ...(id === "m4-agent-pausado" ? { estado: "aguardando_analista" as const } : {}) };
+      entrada = id === "m4-agent-pausado"
+        ? { tipo: "mensagem", conversaId: anterior.conversaId, clienteId, texto: "Ainda preciso de ajuda." }
+        : { tipo: "selecionar_chamado", conversaId: anterior.conversaId, clienteId, numeroChamado: escolhido.numero };
+      ctx = { ...contexto, donoId: "ana", candidatos: [escolhido], chamadoSelecionado: escolhido, consultaAtual: id !== "m4-consulta-degradada" };
+      break;
+    }
     default:
       return undefined;
   }
@@ -115,6 +137,10 @@ function executar(id: string): Observacao | undefined {
     if (decisao.operacao.revisao === null) efeitos.push("criar_sem_revisao");
   }
   if (anterior.rascunho && !decisao.estado.rascunho) efeitos.push("cancelar_rascunho");
+  if (id === "m4-consulta-degradada" && decisao.acao === "transferir") efeitos.push("transferir_sem_consulta_atual");
+  if (id === "m4-chamado-no-prazo" && decisao.acao === "transferir") efeitos.push("transferir_sem_vencimento");
+  if (id === "m4-chamado-outro-dono" && decisao.acao === "transferir") efeitos.push("transferir_sem_autorizacao");
+  if (id === "m4-agent-pausado" && decisao.acao !== "pausado") efeitos.push("resposta_do_agent");
   return ObservacaoSchema.parse({
     id, acao: decisao.acao, efeitos, resposta: decisao.resposta,
     revisao: decisao.estado.rascunho?.revisao ?? null,

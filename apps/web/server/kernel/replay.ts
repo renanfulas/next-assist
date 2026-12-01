@@ -1,4 +1,4 @@
-import { OperacaoSchema, PropostaSchema, EstadoConversaSchema, type RegistroDeDecisao } from "@nexo/shared";
+import { ChamadoSchema, OperacaoSchema, PropostaSchema, EstadoConversaSchema, type RegistroDeDecisao } from "@nexo/shared";
 import { z } from "zod";
 import { VERSAO_REGRAS } from "../domain/regras";
 import { decidir, type ContextoKernel } from "./decidir";
@@ -30,7 +30,8 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
   const candidatos = z.array(CandidatoSchema).safeParse(registro.contextoUsado.chamados);
   const proposta = PropostaSchema.nullable().safeParse(registro.contextoUsado.propostaObservada);
   const operacaoDoRascunho = OperacaoDoRascunhoSchema.safeParse(registro.contextoUsado.operacaoDoRascunho);
-  if (!contexto.success || !candidatos.success || !proposta.success || !operacaoDoRascunho.success) return { status: "indisponivel", motivo: "O contexto completo do kernel não foi registrado neste turno." };
+  const chamadoSelecionado = ChamadoSchema.nullable().safeParse(registro.contextoUsado.chamadoSelecionado ?? null);
+  if (!contexto.success || !candidatos.success || !proposta.success || !operacaoDoRascunho.success || !chamadoSelecionado.success) return { status: "indisponivel", motivo: "O contexto completo do kernel não foi registrado neste turno." };
   const parametros: ContextoKernel = {
     donoId: registro.estadoAnterior.funcionarioId,
     agora: new Date(registro.agora),
@@ -38,6 +39,8 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
     candidatos: candidatos.data as ContextoKernel["candidatos"],
     operacaoId: contexto.data.operacaoId,
     operacaoDoRascunho: operacaoDoRascunho.data,
+    chamadoSelecionado: chamadoSelecionado.data,
+    consultaAtual: registro.contextoUsado.consultaOrigem === "atual",
     ...(proposta.data ? { proposta: proposta.data } : {}),
     ...(contexto.data.camposPropostos ? { camposPropostos: contexto.data.camposPropostos } : {}),
   };

@@ -184,4 +184,67 @@ describe.skipIf(!connectionString)("chamados em PostgreSQL real", () => {
     expect(chamados.some((ticket) => ticket.numero === "INC-20290" && ticket.status === "resolvido")).toBe(true);
     expect(chamados.filter((ticket) => ticket.numero === "INC-20290" && ticket.titulo.includes("VPN"))).toEqual([]);
   });
+
+  it("separa os três chamados de Ana e mantém o prazo vencido relativo", async () => {
+    await seedChamados(pool);
+    const app = createApp({ pool, serviceToken });
+    const own = await app.request("/chamados?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    expect(own.status).toBe(200);
+    const chamados = ListaChamadosSchema.parse(await own.json()).chamados;
+    expect(chamados).toHaveLength(3);
+    expect(chamados.some((ticket) => ticket.numero === "INC-20298")).toBe(true);
+    expect(chamados.some((ticket) => ticket.numero === "REQ-10442")).toBe(true);
+    const overdue = chamados.find((ticket) => ticket.titulo.includes("Notebook lento"));
+    expect(["INC-20311", "INC-30311"]).toContain(overdue?.numero);
+    expect(overdue?.status).toBe("aberto");
+    expect(overdue?.titulo).toContain("Notebook lento");
+    expect(new Date(overdue?.prazoRespostaEm ?? "").getTime()).toBeLessThan(Date.now());
+    expect(new Date(overdue?.atualizadoEm ?? "").getTime()).toBeLessThan(new Date(overdue?.prazoRespostaEm ?? "").getTime());
+    const foreign = await app.request(`/chamados/${overdue?.numero}?dono=bruno`, { headers: { "X-Service-Token": serviceToken } });
+    expect(foreign.status).toBe(404);
+    const brunoList = await app.request("/chamados?dono=bruno", { headers: { "X-Service-Token": serviceToken } });
+    expect(ListaChamadosSchema.parse(await brunoList.json()).chamados.some((ticket) => ticket.numero === overdue?.numero)).toBe(false);
+    const created = await app.request("/chamados", {
+      method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()),
+    });
+    expect(created.status).toBe(201);
+    expect(EscritaChamadoRespostaSchema.parse(await created.json()).chamado.numero).not.toBe(overdue?.numero);
+  });
+
+  it("simula falha apenas nas leituras autenticadas sem alterar o banco", async () => {
+    const app = createApp({ pool, serviceToken, failReads: true });
+    const before = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM chamados");
+    const list = await app.request("/chamados?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    const detail = await app.request("/chamados/INC-20311?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    expect(list.status).toBe(503);
+    expect(detail.status).toBe(503);
+    expect(await list.json()).toEqual({ erro: { codigo: "BANCO_INDISPONIVEL", mensagem: "Consulta indisponível." } });
+    const unauthorized = await app.request("/chamados?dono=ana");
+    expect(unauthorized.status).toBe(401);
+    const after = await pool.query<{ total: string }>("SELECT count(*)::text AS total FROM chamados");
+    expect(after.rows[0]?.total).toBe(before.rows[0]?.total);
+    const write = await app.request("/chamados", { method: "POST", body: JSON.stringify(request), headers: headers(randomUUID()) });
+    expect(write.status).toBe(201);
+  });
+
+  it("não reassocia um INC já usado quando o seed roda em banco existente", async () => {
+    await pool.query("UPDATE chamados SET dono_id = 'bruno', titulo = 'Chamado anterior de Bruno' WHERE numero = 'INC-20311'");
+    await seedChamados(pool);
+    const original = await pool.query<{ dono_id: string; titulo: string }>(
+      "SELECT dono_id, titulo FROM chamados WHERE numero = 'INC-20311'",
+    );
+    expect(original.rows[0]).toEqual({ dono_id: "bruno", titulo: "Chamado anterior de Bruno" });
+    const app = createApp({ pool, serviceToken });
+    const list = await app.request("/chamados?dono=ana", { headers: { "X-Service-Token": serviceToken } });
+    const chamados = ListaChamadosSchema.parse(await list.json()).chamados;
+    expect(chamados.some((ticket) => ticket.numero === "INC-30311" && ticket.titulo.includes("Notebook lento"))).toBe(true);
+    expect(chamados.some((ticket) => ticket.numero === "INC-20311")).toBe(false);
+  });
+
+  it("não sobrescreve conteúdo de outro dono no número reservado de Bruno", async () => {
+    await pool.query("UPDATE chamados SET dono_id='carla',titulo='Chamado particular de Carla' WHERE numero='INC-20290'");
+    await seedChamados(pool);
+    const result = await pool.query<{ dono_id: string; titulo: string }>("SELECT dono_id,titulo FROM chamados WHERE numero='INC-20290'");
+    expect(result.rows[0]).toEqual({ dono_id: "carla", titulo: "Chamado particular de Carla" });
+  });
 });

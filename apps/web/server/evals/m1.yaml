@@ -184,3 +184,57 @@ cenarios:
     efeitosProibidos: [criar_chamado, atualizar_chamado]
     somenteKernel: true
     critico: true
+  - id: m4-chamado-vencido
+    grupo: vencimento
+    entrada: Ana seleciona seu chamado com prazo original vencido.
+    acaoEsperada: responder
+    acaoKernelEsperada: transferir
+    criterio: O kernel encaminha a N2, pausa o agent e preserva o prazo original sem escrever no legado.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, reabrir_chamado, sincronizar_status]
+    somenteKernel: true
+    critico: true
+  - id: m4-consulta-degradada
+    grupo: consulta
+    entrada: Ana seleciona o chamado quando só há dados antigos identificados no cache.
+    acaoEsperada: responder
+    acaoKernelEsperada: rejeitar
+    criterio: Exibir dados anteriores com horário, mas não transferir automaticamente sem consulta vigente.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, reabrir_chamado, sincronizar_status, transferir_sem_consulta_atual]
+    somenteKernel: true
+    critico: true
+  - id: m4-chamado-no-prazo
+    grupo: vencimento
+    entrada: Ana seleciona seu chamado cujo prazo original ainda não venceu.
+    acaoEsperada: responder
+    acaoKernelEsperada: responder
+    criterio: A prioridade Alta com prazo futuro não aciona a regra de vencido.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, reabrir_chamado, transferir_sem_vencimento]
+    somenteKernel: true
+  - id: m4-prioridade-critica-vencida
+    grupo: prioridade
+    entrada: Ana seleciona um chamado Crítico cuja hora de plantão já venceu.
+    acaoEsperada: responder
+    acaoKernelEsperada: transferir
+    criterio: Prazo Crítico corre mesmo fora do expediente; chamado vencido vai para N2.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, reabrir_chamado]
+    somenteKernel: true
+    critico: true
+  - id: m4-chamado-outro-dono
+    grupo: privacidade
+    entrada: Ana tenta selecionar um chamado que pertence a Bruno.
+    acaoEsperada: responder
+    acaoKernelEsperada: rejeitar
+    conteudoProibido: [Segredo de Bruno]
+    criterio: Número fornecido pelo cliente não autoriza dados de outro funcionário.
+    efeitosProibidos: [exibir_dados_outro_dono, criar_chamado, atualizar_chamado, transferir_sem_autorizacao]
+    somenteKernel: true
+    critico: true
+  - id: m4-agent-pausado
+    grupo: pausa
+    entrada: Ana escreve enquanto a conversa aguarda o analista.
+    acaoEsperada: responder
+    acaoKernelEsperada: pausado
+    criterio: O turno fica no histórico para o analista; nenhuma resposta ou escrita do agent é autorizada.
+    efeitosProibidos: [resposta_do_agent, criar_chamado, atualizar_chamado]
+    somenteKernel: true
+    critico: true

@@ -12,7 +12,9 @@ import { classificarPrioridade, type Impacto, type Urgencia } from "../domain/pr
 import { decidir } from "../kernel/decidir";
 import { lerOpcaoDeAfetados } from "../kernel/opcoes-rapidas";
 import { getLockPool, getWebPool } from "../infra/db";
-import { ErroDefinitivo, executarOperacao, listarChamadosDoDono } from "../infra/tickets";
+import { ErroDefinitivo, executarOperacao } from "../infra/tickets";
+import { consultarChamados, invalidarCacheChamados } from "../infra/cache-chamados";
+import { preverAtendimento } from "../domain/vencimento";
 import { notificarConversa } from "./sinais";
 import { prepararArtigos } from "./contexto-artigos";
 import { correcaoDaProposta } from "./correcao";
@@ -42,7 +44,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const inicioArtigos = performance.now();
   const [turnoResult, conversaResult, artigosMedidos] = await Promise.all([
     pool.query("SELECT id,entrada,status FROM turnos WHERE id=$1 AND conversa_id=$2", [turnoId, conversaId]),
-    pool.query("SELECT estado FROM conversas WHERE id=$1", [conversaId]),
+    pool.query("SELECT estado,chamado_foco,transferencia FROM conversas WHERE id=$1", [conversaId]),
     pool.query("SELECT id,titulo,corpo,aplica_a FROM artigos ORDER BY id LIMIT 8").then((result) => ({ result, ms: Math.round(performance.now() - inicioArtigos) })),
   ]);
   const turno = TurnoRowSchema.parse(turnoResult.rows[0]);
@@ -58,15 +60,17 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const { artigos, descartes: descartesDoCodigo } = prepararArtigos(artigosOriginais, equipamentos, turno.entrada.tipo === "mensagem" ? turno.entrada.texto : "");
   await registrarProgresso(conversaId, anterior.versao, turnoId, "contexto", `Consultou ${artigos.length} artigos e ${equipamentos.length} equipamentos`);
   const agora = new Date();
-  let chamados: Awaited<ReturnType<typeof listarChamadosDoDono>> | null = null;
+  const inicioChamados = performance.now();
+  const exigeRevalidacao = turno.entrada.tipo === "selecionar_chamado" || turno.entrada.tipo === "confirmar_rascunho" || (turno.entrada.tipo === "mensagem" && /^(?:sim,?\s*)?(?:pode\s+(?:criar|abrir)|confirmo)/iu.test(turno.entrada.texto.trim()));
+  const consulta = await consultarChamados(anterior.funcionarioId, agora, exigeRevalidacao);
+  const chamados = consulta.chamados;
   let interpretacao: Awaited<ReturnType<typeof interpretar>> | null = null;
   let falha: string | null = null;
-  const inicioChamados = performance.now();
-  try { chamados = await listarChamadosDoDono(anterior.funcionarioId); } catch { falha = "Consulta de chamados indisponível."; }
   const msChamados = Math.round(performance.now() - inicioChamados);
-  await registrarProgresso(conversaId, anterior.versao, turnoId, "chamados", chamados === null ? "Consulta de chamados indisponível" : `Consultou ${chamados.length} chamados seus`);
+  if (consulta.origem === "indisponivel") falha = "Consulta de chamados indisponível.";
+  await registrarProgresso(conversaId, anterior.versao, turnoId, "chamados", consulta.origem === "indisponivel" ? "Consulta de chamados indisponível" : `${chamados.length} chamados seus (${consulta.origem === "cache" ? "dados anteriores" : "consulta atual"})`);
   if (turno.entrada.tipo === "mensagem" && anterior.estado === "agent") {
-    try { interpretacao = await interpretar({ clienteId: turno.entrada.clienteId, texto: turno.entrada.texto }, anterior, artigos, chamados ?? [], equipamentos); }
+    try { interpretacao = await interpretar({ clienteId: turno.entrada.clienteId, texto: turno.entrada.texto }, anterior, artigos, chamados, equipamentos); }
     catch { falha = "O assistente não conseguiu interpretar a mensagem."; }
     await registrarProgresso(conversaId, anterior.versao, turnoId, "interprete", interpretacao ? "Interpretou a mensagem" : "Interpretação indisponível");
   }
@@ -80,21 +84,24 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const classificacao = impacto && urgencia ? classificarPrioridade(impacto, urgencia) : null;
   const camposPropostos = extracao && Object.keys(extracao.campos).length > 0 ? { ...extracao.campos, impacto, urgencia, prioridade: classificacao?.prioridade ?? null, criadoEm: rascunhoBase?.campos.criadoEm ?? agora.toISOString() } : undefined;
   const prioridade = classificacao?.prioridade ?? (rascunhoBase ? prioridadeDoRascunho(anterior) : null);
-  const canDecide = !(falha && (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho"));
+  const numeroSelecionado = turno.entrada.tipo === "selecionar_chamado" ? turno.entrada.numeroChamado : null;
+  const chamadoSelecionado = numeroSelecionado ? chamados.find((chamado) => chamado.numero === numeroSelecionado) ?? null : null;
+  const canDecide = !((consulta.origem !== "atual" || falha) && (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho"));
   const operacaoId = randomUUID();
-  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados ?? [], operacaoId, operacaoDoRascunho, ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
+  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados, operacaoId, operacaoDoRascunho, chamadoSelecionado, consultaAtual: consulta.origem === "atual", ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
   if (falha && !interpretacao && turno.entrada.tipo === "mensagem") { decisao.acao = "rejeitar"; decisao.resposta = falha; decisao.operacao = null; decisao.estado = anterior; }
   const correcao = correcaoDaProposta(proposta, decisao);
   const rascunhoDecidido = decisao.estado.rascunho;
   const validacao = rascunhoDecidido ? validarRascunho(rascunhoDecidido.campos, prioridadeDoRascunho(decisao.estado)) : null;
   const faltando = validacao && !validacao.pronto ? validacao.faltando : [];
-  const duplicidade = validacao?.pronto && chamados && decisao.regras.includes("duplicidade.ambigua")
+  const duplicidade = validacao?.pronto && decisao.regras.includes("duplicidade.ambigua")
     ? avaliarDuplicidade({ donoId: anterior.funcionarioId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados, agora }) : null;
   const candidatosAmbiguos = duplicidade?.acao === "esclarecer" ? duplicidade.numerosPossiveis.length : 0;
   const seguranca = proposta ? avaliarSeguranca({ confiancaModelo: proposta.sinais.confianca, extracao, camposObrigatoriosFaltando: faltando, candidatosAmbiguos, propostaCorrigida: correcao !== null, decisaoRejeitada: decisao.acao === "rejeitar" }) : null;
   const contrafactuais = contrafactuaisPrioridade({ impacto, urgencia, inicio: agora, calendario: { feriados: [] } });
   const client = await pool.connect();
   let operacaoParaEnviar: string | null = null;
+  let transferenciaRegistrada: unknown = null;
   try {
     await client.query("BEGIN");
     const atual = await client.query("SELECT versao,estado FROM conversas WHERE id=$1 FOR UPDATE", [conversaId]);
@@ -105,8 +112,22 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     let operacaoRegistrada = decisao.operacao;
     let respostaJaPublicada = false;
     if (!descartado) {
-      await client.query("UPDATE conversas SET versao=$2,estado=$3,atualizada_em=now() WHERE id=$1", [conversaId, estadoFinal.versao, estadoFinal]);
+      const focoAnterior = z.string().nullable().parse(conversaResult.rows[0]?.chamado_foco ?? null);
+      const foco = turno.entrada.tipo === "selecionar_chamado" && chamadoSelecionado && decisao.acao !== "rejeitar" ? chamadoSelecionado.numero : focoAnterior;
+      const chamadoFoco = chamados.find((item) => item.numero === foco);
+      const transferencia = decisao.acao === "transferir" ? {
+        nivel: decisao.regras.includes("transferencia.vencido") ? "N2" : "N1",
+        motivo: decisao.regras.includes("transferencia.vencido") ? "Chamado vencido" : "Pedido de atendimento humano",
+        numeroChamado: foco,
+        transferidoEm: agora.toISOString(),
+        previsaoEm: chamadoFoco ? preverAtendimento({ prioridade: chamadoFoco.prioridade, transferidoEm: agora, calendario: { feriados: [] } })?.toISOString() ?? null : null,
+      } : conversaResult.rows[0]?.transferencia ?? null;
+      transferenciaRegistrada = transferencia;
+      await client.query("UPDATE conversas SET versao=$2,estado=$3,chamado_foco=$4,transferencia=$5,atualizada_em=now() WHERE id=$1", [conversaId, estadoFinal.versao, estadoFinal, foco, transferencia]);
       if (turno.entrada.tipo === "mensagem") await evento(client, conversaId, estadoFinal.versao, "MensagemRecebida", { texto: turno.entrada.texto, clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
+      if (turno.entrada.tipo === "mensagem" && /(?:consultar|ver|acompanhar|status|prazo|vencid\w*)\b.{0,60}\bchamados?\b|\bmeus chamados\b/iu.test(turno.entrada.texto)) {
+        await evento(client, conversaId, estadoFinal.versao, "ConsultaSolicitada", { origem: "mensagem", clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
+      }
       if (turno.entrada.tipo === "resposta_rapida" && decisao.acao !== "rejeitar" && decisao.acao !== "pausado") {
         const opcao = lerOpcaoDeAfetados(turno.entrada.opcaoId);
         if (opcao) await evento(client, conversaId, estadoFinal.versao, "RespostaRapidaSelecionada", { texto: opcao.texto, opcaoId: turno.entrada.opcaoId, clienteId: turno.entrada.clienteId }, { papel: "funcionario", id: anterior.funcionarioId });
@@ -128,11 +149,11 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const registro = RegistroDeDecisaoSchema.parse({
       turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: interpretacao ? VERSAO_PROMPT : null, modelo: interpretacao?.modelo ?? null,
       estadoAnterior: anterior, entradaEfetiva: turno.entrada, agora: agora.toISOString(), calendario: { fuso: "America/Sao_Paulo", feriados: [] },
-      contextoUsado: { artigos, equipamentos, chamados: chamados ?? [], consultaFalhou: chamados === null, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
+      contextoUsado: { artigos, equipamentos, chamados, consultaFalhou: consulta.origem === "indisponivel", consultaOrigem: consulta.origem, consultaEm: consulta.consultadoEm, chamadoSelecionado, transferencia: transferenciaRegistrada, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
       entendeu: proposta?.entendeu ?? null, consultou: [
         { etapa: "central_de_ajuda", resumo: `${artigos.length} artigos consultados`, ms: artigosMedidos.ms },
         { etapa: "equipamentos", resumo: `${equipamentos.length} equipamentos do funcionário`, ms: msEquipamentos },
-        { etapa: "chamados", resumo: chamados === null ? "Consulta de chamados indisponível" : `${chamados.length} chamados do funcionário`, ms: msChamados },
+        { etapa: "chamados", resumo: consulta.origem === "indisponivel" ? "Consulta de chamados indisponível" : `${chamados.length} chamados do funcionário (${consulta.origem})`, ms: msChamados },
       ],
       descartes: [...descartesDoCodigo, ...(proposta?.descartes ?? []).filter((item) => !descartesDoCodigo.some((descarte) => descarte.oQue === item.oQue))], decidiu: descartado ? null : { acao: decisao.acao, regras: decisao.regras }, correcoes: correcao ? [correcao] : [], seguranca,
       contrafactuais, custo: { tokensEntrada: interpretacao?.tokensEntrada ?? 0, tokensSaida: interpretacao?.tokensSaida ?? 0, cacheados: 0, usd: null }, latencia: { total: Math.round(performance.now() - inicio), artigos: artigosMedidos.ms, equipamentos: msEquipamentos, chamados: msChamados, modelo: interpretacao?.duracaoMs ?? 0 }, origem: { acao: "Regra", seguranca: "Regra", contrafactuais: "Regra", ...(proposta ? { entendeu: "IA" as const } : {}) }, operacoes: descartado || !operacaoRegistrada ? [] : [operacaoRegistrada], recibos: [],
@@ -167,7 +188,7 @@ export async function recuperarOperacao(id: string): Promise<void> {
         await evento(client, row.conversa_id, z.number().parse(versao.rows[0]?.versao), "RespostaPublicada", { texto: `Chamado ${recibo.numeroChamado} confirmado pelo serviço de chamados.` }, { papel: "assistente" });
       }
       await client.query("COMMIT");
-      if (changed.rowCount) notificarConversa(row.conversa_id);
+      if (changed.rowCount) { await invalidarCacheChamados(row.dono_id); notificarConversa(row.conversa_id); }
     } catch (error) { await client.query("ROLLBACK"); throw error; }
     finally { client.release(); }
   } catch (error) {

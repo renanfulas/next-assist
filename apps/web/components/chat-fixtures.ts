@@ -75,3 +75,18 @@ export function fixtureDeChat(estado: PreviewState = "rascunho"): ChatSnapshot {
   if (estado === "recibo") return { ...base, rascunho: { ...rascunho, estado: "enviado", numeroChamado: "INC-20311" } };
   return base;
 }
+
+export function fixtureDeConsulta(estado: "lista" | "selecionado" | "cache" | "erro" | "vazio" | "carregando" = "lista"): ChatSnapshot {
+  const chamado = { numero: "INC-20311", titulo: "Notebook lento após atualização", status: "Aguardando analista", statusCor: "amarelo" as const, dataResumo: "16 out" };
+  const semDados = estado === "erro" || estado === "vazio" || estado === "carregando";
+  return {
+    ...fixtureDeChat("vazio"),
+    funcionario: { nome: "Ana Souza", email: "ana.souza@nexo.com.br", iniciais: "AS" },
+    mensagens: [{ id: "consulta-1", autor: "assistente", texto: "Sobre qual chamado você quer saber?", progresso: ["consultou seus chamados"] }],
+    consulta: { estado: estado === "erro" ? "erro" : estado === "carregando" ? "carregando" : "pronto", chamados: semDados ? [] : [chamado], atualizadoEm: estado === "erro" || estado === "carregando" ? null : "2026-10-21T15:00:00.000Z", origem: estado === "cache" ? "cache" : estado === "erro" || estado === "carregando" ? null : "atual", ...(estado === "erro" ? { mensagem: "Serviço de chamados indisponível." } : {}) },
+    ...(estado === "selecionado" ? {
+      chamadoSelecionado: { ...chamado, descricao: "Lentidão geral desde a atualização.", categoria: "Hardware › Notebook", prioridade: "Média", abertoEm: "2026-10-16T17:20:00.000Z", ultimaAtualizacaoEm: "2026-10-16T17:20:00.000Z", prazoOriginalEm: "2026-10-19T17:20:00.000Z", prazoOriginalTexto: "19 out, 14:20", vencido: true, explicacaoAtraso: "Está sem atualização há 5 dias, acima do prazo de 3 dias úteis.", previsaoAtendimentoEm: "2026-10-22T18:00:00.000Z", encaminhadoN2: true },
+      transferencia: { nivel: "N2" as const, previsaoEm: "2026-10-22T18:00:00.000Z", motivo: "Prazo original vencido" },
+    } : {}),
+  };
+}

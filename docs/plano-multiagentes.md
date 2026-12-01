@@ -2,7 +2,7 @@
 
 O primeiro resultado demonstrável será Bruno confirmar um rascunho de VPN, perder a conexão depois da criação e recuperar um único INC. Os agentes entregam primeiro as partes necessárias para esse cenário. As prioridades seguintes vêm dos [marcos técnicos](plano-tecnico.md#marcos). As regras de contribuição estão no [AGENTS.md](../AGENTS.md).
 
-**Situação atual:** M0–M2 estão integrados e as trilhas C e D entregaram o [M3](sprints/m3-fidelidade.md) com integração do kernel, projeção, rotas e E2E. A e B não precisaram mudar nesta sprint. O prompt real vigente segue em 10/10 casos sintéticos numa execução por caso; há cenários gravados do modelo ainda sem amostra equivalente. A próxima distribuição é M4, após os gates e a integração do M3 em `main`.
+**Situação atual:** M0–M4 estão implementados. No [M4](sprints/m4-consulta.md), A entregou o cálculo de vencimento e previsão, B preparou Ana e a falha de leitura, C entregou seletor e aviso N2, e D acrescentou seis cenários de kernel e a falha controlada no proxy. A integração persistiu seleção, transferência e cache por dono, com E2E do chamado vencido e da consulta degradada. O prompt real vigente segue em 10/10 casos sintéticos numa execução por caso. A próxima distribuição é M5.
 
 **Base M0 usada pelas trilhas A–D:** os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples` permanecem congelados. As [quatro propostas reais do spike](spike-mastra-haiku.json) registram a linha de base histórica: JSON válido em todos os casos, com divergências de Windows 11 e negação. O kernel trata obrigatórios e consentimento como bloqueios; o prompt atual é medido pelo corpus real M2.
 
@@ -70,7 +70,7 @@ O responsável pelo M0 integra e responde pelo kernel, turno, adaptador do model
 
 O integrador parte do M2 já integrado em `main`, distribui branches independentes e recebe C e D por commits pequenos. Mantém `packages/shared`, CI, README e decisões sob um único dono. Uma necessidade de novo contrato é proposta com exemplo mínimo e integrada separadamente antes do trabalho dependente, conforme as regras do paralelo.
 
-### Próxima distribuição: M4
+### Distribuição executada: M4
 
 | Responsável | Entrega delimitada | Aceite antes da integração |
 |---|---|---|
@@ -81,6 +81,19 @@ O integrador parte do M2 já integrado em `main`, distribui branches independent
 | Integrador | Conectar consulta, cache identificado, transferência persistida, pausa imediata do agent, previsão e segundo E2E em `server/turno/`, `server/kernel/`, `app/api/` e `e2e/`. | E2E de Ana no build de produção e PostgreSQL, incluindo dado antigo sinalizado e previsão não vencida; CI verde. |
 
 O integrador usa o commit M3 de `main` como base comum. A, B, C e D trabalham em branches com pastas exclusivas; qualquer mudança necessária em `packages/shared` é discutida e integrada antes dos consumidores.
+
+### Próxima distribuição: M5
+
+| Responsável | Entrega delimitada | Aceite antes da integração |
+|---|---|---|
+| Contrato, antes do paralelo | Validar `SincronizarStatusRequestSchema`, resposta de operação superada e projeção de console com exemplos de sequência 2, 1 e repetição de 1. | Mudança de `packages/shared` em commit separado, compatível com M1–M4. |
+| A · domínio | Motivos de transferência, nível N1/N2 e estado da conversa com testes puros em `apps/web/server/domain/`. | Pedido sem chamado e devolução com nota não acionam escrita não autorizada. |
+| B · chamados | `sincronizar_status` idempotente por vínculo e sequência, teste de entrega invertida e falha configurável em `services/tickets/`. | PostgreSQL: aplicar 2, receber 1 como superada, repetir 1 com o mesmo recibo e manter estado final. |
+| C · interface | Console de Rafael, fila, filtros, histórico, Raio-X, assumir/devolver/encerrar e conflito 409 nas telas de `apps/web/app/` e `apps/web/components/`. | Duas abas, estado vazio, carregamento, falha, reconexão e disputa visíveis; versão esperada enviada. |
+| D · avaliações | Cenários de pausa, pedido sem chamado, disputa e status invertido em `apps/web/server/evals/`. | Observações equivalentes e efeitos proibidos explícitos; zero falha crítica nova. |
+| Integrador | Persistência do atendimento, rotas de console, sincronização opcional com o legado e terceiro E2E em duas abas. | Um vencedor e um 409 na tomada; fila e pausa sobrevivem a reinício e falha do legado; CI verde no PR antes do merge. |
+
+O integrador parte do commit M4 de `main`, entrega o contrato compartilhado antes de A–D e mantém um dono por arquivo. M6 começa somente depois de M5 demonstrável e integrado.
 
 ## Passagem entre agentes
 
