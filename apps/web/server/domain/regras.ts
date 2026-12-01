@@ -103,6 +103,8 @@ export const REGRAS = {
     texto:
       "Quando há mais de um alvo possível, o funcionário identifica o chamado ou informa que é outro problema antes da abertura.",
   },
+  // O id é estável porque vai para Registros de Decisão já gravados e para o replay; o número
+  // vigente da janela é sempre o de POLITICA.janelaReaberturaDias, citado no texto.
   "reabertura.7-dias": {
     nome: "Reabrir chamado recente",
     texto: `O mesmo problema resolvido há até ${janela} pode ser reaberto após confirmação.`,
