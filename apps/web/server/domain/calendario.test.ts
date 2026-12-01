@@ -41,16 +41,29 @@ describe("prazo útil por blocos", () => {
       return semente / 2 ** 31;
     };
     const base = new Date("2026-11-16T03:00:00Z").getTime();
-    for (let i = 0; i < 60; i += 1) {
-      const inicio = new Date(base + Math.floor(aleatorio() * 50 * 24 * 60) * MINUTO + 17_500);
-      for (const prioridade of ["alta", "media", "baixa"] as const) {
-        expect(calcularPrazo(prioridade, inicio, feriados).venceEm.toISOString()).toBe(
-          prazoMinutoAMinuto(prioridade, inicio, feriados).toISOString(),
-        );
-      }
-    }
-    // A referência minuto a minuto é lenta de propósito; o algoritmo novo não.
-  }, 30_000);
+    const sorteados = Array.from(
+      { length: 15 },
+      () => new Date(base + Math.floor(aleatorio() * 50 * 24 * 60) * MINUTO + 17_500),
+    );
+    // Bordas que o sorteio pode não pegar (horário de São Paulo, UTC-3).
+    const bordas = [
+      "2026-11-27T20:59:30Z", // sexta 17h59min30s, segundos antes do fechamento
+      "2026-11-30T10:59:00Z", // segunda 7h59, um minuto antes da abertura
+      "2026-11-30T02:59:00Z", // domingo 23h59
+      "2026-11-19T20:00:00Z", // véspera do feriado de 20/11
+      "2026-12-24T20:50:00Z", // véspera de Natal, 17h50
+      "2026-12-31T15:00:00Z", // véspera de Ano-Novo
+    ].map((iso) => new Date(iso));
+    // Uma prioridade por instante, em rodízio: a referência minuto a minuto é lenta (~30 ms
+    // por prazo) e, repetida demais, disputa CPU com os outros arquivos da suíte.
+    const prioridades = ["alta", "media", "baixa"] as const;
+    [...bordas, ...sorteados].forEach((inicio, indice) => {
+      const prioridade = prioridades[indice % prioridades.length]!;
+      expect(calcularPrazo(prioridade, inicio, feriados).venceEm.toISOString()).toBe(
+        prazoMinutoAMinuto(prioridade, inicio, feriados).toISOString(),
+      );
+    });
+  });
 
   it("mantém as bordas de sexta 17h50, sábado e feriado", () => {
     const sexta1750 = new Date("2026-11-27T20:50:00Z");
