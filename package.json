@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @nexo/web --filter @nexo/tickets dev",
-    "db:setup": "node scripts/db-setup.mjs && node scripts/db-migrate.mjs",
+    "db:setup": "node scripts/db-setup.mjs && node scripts/db-wait.mjs && node scripts/db-migrate.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:isolation": "node scripts/db-isolation.mjs",
     "db:seed:web": "node scripts/db-seed-web.mjs",
