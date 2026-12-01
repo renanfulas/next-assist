@@ -48,11 +48,11 @@ gate real M6 gravado e as quatro suítes de navegador da CI passaram ao fim.
 
 | # | Onde | Problema | Correção proposta | Prioridade |
 |---|---|---|---|---|
-| 12 | `e2e/` | os specs de navegador não passam por typecheck; uma mudança de tipo no kernel quebrou um seed só visível no E2E | tsconfig na raiz para `e2e/` com `@types/node`, `zod` e `@nexo/shared` acessíveis, corrigir os erros antigos e incluir no `pnpm typecheck` | média |
+| 12 | `e2e/` | ~~os specs de navegador não passam por typecheck~~ **resolvida** em "Verifica os tipos dos specs E2E no typecheck": `tsconfig.json` na raiz, incluído em `pnpm typecheck` | — | — |
 | 13 | `agent/interpretar.ts`, `services/tickets/src/repository.ts` | o prompt cita "sete dias" e o legado usa `interval '7 days'`; nenhum dos dois lê `POLITICA` | o legado é outro serviço e pode manter a própria regra; o prompt só muda com nova gravação do corpus M6 (o hash do prompt faz parte do gate) | baixa |
 | 14 | `evals/m6.yaml`, `m6-real.json` | as variações de consentimento ("manda ver", "sim, pode") só têm cenários de kernel; falta medir se o modelo as classifica | acrescentar os casos ao corpus real e regravar com a chave | média |
 | 15 | `domain/regras.ts` | o orçamento de três perguntas citado no plano técnico não é um número de `POLITICA` nem está implementado | implementar junto com a regra, se entrar no escopo | baixa |
-| 16 | `domain/regras.ts` | os ids `reabertura.7-dias` citam o número da janela; mudar `janelaReaberturaDias` deixaria o id desatualizado | manter o id estável (vai para registros antigos) e documentar, ou migrar para `reabertura.janela` com alias no replay | baixa |
+| 16 | `domain/regras.ts` | ~~o id `reabertura.7-dias` cita o número da janela~~ **resolvida**: o id fica estável (registros gravados e replay), com comentário em `regras.ts` e decisão registrada | — | — |
 
 ## Ordem sugerida
 
