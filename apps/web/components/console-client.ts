@@ -1,8 +1,13 @@
-import { ApiErroSchema, ComandoConsoleSchema, type ComandoConsole } from "@nexo/shared";
+import {
+  ApiErroSchema,
+  ComandoConsoleSchema,
+  EstadoAtendimentoSchema,
+  type ComandoConsole,
+} from "@nexo/shared";
 import { z } from "zod";
 import { ChatSnapshotSchema, HttpError } from "./live-client";
 
-const EstadoSchema = z.enum(["agent", "aguardando_analista", "analista_atendendo", "encerrada"]);
+const EstadoSchema = EstadoAtendimentoSchema;
 const FuncionarioSchema = z.object({ nome: z.string(), area: z.string(), iniciais: z.string() });
 const ItemSchema = z.object({
   id: z.string(),

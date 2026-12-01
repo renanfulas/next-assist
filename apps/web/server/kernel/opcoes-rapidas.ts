@@ -1,7 +1,8 @@
-import type { EstadoConversa } from "@nexo/shared";
+import { AfetadosSchema as AfetadosContratoSchema, type EstadoConversa } from "@nexo/shared";
 import { z } from "zod";
 
-const AfetadosSchema = z.enum(["pessoa", "equipe", "empresa", "nao_sei"]);
+/** Os afetados do contrato mais "Não sei", que só existe como resposta rápida. */
+const AfetadosSchema = z.enum([...AfetadosContratoSchema.options, "nao_sei"]);
 export type OpcaoAfetados = z.infer<typeof AfetadosSchema>;
 
 const textos: Record<OpcaoAfetados, string> = {

@@ -1,4 +1,4 @@
-import { ApiErroSchema, EntradaSchema, type Entrada } from "@nexo/shared";
+import { ApiErroSchema, EntradaSchema, PapelSchema, type Entrada } from "@nexo/shared";
 import { z } from "zod";
 import type { ChatSnapshot } from "@/components/chat-types";
 
@@ -7,7 +7,7 @@ const UsuarioSchema = z.object({
   nome: z.string().min(1),
   email: z.email(),
   area: z.string(),
-  papel: z.enum(["funcionario", "analista"]),
+  papel: PapelSchema,
   nivel: z.enum(["N1", "N2"]).nullable(),
 });
 

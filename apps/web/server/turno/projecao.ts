@@ -1,4 +1,5 @@
 import {
+  AcaoAlvoRascunhoSchema,
   EstadoConversaSchema,
   ReciboSchema,
   RegistroDeDecisaoSchema,
@@ -29,7 +30,7 @@ const EventoRowSchema = z.object({
   dados: z.unknown(),
 });
 const OperacaoRowSchema = z.object({
-  tipo: z.enum(["criar_chamado", "atualizar_chamado", "reabrir_chamado"]),
+  tipo: AcaoAlvoRascunhoSchema,
   status: z.string(),
   recibo: z.unknown().nullable(),
 });

@@ -1,8 +1,11 @@
+import type { AfetadosSchema, PrioridadeSchema, UrgenciaSchema } from "@nexo/shared";
+import type { z } from "zod";
 import type { RegraId } from "./regras";
 
-export type Impacto = "pessoa" | "equipe" | "empresa";
-export type Urgencia = "parado" | "compromisso_hoje" | "com_alternativa" | "sem_urgencia";
-export type Prioridade = "critica" | "alta" | "media" | "baixa";
+// Os valores vêm do contrato compartilhado; aqui só ganham os nomes do domínio.
+export type Impacto = z.infer<typeof AfetadosSchema>;
+export type Urgencia = z.infer<typeof UrgenciaSchema>;
+export type Prioridade = z.infer<typeof PrioridadeSchema>;
 
 export type Classificacao = {
   prioridade: Prioridade;

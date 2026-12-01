@@ -4,6 +4,8 @@ import {
   PropostaSchema,
   EstadoConversaSchema,
   type RegistroDeDecisao,
+  CamposRascunhoSchema,
+  PrioridadeSchema,
 } from "@nexo/shared";
 import { z } from "zod";
 import { VERSAO_REGRAS } from "../domain/regras";
@@ -11,8 +13,8 @@ import { decidir, type ContextoKernel } from "./decidir";
 
 const ContextoReplaySchema = z.object({
   operacaoId: z.uuid(),
-  prioridade: z.enum(["critica", "alta", "media", "baixa"]).nullable(),
-  camposPropostos: z.record(z.string(), z.unknown()).nullable(),
+  prioridade: PrioridadeSchema.nullable(),
+  camposPropostos: CamposRascunhoSchema.nullable(),
   respostaArtigo: z.object({ artigoId: z.string(), texto: z.string() }).nullable().optional(),
   statusPendente: z.boolean().optional(),
   indicadorSeguranca: z.number().min(0).max(1).nullable().optional(),
