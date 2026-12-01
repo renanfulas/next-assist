@@ -188,9 +188,11 @@ nexo-assist/
 │  ├─ components/
 │  └─ server/                 camadas com fronteira verificada por lint
 │     ├─ domain/              prioridade, prazo útil, duplicidade, confiança (puro)
-│     ├─ kernel/              decide a partir dos contratos compartilhados (puro)
+│     ├─ kernel/              decide a partir dos contratos compartilhados e devolve códigos de resposta (puro)
+│     ├─ redacao/             redige em português a resposta de cada código, depois da decisão (puro)
 │     ├─ agent/               adaptador do modelo, instruções e validação da Proposta compartilhada
-│     ├─ turno/               orquestra um turno: contexto → modelo → kernel → gravação → efeito
+│     ├─ turno/               orquestra um turno: etapa-contexto → etapa-interpretar → etapa-decidir
+│     │                       → etapa-gravar → etapa-efeito; processar.ts só chama as etapas na ordem
 │     ├─ infra/               Drizzle/PostgreSQL, cliente do legado, mutex, emitter
 │     └─ evals/
 ├─ services/tickets/          Hono + banco PostgreSQL próprio, idempotência, falhas, seed
