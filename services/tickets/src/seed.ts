@@ -29,7 +29,8 @@ export async function seedChamados(pool: Pool): Promise<void> {
        aberto_em = EXCLUDED.aberto_em,
        atualizado_em = EXCLUDED.atualizado_em,
        resolvido_em = EXCLUDED.resolvido_em,
-       prazo_resposta_em = EXCLUDED.prazo_resposta_em`,
+       prazo_resposta_em = EXCLUDED.prazo_resposta_em
+     WHERE chamados.dono_id = EXCLUDED.dono_id`,
   );
   const anaSeed = await pool.query(
     `INSERT INTO chamados

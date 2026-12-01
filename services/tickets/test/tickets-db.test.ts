@@ -240,4 +240,11 @@ describe.skipIf(!connectionString)("chamados em PostgreSQL real", () => {
     expect(chamados.some((ticket) => ticket.numero === "INC-30311" && ticket.titulo.includes("Notebook lento"))).toBe(true);
     expect(chamados.some((ticket) => ticket.numero === "INC-20311")).toBe(false);
   });
+
+  it("não sobrescreve conteúdo de outro dono no número reservado de Bruno", async () => {
+    await pool.query("UPDATE chamados SET dono_id='carla',titulo='Chamado particular de Carla' WHERE numero='INC-20290'");
+    await seedChamados(pool);
+    const result = await pool.query<{ dono_id: string; titulo: string }>("SELECT dono_id,titulo FROM chamados WHERE numero='INC-20290'");
+    expect(result.rows[0]).toEqual({ dono_id: "carla", titulo: "Chamado particular de Carla" });
+  });
 });
