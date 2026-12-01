@@ -22,7 +22,7 @@ export type SituacaoPrazoChamado = {
   regraIds: RegraId[];
 };
 
-type ChamadoComPrazo = Pick<Chamado, "prioridade" | "abertoEm" | "atualizadoEm" | "prazoRespostaEm">;
+type ChamadoComPrazo = Pick<Chamado, "prioridade" | "status" | "abertoEm" | "atualizadoEm" | "prazoRespostaEm">;
 
 const formatador = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short",
@@ -83,11 +83,16 @@ export function avaliarVencimento({
     calendario,
   });
   const data = formatador.format(situacao.prazoOriginalEm);
+  const resolvido = chamado.status === "resolvido";
   return {
     ...situacao,
-    explicacao: situacao.vencido
-      ? `O prazo original de resposta venceu em ${data}. Encaminhei seu atendimento ao Suporte N2.`
-      : `O prazo de resposta deste chamado é ${data}.`,
+    vencido: !resolvido && situacao.vencido,
+    regraIds: !resolvido ? situacao.regraIds : [],
+    explicacao: resolvido
+      ? `Este chamado foi resolvido. O prazo original de resposta era ${data}.`
+      : situacao.vencido
+        ? `O prazo original de resposta venceu em ${data}.`
+        : `O prazo de resposta deste chamado é ${data}.`,
   };
 }
 

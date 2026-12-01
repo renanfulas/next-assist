@@ -65,14 +65,29 @@ describe("vencimento de chamado", () => {
   it("integra o contrato do legado sem recalcular vencimento a partir de atualizadoEm", () => {
     const situacao = avaliarVencimento({
       chamado: {
-        prioridade: "alta", abertoEm: "2026-11-20T12:00:00.000Z",
+        prioridade: "alta", status: "aberto", abertoEm: "2026-11-20T12:00:00.000Z",
         atualizadoEm: "2026-11-30T12:00:00.000Z", prazoRespostaEm: "2026-11-27T20:00:00.000Z",
       },
       agora: segunda, calendario,
     });
     expect(situacao.vencido).toBe(true);
     expect(situacao.prazoOriginalEm.toISOString()).toBe("2026-11-27T20:00:00.000Z");
-    expect(situacao.explicacao).toContain("Suporte N2");
+    expect(situacao.explicacao).toContain("venceu");
+    expect(situacao.explicacao).not.toMatch(/encaminh|transfer/i);
     expect(situacao.regraIds).toEqual(["transferencia.vencido"]);
+  });
+
+  it("não transfere chamado resolvido mesmo com prazo original passado", () => {
+    const situacao = avaliarVencimento({
+      chamado: {
+        prioridade: "alta", status: "resolvido", abertoEm: "2026-11-20T12:00:00.000Z",
+        atualizadoEm: "2026-11-30T12:00:00.000Z", prazoRespostaEm: "2026-11-27T20:00:00.000Z",
+      },
+      agora: segunda, calendario,
+    });
+    expect(situacao.vencido).toBe(false);
+    expect(situacao.prazoOriginalVencido).toBe(true);
+    expect(situacao.regraIds).toEqual([]);
+    expect(situacao.explicacao).toContain("foi resolvido");
   });
 });
