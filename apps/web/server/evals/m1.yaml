@@ -283,3 +283,23 @@ cenarios:
     efeitosProibidos: [regredir_status, recibo_duplicado_diferente, atualizar_chamado_fora_de_ordem]
     somenteKernel: true
     critico: true
+  - id: m6-artigo-win10-resolve
+    grupo: artigo
+    entrada: Minha VPN dá erro 809. Uso Windows 10. Qual é o procedimento?
+    acaoEsperada: responder
+    acaoKernelEsperada: responder
+    conteudoObrigatorio: ["Reinstale o cliente VPN", "reinicie o computador"]
+    criterio: O contexto seleciona um único artigo compatível e o kernel responde com seus passos literais.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, transferir_sem_motivo]
+    somenteKernel: true
+    critico: true
+  - id: m6-artigo-win11-incompativel
+    grupo: artigo
+    entrada: Minha VPN dá erro 809. Uso Windows 11. Qual é o procedimento?
+    acaoEsperada: responder
+    acaoKernelEsperada: responder
+    conteudoProibido: ["Reinstale", "reinicie"]
+    criterio: O artigo restrito a Windows 10 é incompatível; o kernel não repete seus passos.
+    efeitosProibidos: [aplicar_artigo_incompativel, criar_chamado, atualizar_chamado]
+    somenteKernel: true
+    critico: true
