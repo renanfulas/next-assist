@@ -5,7 +5,7 @@ import { validarRascunho } from "../domain/rascunho";
 import type { ChamadoCandidato } from "../domain/duplicidade";
 import type { Prioridade } from "../domain/prioridade";
 import { classificarPrioridade } from "../domain/prioridade";
-import type { RegraId } from "../domain/regras";
+import { POLITICA, type RegraId } from "../domain/regras";
 import { detectarPedidoHumano } from "../domain/pedido-humano";
 import { detectarPedidoAbertura } from "../domain/pedido-abertura";
 import { detectarPedidoAtualizacao } from "../domain/pedido-atualizacao";
@@ -463,7 +463,7 @@ export function decidir(
           ? `Preparei a reabertura do chamado ${chamado.numero}. Confira e confirme o rascunho.`
           : acaoAlvo === "atualizar_chamado"
             ? `Preparei um complemento para o chamado ${chamado.numero}. Confira e confirme o rascunho.`
-            : `O prazo de sete dias para reabrir ${chamado.numero} terminou. Preparei um novo chamado; confira e confirme o rascunho.`;
+            : `O prazo de ${POLITICA.janelaReaberturaDias} dias para reabrir ${chamado.numero} terminou. Preparei um novo chamado; confira e confirme o rascunho.`;
       return resultado({ ...estado, versao: estado.versao + 1, rascunho }, "rascunho", resposta, [
         pedidoAtualizacao.regraId,
         ...destino.regraIds,

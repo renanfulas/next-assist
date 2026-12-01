@@ -1,7 +1,8 @@
 import type { Prioridade } from "./prioridade";
-import type { RegraId } from "./regras";
+import { POLITICA, type PrazoResposta, type RegraId } from "./regras";
 
-export const FUSO_ATENDIMENTO = "America/Sao_Paulo";
+export const FUSO_ATENDIMENTO = POLITICA.expediente.fuso;
+const { abreHora, fechaHora } = POLITICA.expediente;
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 const formatador = new Intl.DateTimeFormat("en-US", {
@@ -41,9 +42,15 @@ export function estaNoExpediente(instante: Date, calendario: CalendarioUtil): bo
     local.diaSemana !== "Sat" &&
     local.diaSemana !== "Sun" &&
     !calendario.feriados.includes(local.data) &&
-    local.minutoDia >= 8 * 60 &&
-    local.minutoDia < 18 * 60
+    local.minutoDia >= abreHora * 60 &&
+    local.minutoDia < fechaHora * 60
   );
+}
+
+/** Duração do prazo em milissegundos de expediente (ou corridos, para horas corridas). */
+function duracaoPrazo(prazo: PrazoResposta): number {
+  if (prazo.unidade === "dias_uteis") return prazo.quantidade * (fechaHora - abreHora) * HORA;
+  return prazo.quantidade * HORA;
 }
 
 export function calcularPrazo(
@@ -52,18 +59,14 @@ export function calcularPrazo(
   calendario: CalendarioUtil,
 ): Prazo {
   if (!Number.isFinite(inicio.getTime())) throw new Error("Instante inválido.");
-  if (prioridade === "critica") {
+  const prazo = POLITICA.prazoResposta[prioridade];
+  if (prazo.unidade === "horas_corridas") {
     return {
-      venceEm: new Date(inicio.getTime() + HORA),
-      regraIds: ["prioridade.critica", "prazo.plantao"],
+      venceEm: new Date(inicio.getTime() + duracaoPrazo(prazo)),
+      regraIds: [`prioridade.${prioridade}`, "prazo.plantao"],
     };
   }
-  const duracoes: Record<Exclude<Prioridade, "critica">, number> = {
-    alta: 4 * HORA,
-    media: 3 * 10 * HORA,
-    baixa: 5 * 10 * HORA,
-  };
-  let faltam = duracoes[prioridade];
+  let faltam = duracaoPrazo(prazo);
   let instante = inicio.getTime();
   const limite = instante + 366 * 24 * HORA;
   while (faltam > 0 && instante < limite) {

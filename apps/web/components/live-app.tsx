@@ -8,8 +8,11 @@ import { entrar, lerSessao, sair, type UsuarioSessao } from "@/components/live-c
 
 export function LiveApp({
   initialView = "atendimento",
+  limiteMensagens,
 }: {
   initialView?: "atendimento" | "perfil";
+  /** Vem da política do servidor; a interface só exibe. */
+  limiteMensagens: number;
 }) {
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(null);
   const [checando, setChecando] = useState(true);
@@ -70,7 +73,7 @@ export function LiveApp({
   if (!usuario)
     return (
       <>
-        <LoginDemo onLogin={fazerLogin} />
+        <LoginDemo onLogin={fazerLogin} limiteMensagens={limiteMensagens} />
         {erro && (
           <div className="app-global-error" role="alert">
             {erro}
@@ -98,6 +101,7 @@ export function LiveApp({
       )}
       <LiveChat
         usuario={usuario}
+        limiteMensagens={limiteMensagens}
         onLogout={() => void fazerLogout()}
         onSessionExpired={expirarSessao}
       />

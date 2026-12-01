@@ -1,4 +1,8 @@
 import type { ChatSnapshot, DraftView } from "@/components/chat-types";
+import { POLITICA } from "../server/domain/regras";
+
+// A prévia imita a projeção do servidor, que lê o limite da mesma política.
+const limite = POLITICA.limiteMensagensSessao;
 
 export type PreviewState =
   | "rascunho"
@@ -31,7 +35,7 @@ const rascunho: DraftView = {
 const base: ChatSnapshot = {
   conversaId: "conversa-bruno",
   funcionario: { nome: "Bruno Lima", email: "bruno.lima@nexo.com.br", iniciais: "BL" },
-  contagem: { usadas: 2, limite: 30 },
+  contagem: { usadas: 2, limite },
   assistenteOnline: true,
   rascunho,
   mensagens: [
@@ -146,7 +150,7 @@ export function fixtureDeChat(estado: PreviewState = "rascunho"): ChatSnapshot {
     };
   }
   if (estado === "vazio")
-    return { ...base, mensagens: [], rascunho: null, contagem: { usadas: 0, limite: 30 } };
+    return { ...base, mensagens: [], rascunho: null, contagem: { usadas: 0, limite } };
   if (estado === "carregando") return { ...base, mensagens: [], rascunho: null, carregando: true };
   if (estado === "erro")
     return {

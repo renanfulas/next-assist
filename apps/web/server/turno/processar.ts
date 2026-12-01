@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import { interpretar, VERSAO_PROMPT } from "../agent/interpretar";
 import { VERSAO_REGRAS } from "../domain/regras";
+import { FUSO_ATENDIMENTO } from "../domain/calendario";
 import { extrairDadosDaProposta } from "../domain/evidencia";
 import { avaliarSeguranca } from "../domain/seguranca";
 import { contrafactuaisPrioridade } from "../domain/contrafactuais";
@@ -498,7 +499,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
       estadoAnterior: anterior,
       entradaEfetiva: turno.entrada,
       agora: agora.toISOString(),
-      calendario: { fuso: "America/Sao_Paulo", feriados: [] },
+      calendario: { fuso: FUSO_ATENDIMENTO, feriados: [] },
       contextoUsado: {
         artigos,
         equipamentos,

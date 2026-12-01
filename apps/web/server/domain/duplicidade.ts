@@ -1,10 +1,12 @@
 import type { Chamado } from "@nexo/shared";
-import type { RegraId } from "./regras";
+import { POLITICA, type RegraId } from "./regras";
 
 export type ChamadoCandidato = Pick<
   Chamado,
   "numero" | "donoId" | "titulo" | "categoria" | "status" | "resolvidoEm"
 >;
+const JANELA_REABERTURA_MS = POLITICA.janelaReaberturaDias * 24 * 60 * 60_000;
+
 export type AvaliacaoDuplicidade =
   | { acao: "criar"; regraIds: RegraId[] }
   | { acao: "atualizar" | "reabrir"; numeroChamado: string; regraIds: RegraId[] }
@@ -34,7 +36,7 @@ function estaElegivel(chamado: ChamadoCandidato, agora: Date): boolean {
   if (!chamado.resolvidoEm) return false;
   const resolvido = new Date(chamado.resolvidoEm).getTime();
   const idade = agora.getTime() - resolvido;
-  return Number.isFinite(resolvido) && idade >= 0 && idade <= 7 * 24 * 60 * 60_000;
+  return Number.isFinite(resolvido) && idade >= 0 && idade <= JANELA_REABERTURA_MS;
 }
 
 function destino(chamado: ChamadoCandidato): AvaliacaoDuplicidade {
@@ -65,7 +67,7 @@ export function avaliarDuplicidade(contexto: ContextoDuplicidade): AvaliacaoDupl
     const resolvidoEm = new Date(chamado.resolvidoEm).getTime();
     return (
       Number.isFinite(resolvidoEm) &&
-      contexto.agora.getTime() - resolvidoEm > 7 * 24 * 60 * 60_000 &&
+      contexto.agora.getTime() - resolvidoEm > JANELA_REABERTURA_MS &&
       normalizar(chamado.titulo) === normalizar(contexto.titulo)
     );
   });

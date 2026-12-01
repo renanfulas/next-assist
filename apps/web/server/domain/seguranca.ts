@@ -1,5 +1,5 @@
 import type { ExtracaoProposta } from "./evidencia";
-import type { RegraId } from "./regras";
+import { POLITICA, type RegraId } from "./regras";
 
 export type EntradaSeguranca = {
   confiancaModelo: number;
@@ -69,7 +69,7 @@ export function avaliarBaixaConfianca(valor: number): {
 } {
   if (!Number.isFinite(valor) || valor < 0 || valor > 1)
     throw new Error("Indicador de segurança inválido.");
-  if (valor >= 0.5) return { transferir: false, regraIds: [], motivo: null };
+  if (valor >= POLITICA.limiarSeguranca) return { transferir: false, regraIds: [], motivo: null };
   return {
     transferir: true,
     regraIds: ["transferencia.baixa-confianca"],

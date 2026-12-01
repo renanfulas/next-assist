@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EntradaSchema, type Entrada } from "@nexo/shared";
 import { z } from "zod";
+import { POLITICA } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
 import { notificarConversa } from "./sinais";
@@ -39,8 +40,8 @@ export async function reservarTurno(
     }
     if (entrada.tipo === "mensagem") {
       const count = await client.query(
-        "UPDATE sessoes SET mensagens=mensagens+1 WHERE id=$1 AND usuario_id=$2 AND mensagens<30 RETURNING mensagens",
-        [sessaoId, usuario.id],
+        "UPDATE sessoes SET mensagens=mensagens+1 WHERE id=$1 AND usuario_id=$2 AND mensagens<$3 RETURNING mensagens",
+        [sessaoId, usuario.id, POLITICA.limiteMensagensSessao],
       );
       if (count.rowCount === 0) {
         await client.query("ROLLBACK");

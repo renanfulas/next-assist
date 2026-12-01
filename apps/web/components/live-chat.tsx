@@ -14,11 +14,12 @@ import {
 
 type Props = {
   usuario: UsuarioSessao;
+  limiteMensagens: number;
   onLogout: () => void;
   onSessionExpired: () => void;
 };
 
-function aguardando(usuario: UsuarioSessao): ChatSnapshot {
+function aguardando(usuario: UsuarioSessao, limiteMensagens: number): ChatSnapshot {
   return {
     conversaId: "carregando",
     funcionario: {
@@ -33,14 +34,16 @@ function aguardando(usuario: UsuarioSessao): ChatSnapshot {
     },
     mensagens: [],
     rascunho: null,
-    contagem: { usadas: 0, limite: 30 },
+    contagem: { usadas: 0, limite: limiteMensagens },
     assistenteOnline: true,
     carregando: true,
   };
 }
 
-export function LiveChat({ usuario, onLogout, onSessionExpired }: Props) {
-  const [snapshot, setSnapshot] = useState<ChatSnapshot>(() => aguardando(usuario));
+export function LiveChat({ usuario, limiteMensagens, onLogout, onSessionExpired }: Props) {
+  const [snapshot, setSnapshot] = useState<ChatSnapshot>(() =>
+    aguardando(usuario, limiteMensagens),
+  );
   const [tentativa, setTentativa] = useState(0);
   const [reconectando, setReconectando] = useState(false);
   const cursor = useRef(0);

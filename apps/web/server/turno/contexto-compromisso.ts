@@ -1,3 +1,5 @@
+import { FUSO_ATENDIMENTO } from "../domain/calendario";
+
 /** Extrai apenas horário explicitamente ligado a hoje ou amanhã na mensagem atual. */
 export function extrairCompromisso(texto: string, agora: Date): Date | null {
   if (!Number.isFinite(agora.getTime())) throw new Error("Instante inválido.");
@@ -17,7 +19,7 @@ export function extrairCompromisso(texto: string, agora: Date): Date | null {
   const minuto = Number(trecho[3] ?? 0);
   if (hora > 23 || minuto > 59) return null;
   const partes = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: FUSO_ATENDIMENTO,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

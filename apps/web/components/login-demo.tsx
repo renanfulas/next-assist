@@ -2,9 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 
-type Props = { onLogin: (email: string, senha: string) => Promise<void>; initialEmail?: string };
+type Props = {
+  onLogin: (email: string, senha: string) => Promise<void>;
+  limiteMensagens: number;
+  initialEmail?: string;
+};
 
-export function LoginDemo({ onLogin, initialEmail = "bruno@nexo.local" }: Props) {
+export function LoginDemo({ onLogin, limiteMensagens, initialEmail = "bruno@nexo.local" }: Props) {
   const [email, setEmail] = useState(initialEmail);
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -58,7 +62,7 @@ export function LoginDemo({ onLogin, initialEmail = "bruno@nexo.local" }: Props)
         </div>
         <div className="login-metrics">
           <div>
-            <strong>30</strong>
+            <strong>{limiteMensagens}</strong>
             <span>mensagens por sessão</span>
           </div>
           <div>

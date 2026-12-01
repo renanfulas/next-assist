@@ -1,4 +1,4 @@
-import { calcularPrazo, type CalendarioUtil } from "./calendario";
+import { calcularPrazo, FUSO_ATENDIMENTO, type CalendarioUtil } from "./calendario";
 import { classificarPrioridade, type Impacto, type Urgencia } from "./prioridade";
 import { descreverRegra } from "./regras";
 
@@ -12,7 +12,7 @@ export type ContextoContrafactual = {
 export type Contrafactual = { se: string; entao: string };
 
 const horarioLocal = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: "America/Sao_Paulo",
+  timeZone: FUSO_ATENDIMENTO,
   dateStyle: "short",
   timeStyle: "short",
 });

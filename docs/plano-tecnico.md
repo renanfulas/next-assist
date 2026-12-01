@@ -332,8 +332,12 @@ Adiar presença/digitando, publicação e acabamento secundário, nessa ordem. P
 - Tokens e custo estimado por turno no painel de decisão; média por conversa no `pnpm eval` e no README.
 
 ### Entrevista ao vivo
-- Matriz de prioridade, prazos, limiar de confiança, orçamento de perguntas e horário útil num único
-  arquivo `server/domain/regras.ts`. Mudanças como "Alta passa a 2 horas" são uma linha e um teste.
+- Prazos por prioridade, horário útil e fuso, limiar de segurança, limite de mensagens por sessão
+  e janela de reabertura ficam no objeto `POLITICA` de `server/domain/regras.ts`. Calendário,
+  segurança, duplicidade, fila e interface leem dele, e o texto de cada regra é montado com os
+  mesmos números. "Alta passa a 2 horas" é trocar `prazoResposta.alta.quantidade` e o teste dela
+  (`politica.test.ts`). A matriz impacto × urgência fica em `server/domain/prioridade.ts`; o
+  orçamento de três perguntas ainda não é um número configurável.
 
 ### README (checklist do PRD)
 Como rodar · visão geral da arquitetura (diagrama do turno) · como o agent decide · como a qualidade

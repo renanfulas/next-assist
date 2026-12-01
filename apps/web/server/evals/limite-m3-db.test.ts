@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { Entrada, EstadoConversa } from "@nexo/shared";
+import { POLITICA } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
 import { reservarTurno } from "../turno/fila";
@@ -44,7 +45,7 @@ describe.skipIf(!process.env.WEB_DATABASE_URL)("limite de mensagens no PostgreSQ
     await db.query("DELETE FROM usuarios WHERE id=$1", [usuarioId]);
   });
 
-  it("conta somente texto digitado, deduplica o cliente e aceita controles após 30", async () => {
+  it("conta somente texto digitado, deduplica o cliente e aceita controles após o limite", async () => {
     const db = getWebPool();
     await db.query(
       "INSERT INTO usuarios(id,nome,email,area,papel) VALUES($1,$2,$3,$4,'funcionario')",
@@ -56,8 +57,8 @@ describe.skipIf(!process.env.WEB_DATABASE_URL)("limite de mensagens no PostgreSQ
       estado,
     ]);
     await db.query(
-      "INSERT INTO sessoes(id,usuario_id,criada_em,expira_em,mensagens) VALUES($1,$2,now(),now()+interval '8 hours',29)",
-      [sessaoId, usuarioId],
+      "INSERT INTO sessoes(id,usuario_id,criada_em,expira_em,mensagens) VALUES($1,$2,now(),now()+interval '8 hours',$3)",
+      [sessaoId, usuarioId, POLITICA.limiteMensagensSessao - 1],
     );
 
     const opcao: Entrada = {
@@ -92,7 +93,9 @@ describe.skipIf(!process.env.WEB_DATABASE_URL)("limite de mensagens no PostgreSQ
     );
 
     const contagem = await db.query("SELECT mensagens FROM sessoes WHERE id=$1", [sessaoId]);
-    expect(z.number().int().parse(contagem.rows[0]?.mensagens)).toBe(30);
+    expect(z.number().int().parse(contagem.rows[0]?.mensagens)).toBe(
+      POLITICA.limiteMensagensSessao,
+    );
     const turnos = await db.query(
       "SELECT COUNT(*)::int AS total FROM turnos WHERE conversa_id=$1",
       [conversaId],

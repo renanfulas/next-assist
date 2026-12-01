@@ -1,4 +1,4 @@
-import { calcularPrazo, type CalendarioUtil } from "./calendario";
+import { calcularPrazo, FUSO_ATENDIMENTO, type CalendarioUtil } from "./calendario";
 import type { Prioridade } from "./prioridade";
 import type { RegraId } from "./regras";
 import type { Chamado } from "@nexo/shared";
@@ -28,7 +28,7 @@ type ChamadoComPrazo = Pick<
 >;
 
 const formatador = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: "America/Sao_Paulo",
+  timeZone: FUSO_ATENDIMENTO,
   dateStyle: "short",
   timeStyle: "short",
 });

@@ -25,7 +25,13 @@ const usuarioPrevia: UsuarioSessao = {
   nivel: "N2",
 };
 
-export function ConsoleApp({ modoPrevia = false }: { modoPrevia?: boolean }) {
+export function ConsoleApp({
+  modoPrevia = false,
+  limiteMensagens,
+}: {
+  modoPrevia?: boolean;
+  limiteMensagens: number;
+}) {
   const [usuario, setUsuario] = useState<UsuarioSessao | null>(modoPrevia ? usuarioPrevia : null);
   const [checando, setChecando] = useState(!modoPrevia);
   const [lista, setLista] = useState<ConsoleItem[]>(modoPrevia ? listaExemplo : []);
@@ -197,7 +203,11 @@ export function ConsoleApp({ modoPrevia = false }: { modoPrevia?: boolean }) {
   if (!usuario)
     return (
       <>
-        <LoginDemo onLogin={fazerLogin} initialEmail="rafael@nexo.local" />
+        <LoginDemo
+          onLogin={fazerLogin}
+          limiteMensagens={limiteMensagens}
+          initialEmail="rafael@nexo.local"
+        />
         {erro && (
           <div className="app-global-error" role="alert">
             {erro}

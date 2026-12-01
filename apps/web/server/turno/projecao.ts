@@ -14,9 +14,9 @@ import type {
   TicketSummaryView,
   TicketDetailView,
 } from "../../components/chat-types";
-import { calcularPrazo } from "../domain/calendario";
+import { calcularPrazo, FUSO_ATENDIMENTO } from "../domain/calendario";
 import { validarRascunho } from "../domain/rascunho";
-import { descreverRegra, REGRAS, type RegraId } from "../domain/regras";
+import { descreverRegra, POLITICA, REGRAS, type RegraId } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
 import { opcoesDeAfetados } from "../kernel/opcoes-rapidas";
@@ -54,7 +54,7 @@ const MetaConversaSchema = z.object({
 
 function dataLocal(valor: string): string {
   return new Date(valor).toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: FUSO_ATENDIMENTO,
     dateStyle: "short",
     timeStyle: "short",
   });
@@ -391,7 +391,7 @@ export async function snapshotDoDono(
       prioridade: campos.prioridade ?? "A esclarecer",
       afetados: campos.afetados ?? "A esclarecer",
       prazoResposta: prazo
-        ? prazo.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })
+        ? prazo.toLocaleString("pt-BR", { timeZone: FUSO_ATENDIMENTO })
         : "A calcular",
       estado: estadoEnvio,
       confirmavel,
@@ -418,7 +418,10 @@ export async function snapshotDoDono(
     },
     mensagens,
     rascunho,
-    contagem: { usadas: usadas.success ? usadas.data.mensagens : 0, limite: 30 },
+    contagem: {
+      usadas: usadas.success ? usadas.data.mensagens : 0,
+      limite: POLITICA.limiteMensagensSessao,
+    },
     assistenteOnline: estado.estado === "agent",
     progressoAtual: [...progressoPorEtapa.values()],
     proximoCursor: cursor,

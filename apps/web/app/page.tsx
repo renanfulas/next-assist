@@ -1,6 +1,7 @@
 import { DemoChat } from "@/components/demo-chat";
 import { LiveApp } from "@/components/live-app";
 import type { PreviewState } from "@/components/chat-fixtures";
+import { POLITICA } from "@/server/domain/regras";
 
 const estados = new Set<PreviewState>([
   "rascunho",
@@ -30,5 +31,5 @@ export default async function Home({
         }
       />
     );
-  return <LiveApp />;
+  return <LiveApp limiteMensagens={POLITICA.limiteMensagensSessao} />;
 }

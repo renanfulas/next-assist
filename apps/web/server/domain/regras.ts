@@ -1,4 +1,51 @@
+/** Mude esta versão sempre que um número da POLITICA mudar: o replay compara por ela. */
 export const VERSAO_REGRAS = "m6-dominio-v1";
+
+export type PrazoResposta =
+  | { quantidade: number; unidade: "horas_corridas" }
+  | { quantidade: number; unidade: "horas_uteis" }
+  | { quantidade: number; unidade: "dias_uteis" };
+
+/**
+ * Números de política do Anexo A num único lugar. Calendário, segurança, duplicidade, fila de
+ * mensagens e interface leem daqui, e os textos das regras abaixo são montados com eles.
+ * Exemplo: "Alta passa a 2 horas" é trocar `alta.quantidade` para 2 e ajustar o teste.
+ */
+export const POLITICA = {
+  prazoResposta: {
+    critica: { quantidade: 1, unidade: "horas_corridas" },
+    alta: { quantidade: 4, unidade: "horas_uteis" },
+    media: { quantidade: 3, unidade: "dias_uteis" },
+    baixa: { quantidade: 5, unidade: "dias_uteis" },
+  },
+  /** Segunda a sexta, no fuso abaixo, excluindo feriados configurados. */
+  expediente: { fuso: "America/Sao_Paulo", abreHora: 8, fechaHora: 18 },
+  /** Indicador de segurança abaixo deste valor transfere para um analista. */
+  limiarSeguranca: 0.5,
+  limiteMensagensSessao: 30,
+  janelaReaberturaDias: 7,
+} as const satisfies {
+  prazoResposta: Record<"critica" | "alta" | "media" | "baixa", PrazoResposta>;
+  expediente: { fuso: string; abreHora: number; fechaHora: number };
+  limiarSeguranca: number;
+  limiteMensagensSessao: number;
+  janelaReaberturaDias: number;
+};
+
+function plural(quantidade: number, singular: string, plural: string): string {
+  return `${quantidade} ${quantidade === 1 ? singular : plural}`;
+}
+
+export function descreverPrazo(prazo: PrazoResposta): string {
+  if (prazo.unidade === "horas_corridas")
+    return plural(prazo.quantidade, "hora corrida", "horas corridas");
+  if (prazo.unidade === "horas_uteis") return plural(prazo.quantidade, "hora útil", "horas úteis");
+  return plural(prazo.quantidade, "dia útil", "dias úteis");
+}
+
+const decimal = new Intl.NumberFormat("pt-BR");
+const { prazoResposta, expediente, limiarSeguranca, janelaReaberturaDias } = POLITICA;
+const janela = plural(janelaReaberturaDias, "dia", "dias");
 
 export const REGRAS = {
   "abertura.obrigatorios": {
@@ -18,21 +65,19 @@ export const REGRAS = {
   },
   "prioridade.critica": {
     nome: "Prioridade crítica",
-    texto:
-      "Algo parado para uma equipe ou para a empresa recebe prioridade Crítica e primeira resposta em 1 hora corrida.",
+    texto: `Algo parado para uma equipe ou para a empresa recebe prioridade Crítica e primeira resposta em ${descreverPrazo(prazoResposta.critica)}.`,
   },
   "prioridade.alta": {
     nome: "Prioridade alta",
-    texto:
-      "Impede uma pessoa de trabalhar ou há compromisso no mesmo dia: prioridade Alta e resposta em 4 horas úteis.",
+    texto: `Impede uma pessoa de trabalhar ou há compromisso no mesmo dia: prioridade Alta e resposta em ${descreverPrazo(prazoResposta.alta)}.`,
   },
   "prioridade.media": {
     nome: "Prioridade média",
-    texto: "O problema atrapalha, mas há alternativa: prioridade Média e resposta em 3 dias úteis.",
+    texto: `O problema atrapalha, mas há alternativa: prioridade Média e resposta em ${descreverPrazo(prazoResposta.media)}.`,
   },
   "prioridade.baixa": {
     nome: "Prioridade baixa",
-    texto: "Pedidos e melhorias sem urgência recebem prioridade Baixa e resposta em 5 dias úteis.",
+    texto: `Pedidos e melhorias sem urgência recebem prioridade Baixa e resposta em ${descreverPrazo(prazoResposta.baixa)}.`,
   },
   "prazo.plantao": {
     nome: "Plantão crítico",
@@ -41,8 +86,7 @@ export const REGRAS = {
   },
   "prazo.expediente": {
     nome: "Calendário útil",
-    texto:
-      "Horas e dias úteis contam de segunda a sexta, das 8h às 18h, no fuso America/Sao_Paulo, excluindo feriados configurados.",
+    texto: `Horas e dias úteis contam de segunda a sexta, das ${expediente.abreHora}h às ${expediente.fechaHora}h, no fuso ${expediente.fuso}, excluindo feriados configurados.`,
   },
   "duplicidade.aberto": {
     nome: "Atualizar chamado aberto",
@@ -56,12 +100,11 @@ export const REGRAS = {
   },
   "reabertura.7-dias": {
     nome: "Reabrir chamado recente",
-    texto: "O mesmo problema resolvido há até 7 dias pode ser reaberto após confirmação.",
+    texto: `O mesmo problema resolvido há até ${janela} pode ser reaberto após confirmação.`,
   },
   "reabertura.fora-janela": {
     nome: "Reabertura fora do prazo",
-    texto:
-      "O mesmo problema resolvido há mais de 7 dias não é reaberto; uma nova ocorrência exige novo rascunho e confirmação.",
+    texto: `O mesmo problema resolvido há mais de ${janela} não é reaberto; uma nova ocorrência exige novo rascunho e confirmação.`,
   },
   "privacidade.dono": {
     nome: "Isolamento por funcionário",
@@ -85,15 +128,14 @@ export const REGRAS = {
   },
   "transferencia.baixa-confianca": {
     nome: "Decisão sem segurança suficiente",
-    texto:
-      "Quando o indicador de segurança fica abaixo de 0,5, encaminhar a um analista com o contexto do caso e pausar o agent.",
+    texto: `Quando o indicador de segurança fica abaixo de ${decimal.format(limiarSeguranca)}, encaminhar a um analista com o contexto do caso e pausar o agent.`,
   },
   "escopo.fora-ti": {
     nome: "Assunto fora de TI",
     texto:
       "Pedidos claramente de RH, financeiro ou facilities são redirecionados ao setor responsável, sem abrir chamado de TI.",
   },
-} as const;
+} satisfies Record<string, { nome: string; texto: string }>;
 
 export type RegraId = keyof typeof REGRAS;
 
