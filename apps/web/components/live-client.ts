@@ -13,7 +13,7 @@ const UsuarioSchema = z.object({
 
 const MensagemSchema = z.object({
   id: z.string().min(1),
-  autor: z.enum(["funcionario", "assistente"]),
+  autor: z.enum(["funcionario", "assistente", "analista", "sistema"]),
   texto: z.string(),
   clienteId: z.string().optional(),
   progresso: z.array(z.string()).optional(),
@@ -116,8 +116,8 @@ function erroDaResposta(response: Response, body: unknown): HttpError {
   return new HttpError(parsed.success ? parsed.data.erro.mensagem : `Serviço indisponível (${response.status}).`, response.status);
 }
 
-export async function lerSessao(): Promise<UsuarioSessao | null> {
-  const response = await fetch("/api/sessao", { cache: "no-store", credentials: "same-origin" });
+export async function lerSessao(papel?: "funcionario" | "analista"): Promise<UsuarioSessao | null> {
+  const response = await fetch(`/api/sessao${papel ? `?papel=${papel}` : ""}`, { cache: "no-store", credentials: "same-origin" });
   if (response.status === 401) return null;
   const body = await lerJson(response);
   if (!response.ok) throw erroDaResposta(response, body);
@@ -131,8 +131,8 @@ export async function entrar(email: string, senha: string): Promise<UsuarioSessa
   return SessaoResponseSchema.parse(body).usuario;
 }
 
-export async function sair(): Promise<void> {
-  const response = await fetch("/api/sessao", { method: "DELETE", credentials: "same-origin" });
+export async function sair(papel?: "funcionario" | "analista"): Promise<void> {
+  const response = await fetch(`/api/sessao${papel ? `?papel=${papel}` : ""}`, { method: "DELETE", credentials: "same-origin" });
   const body = await lerJson(response);
   if (!response.ok) throw erroDaResposta(response, body);
   LogoutResponseSchema.parse(body);

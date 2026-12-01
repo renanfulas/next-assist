@@ -4,7 +4,7 @@ export type ChatEntry = Entrada;
 
 export type ChatMessage = {
   id: string;
-  autor: "funcionario" | "assistente";
+  autor: "funcionario" | "assistente" | "analista" | "sistema";
   texto: string;
   clienteId?: string | undefined;
   progresso?: string[] | undefined;
