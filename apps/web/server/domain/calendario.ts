@@ -39,11 +39,20 @@ export function estaNoExpediente(instante: Date, calendario: CalendarioUtil): bo
   if (!Number.isFinite(instante.getTime())) throw new Error("Instante inválido.");
   const local = partesLocais(instante);
   return (
-    local.diaSemana !== "Sat" &&
-    local.diaSemana !== "Sun" &&
-    !calendario.feriados.includes(local.data) &&
+    ehDiaUtil(local, calendario) &&
     local.minutoDia >= abreHora * 60 &&
     local.minutoDia < fechaHora * 60
+  );
+}
+
+function ehDiaUtil(
+  local: { data: string; diaSemana: string },
+  calendario: CalendarioUtil,
+): boolean {
+  return (
+    local.diaSemana !== "Sat" &&
+    local.diaSemana !== "Sun" &&
+    !calendario.feriados.includes(local.data)
   );
 }
 
@@ -69,17 +78,26 @@ export function calcularPrazo(
   let faltam = duracaoPrazo(prazo);
   let instante = inicio.getTime();
   const limite = instante + 366 * 24 * HORA;
-  while (faltam > 0 && instante < limite) {
-    const proximoMinuto = (Math.floor(instante / MINUTO) + 1) * MINUTO;
-    if (estaNoExpediente(new Date(instante), calendario)) {
-      const usado = Math.min(faltam, proximoMinuto - instante);
+  // Avança por blocos: consome o expediente até o fechamento e salta direto para a próxima
+  // abertura. Fim de semana e feriado caem no salto seguinte, um dia por vez.
+  while (faltam > 0) {
+    if (instante >= limite) {
+      throw new Error("Calendário sem expediente suficiente para calcular o prazo.");
+    }
+    const local = partesLocais(new Date(instante));
+    const inicioDoMinuto = instante - (instante % MINUTO);
+    const diaUtil = ehDiaUtil(local, calendario);
+    if (diaUtil && local.minutoDia >= abreHora * 60 && local.minutoDia < fechaHora * 60) {
+      const fechamento = inicioDoMinuto + (fechaHora * 60 - local.minutoDia) * MINUTO;
+      const usado = Math.min(faltam, fechamento - instante);
       faltam -= usado;
       instante += usado;
+    } else if (diaUtil && local.minutoDia < abreHora * 60) {
+      instante = inicioDoMinuto + (abreHora * 60 - local.minutoDia) * MINUTO;
     } else {
-      instante = proximoMinuto;
+      instante = inicioDoMinuto + (24 * 60 - local.minutoDia + abreHora * 60) * MINUTO;
     }
   }
-  if (faltam > 0) throw new Error("Calendário sem expediente suficiente para calcular o prazo.");
   return {
     venceEm: new Date(instante),
     regraIds: [`prioridade.${prioridade}`, "prazo.expediente"],
