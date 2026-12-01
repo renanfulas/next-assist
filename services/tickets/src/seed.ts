@@ -1,5 +1,37 @@
 import type { Pool } from "pg";
 
+async function seedResolvidoCarla(
+  pool: Pool,
+  preferred: string,
+  fallback: string,
+  titulo: string,
+  descricao: string,
+  diasResolvido: number,
+): Promise<void> {
+  const existing = await pool.query<{ numero: string; dono_id: string; titulo: string }>(
+    "SELECT numero,dono_id,titulo FROM chamados WHERE numero IN ($1,$2)",
+    [preferred, fallback],
+  );
+  const seeded = existing.rows.find((row) => row.dono_id === "carla" && row.titulo === titulo);
+  const numero = seeded?.numero ?? [preferred, fallback].find((candidate) => !existing.rows.some((row) => row.numero === candidate));
+  if (!numero) throw new Error(`Números reservados para o seed de Carla (${preferred}, ${fallback}) estão ocupados.`);
+  const result = await pool.query(
+    `INSERT INTO chamados
+      (numero,tipo,dono_id,titulo,descricao,categoria,prioridade,afetados,status,aberto_em,atualizado_em,resolvido_em,prazo_resposta_em)
+     VALUES
+      ($1,'INC','carla',$2,$3,'Software','media','pessoa','resolvido',
+       now() - (($4::int + 5) * interval '1 day'),
+       now() - ($4::int * interval '1 day'),
+       now() - ($4::int * interval '1 day'),NULL)
+     ON CONFLICT(numero) DO UPDATE SET
+       atualizado_em=EXCLUDED.atualizado_em,
+       resolvido_em=EXCLUDED.resolvido_em
+     WHERE chamados.dono_id='carla' AND chamados.titulo=EXCLUDED.titulo AND chamados.status='resolvido'`,
+    [numero, titulo, descricao, diasResolvido],
+  );
+  if (result.rowCount !== 1 && !seeded) throw new Error(`Seed de Carla não pôde reservar ${numero}.`);
+}
+
 // O seed é reancorado a cada execução. Bruno começa sem incidente de VPN aberto.
 // O prazo original de Ana fica no passado mesmo após nova atualização do chamado.
 export async function seedChamados(pool: Pool): Promise<void> {
@@ -60,5 +92,7 @@ export async function seedChamados(pool: Pool): Promise<void> {
     [numeroAna],
   );
   if (anaSeed.rowCount !== 3) throw new Error("Seed de Ana encontrou número pertencente a outro dono.");
+  await seedResolvidoCarla(pool, "INC-40301", "INC-50301", "Erro no SAP voltou após atualização", "Erro no SAP ao acessar relatório financeiro.", 4);
+  await seedResolvidoCarla(pool, "INC-40302", "INC-50302", "Erro antigo no SAP", "Erro no SAP resolvido há mais de sete dias.", 9);
   await pool.query("SELECT setval('chamados_numero_seq', GREATEST((SELECT last_value FROM chamados_numero_seq), 20311), true)");
 }

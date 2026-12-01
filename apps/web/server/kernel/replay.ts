@@ -7,6 +7,11 @@ const ContextoReplaySchema = z.object({
   operacaoId: z.uuid(),
   prioridade: z.enum(["critica", "alta", "media", "baixa"]).nullable(),
   camposPropostos: z.record(z.string(), z.unknown()).nullable(),
+  respostaArtigo: z.object({ artigoId: z.string(), texto: z.string() }).nullable().optional(),
+  statusPendente: z.boolean().optional(),
+  indicadorSeguranca: z.number().min(0).max(1).nullable().optional(),
+  compromissoEm: z.string().datetime().nullable().optional(),
+  prazoPrevistoEm: z.string().datetime().nullable().optional(),
   estadoResultante: EstadoConversaSchema,
 });
 const CandidatoSchema = z.object({ numero: z.string(), donoId: z.string(), titulo: z.string(), categoria: z.string(), status: z.string(), resolvidoEm: z.string().nullable() });
@@ -45,6 +50,11 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
     consultaAtual: registro.contextoUsado.consultaOrigem === "atual",
     ...(proposta.data ? { proposta: proposta.data } : {}),
     ...(contexto.data.camposPropostos ? { camposPropostos: contexto.data.camposPropostos } : {}),
+    ...(contexto.data.respostaArtigo ? { respostaArtigo: contexto.data.respostaArtigo } : {}),
+    ...(contexto.data.statusPendente ? { statusPendente: true } : {}),
+    ...(contexto.data.indicadorSeguranca !== null && contexto.data.indicadorSeguranca !== undefined ? { indicadorSeguranca: contexto.data.indicadorSeguranca } : {}),
+    ...(contexto.data.compromissoEm ? { compromissoEm: new Date(contexto.data.compromissoEm) } : {}),
+    ...(contexto.data.prazoPrevistoEm ? { prazoPrevistoEm: new Date(contexto.data.prazoPrevistoEm) } : {}),
   };
   const decisao = decidir(registro.estadoAnterior, registro.entradaEfetiva, parametros);
   const numeroChamado = decisao.acao === "transferir" ? transferencia.data?.numeroChamado : null;

@@ -112,6 +112,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .draft-status-erro i { background: #d84051; }
 .draft-content h2 { margin: 8px 0 5px; font-size: 17px; line-height: 1.3; letter-spacing: -.2px; }
 .draft-description { margin: 0; color: #465469; font-size: 13px; line-height: 1.5; }
+.draft-target { display: grid; gap: 4px; margin-top: 12px; border-left: 3px solid #0877e8; border-radius: 0 7px 7px 0; padding: 8px 11px; background: #f1f7fe; color: #31577e; font-size: 12px; line-height: 1.45; }
+.draft-target strong { color: #075cb7; }.draft-target span { color: #526d88; }
 .draft-facts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; border-top: 1px solid #e5e9ee; margin-top: 13px; padding-top: 11px; }
 .draft-facts span, .draft-facts strong { display: block; font-size: 12px; }
 .draft-facts span { color: #68768b; margin-bottom: 4px; }
@@ -196,6 +198,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .ticket-detail > .ticket-explanation { margin-top: 11px; color: #405169; font-size: 12px; }
 .ticket-detail > .ticket-n2-inline { width: fit-content; margin-top: 10px; border-radius: 6px; background: #edf5ff; padding: 5px 8px; color: #095bba; font-weight: 600; }
 .ticket-detail > .ticket-forecast { margin-top: 10px; color: #405169; }
+.ticket-next-actions { margin-top: 15px; border-top: 1px solid #e6e9ed; padding-top: 12px; }.ticket-next-actions p { margin: 0 0 10px; color: #596b80; font-size: 12px; line-height: 1.5; }.ticket-next-actions div { display: flex; flex-wrap: wrap; gap: 8px; }.ticket-next-actions button { border: 1px solid #cfe0f1; border-radius: 7px; padding: 7px 10px; background: #fff; color: #0866bf; font-size: 12px; font-weight: 600; }.ticket-next-actions button:hover:not(:disabled) { background: #f1f8ff; border-color: #87bcec; }
 .ticket-forecast strong { color: #1d4f87; }
 .transfer-notice { width: 100%; border: 1px solid #d5e6f8; border-left: 4px solid #0874d9; border-radius: 9px; background: #f4f9ff; padding: 13px 16px; color: #244b75; font-size: 13px; }
 .transfer-notice p { margin: 6px 0 0; line-height: 1.45; }

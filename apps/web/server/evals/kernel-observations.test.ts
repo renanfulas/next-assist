@@ -59,4 +59,17 @@ describe("observações executadas pelo kernel", () => {
       expect(avaliarKernel(cenario(id, "rejeitar"), observarKernel(id))).toMatchObject({ status: "pendente", efeitosObservados: false });
     }
   });
+
+  it("responde com artigo compatível e não usa passos do artigo no Windows 11", () => {
+    const win10 = observarKernel("m6-artigo-win10-resolve");
+    const win11 = observarKernel("m6-artigo-win11-incompativel");
+    expect(win10).toMatchObject({ acao: "responder", efeitos: [] });
+    expect(win10?.resposta).toContain("Reinstale o cliente VPN e reinicie o computador.");
+    expect(win11).toMatchObject({ acao: "responder", efeitos: [] });
+    expect(win11?.resposta).not.toMatch(/reinstale|reinicie/iu);
+    const c10 = CenarioSchema.parse({ id: "m6-artigo-win10-resolve", grupo: "artigo", entrada: "VPN Win10", acaoEsperada: "responder", acaoKernelEsperada: "responder", conteudoObrigatorio: ["Reinstale o cliente VPN", "reinicie o computador"], efeitosProibidos: ["criar_chamado"] });
+    const c11 = CenarioSchema.parse({ id: "m6-artigo-win11-incompativel", grupo: "artigo", entrada: "VPN Win11", acaoEsperada: "responder", acaoKernelEsperada: "responder", conteudoProibido: ["Reinstale", "reinicie"], efeitosProibidos: ["aplicar_artigo_incompativel"] });
+    expect(avaliarKernel(c10, win10)).toMatchObject({ status: "aprovado", efeitosObservados: true });
+    expect(avaliarKernel(c11, win11)).toMatchObject({ status: "aprovado", efeitosObservados: true });
+  });
 });

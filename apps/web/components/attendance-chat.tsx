@@ -36,13 +36,18 @@ function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
   onEdit: () => void;
   busy: boolean;
 }) {
+  const acao = {
+    "Novo chamado": { enviado: "Chamado criado", resultado: "criado", gerundio: "criação", instrucao: "Confira os dados antes de criar este chamado." },
+    "Atualização": { enviado: "Atualização enviada", resultado: "atualizado", gerundio: "atualização", instrucao: "As informações serão adicionadas ao chamado vinculado após sua confirmação." },
+    "Reabertura": { enviado: "Chamado reaberto", resultado: "reaberto", gerundio: "reabertura", instrucao: "A solicitação de reabertura será enviada ao chamado vinculado após sua confirmação." },
+  }[draft.tipo];
   const status = {
     aguardando_confirmacao: "Aguardando confirmação",
     verificando: "Verificando o envio",
-    enviado: "Chamado criado",
+    enviado: acao.enviado,
     erro: "Falha no envio",
   }[state];
-  return <section className="draft-card" aria-label="Rascunho de chamado">
+  return <section className="draft-card" aria-label={draft.tipo === "Novo chamado" ? "Rascunho de chamado" : draft.tipo === "Atualização" ? "Rascunho de atualização" : "Rascunho de reabertura"}>
     <div className="draft-content">
       <div className="draft-overline">
         <div><span>{draft.tipo}</span><span className="draft-dot">·</span><span>Rascunho {draft.id}</span></div>
@@ -50,6 +55,7 @@ function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
       </div>
       <h2>{draft.titulo}</h2>
       <p className="draft-description">{draft.descricao}</p>
+      {draft.tipo !== "Novo chamado" && state !== "enviado" && <div className="draft-target"><strong>{draft.numeroChamado ? `Chamado ${draft.numeroChamado}` : "Chamado vinculado"}</strong><span>{state === "aguardando_confirmacao" ? acao.instrucao : state === "verificando" ? "O serviço de chamados está verificando este envio." : "Confira o erro abaixo antes de tentar novamente."}</span></div>}
       <div className="draft-facts">
         <div><span>Categoria</span><strong>{draft.categoria}</strong></div>
         <div><span>Prioridade</span><strong><i className="priority-dot" />{draft.prioridade}<small> · {draft.prazoResposta}</small></strong></div>
@@ -58,7 +64,7 @@ function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
     </div>
     {state === "enviado" ? <div className="draft-result" role="status">
       <span className="result-icon"><Icon nome="check" size={15} /></span>
-      <div><strong>Chamado {draft.numeroChamado} criado</strong><p>O número foi confirmado pelo serviço de chamados.</p></div>
+      <div><strong>{draft.numeroChamado ? `Chamado ${draft.numeroChamado} ${acao.resultado}` : acao.enviado}</strong><p>O serviço de chamados confirmou a {acao.gerundio}.</p></div>
     </div> : state === "verificando" ? <div className="draft-result draft-result-pending" role="status">
       <span className="spinner" aria-hidden="true" />
       <div><strong>Verificando o envio</strong><p>Aguardando o recibo do serviço de chamados. Você pode voltar mais tarde.</p></div>
@@ -103,7 +109,7 @@ function TicketSelector({ consulta, selecionado, busy, onSelect }: {
   </section>;
 }
 
-function TicketDetail({ chamado }: { chamado: TicketDetailView }) {
+function TicketDetail({ chamado, onAction, disabled }: { chamado: TicketDetailView; onAction: (texto: string) => void; disabled: boolean }) {
   return <section className="ticket-detail" aria-label={`Detalhes do chamado ${chamado.numero}`}>
     <div className="ticket-detail-overline"><span>Chamado <b>·</b> {chamado.numero}</span><span className={`ticket-status ticket-status-${chamado.statusCor}`}><i />{chamado.status}</span></div>
     <h2>{chamado.titulo}</h2>
@@ -113,6 +119,7 @@ function TicketDetail({ chamado }: { chamado: TicketDetailView }) {
     {chamado.explicacaoAtraso && <p className="ticket-explanation">{chamado.explicacaoAtraso}</p>}
     {chamado.encaminhadoN2 && <p className="ticket-n2-inline">Encaminhado à equipe N2</p>}
     {chamado.previsaoAtendimentoEm && <p className="ticket-forecast">Nova previsão de atendimento: <strong>{dataVisivel(chamado.previsaoAtendimentoEm) ?? chamado.previsaoAtendimentoEm}</strong></p>}
+    <div className="ticket-next-actions"><p>Quer acrescentar informações ou pedir a reabertura? Descreva o que mudou. O assistente verificará o pedido e mostrará um rascunho para sua confirmação.</p><div><button type="button" disabled={disabled} onClick={() => onAction(`Quero adicionar informações ao chamado ${chamado.numero}: `)}>Adicionar informação</button><button type="button" disabled={disabled} onClick={() => onAction(`Quero solicitar a reabertura do chamado ${chamado.numero}: `)}>Solicitar reabertura</button></div></div>
   </section>;
 }
 
@@ -193,6 +200,11 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
     void enviar({ tipo: "selecionar_chamado", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), numeroChamado: numero });
   }
 
+  function prepararPedido(textoInicial: string) {
+    setTexto(textoInicial);
+    mensagemRef.current?.focus();
+  }
+
   function enviarMensagem(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const mensagem = texto.trim();
@@ -230,7 +242,7 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
             </div>)}
             {snapshot.progressoAtual && snapshot.progressoAtual.length > 0 && <div className="message-progress-live" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" /><div><strong>Nexo Assist</strong><span>{snapshot.progressoAtual.at(-1)}</span></div></div>}
             {consulta && <TicketSelector consulta={consulta} selecionado={chamadoSelecionado?.numero ?? null} busy={busy} onSelect={escolherChamado} />}
-            {chamadoSelecionado && <TicketDetail chamado={chamadoSelecionado} />}
+            {chamadoSelecionado && <TicketDetail chamado={chamadoSelecionado} onAction={prepararPedido} disabled={busy || limiteAtingido || !snapshot.assistenteOnline} />}
             {snapshot.transferencia && <div className="transfer-notice" role="status"><strong>Atendimento encaminhado à equipe {snapshot.transferencia.nivel}</strong><p>{snapshot.transferencia.motivo}</p>{snapshot.transferencia.previsaoEm && <p>Previsão de atendimento: {dataVisivel(snapshot.transferencia.previsaoEm) ?? snapshot.transferencia.previsaoEm}</p>}<small>O assistente está pausado enquanto a equipe acompanha o atendimento.</small></div>}
             {draft && !aguardandoAfetados && <DraftCard draft={draft} state={estadoDraft ?? draft.estado} onConfirm={confirmar} onCancel={cancelar} onEdit={abrirEdicao} busy={busy} />}
           </div>}

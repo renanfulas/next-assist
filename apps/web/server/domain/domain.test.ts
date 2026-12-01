@@ -111,6 +111,26 @@ describe("duplicidade e isolamento", () => {
     expect(avaliarDuplicidade({ ...base, chamados: [resolvido] })).toEqual({
       acao: "reabrir", numeroChamado: "INC-42", regraIds: ["privacidade.dono", "reabertura.7-dias"],
     });
-    expect(avaliarDuplicidade({ ...base, chamados: [resolvido], agora: new Date("2026-11-30T12:00:00.001Z") }).acao).toBe("criar");
+    expect(avaliarDuplicidade({ ...base, chamados: [resolvido], agora: new Date("2026-11-30T12:00:00.001Z") })).toEqual({
+      acao: "criar", regraIds: ["privacidade.dono", "reabertura.fora-janela"],
+    });
+    expect(avaliarDuplicidade({ ...base, chamados: [resolvido], numeroSelecionado: "INC-42", agora: new Date("2026-11-30T12:00:00.001Z") })).toEqual({
+      acao: "criar", regraIds: ["privacidade.dono", "reabertura.fora-janela"],
+    });
+    expect(descreverRegra("reabertura.fora-janela").texto).toContain("novo rascunho e confirmação");
+  });
+
+  it("não cita reabertura fora da janela para outro dono ou outro problema", () => {
+    const antigo = { ...chamado, status: "resolvido" as const, resolvidoEm: "2026-11-20T12:00:00.000Z" };
+    expect(avaliarDuplicidade({ ...base, chamados: [{ ...antigo, donoId: "ana" }] })).toEqual({ acao: "criar", regraIds: ["privacidade.dono"] });
+    expect(avaliarDuplicidade({ ...base, chamados: [{ ...antigo, titulo: "Notebook lento" }] })).toEqual({ acao: "criar", regraIds: ["privacidade.dono"] });
+  });
+
+  it("não cria duplicata ao selecionar resolvido antigo se outro chamado candidato está aberto", () => {
+    const antigo = { ...chamado, numero: "INC-1", status: "resolvido" as const, resolvidoEm: "2026-11-20T12:00:00.000Z" };
+    const aberto = { ...chamado, numero: "INC-2" };
+    expect(avaliarDuplicidade({ ...base, chamados: [antigo, aberto], numeroSelecionado: "INC-1" })).toEqual({
+      acao: "esclarecer", numerosPossiveis: ["INC-2"], regraIds: ["privacidade.dono", "duplicidade.ambigua"],
+    });
   });
 });

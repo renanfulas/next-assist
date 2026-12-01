@@ -111,3 +111,23 @@ export function compromissoAntecedePrazo(compromissoEm: Date, prazoEm: Date): bo
   exigirInstante(prazoEm);
   return compromissoEm < prazoEm;
 }
+
+/** Oferece ajuda humana para um compromisso futuro que antecede a resposta prevista. */
+export function avaliarCompromisso({ compromissoEm, prazoPrevistoEm, agora }: {
+  compromissoEm: Date | null;
+  prazoPrevistoEm: Date | null;
+  agora: Date;
+}): { oferecerTransferencia: boolean; regraIds: RegraId[]; motivo: string | null } {
+  exigirInstante(agora);
+  if (!compromissoEm || !prazoPrevistoEm) return { oferecerTransferencia: false, regraIds: [], motivo: null };
+  exigirInstante(compromissoEm);
+  exigirInstante(prazoPrevistoEm);
+  if (compromissoEm <= agora || !compromissoAntecedePrazo(compromissoEm, prazoPrevistoEm)) {
+    return { oferecerTransferencia: false, regraIds: [], motivo: null };
+  }
+  return {
+    oferecerTransferencia: true,
+    regraIds: ["transferencia.compromisso"],
+    motivo: "O compromisso informado acontece antes da resposta prevista; oferecer atendimento humano.",
+  };
+}

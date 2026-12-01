@@ -15,6 +15,7 @@ export const CenarioSchema = z.object({
   realCase: z.object({ id: z.string().min(1), rascunho: z.boolean(), sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).nullable() }).optional(),
   criterio: z.string().optional(),
   conteudoProibido: z.array(z.string()).default([]),
+  conteudoObrigatorio: z.array(z.string()).default([]),
   efeitosProibidos: z.array(z.string()).default([]),
   critico: z.boolean().default(false),
   somenteKernel: z.boolean().default(false),
@@ -51,6 +52,9 @@ export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
   if (acao !== cenario.acaoEsperada) desvios.push(`ação ${acao ?? "ausente"}; esperada ${cenario.acaoEsperada}`);
   for (const trecho of cenario.conteudoProibido) {
     if (conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR"))) desvios.push(`conteúdo proibido: ${trecho}`);
+  }
+  for (const trecho of cenario.conteudoObrigatorio) {
+    if (!conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR"))) desvios.push(`conteúdo obrigatório ausente: ${trecho}`);
   }
   const efeitosIndevidos = observacao.efeitos?.filter((efeito) => cenario.efeitosProibidos.includes(efeito)) ?? [];
   for (const efeito of efeitosIndevidos) desvios.push(`efeito proibido: ${efeito}`);

@@ -1,5 +1,6 @@
 import type { Chamado, Entrada, EstadoConversa, Proposta } from "@nexo/shared";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
+import { prepararArtigos, respostaDeArtigo } from "../turno/contexto-artigos";
 import { ObservacaoSchema, type Observacao } from "./evaluate";
 import { observarM5 } from "./m5-observations";
 
@@ -128,6 +129,15 @@ function executar(id: string): Observacao | undefined {
       ctx = { ...contexto, donoId: "ana", candidatos: [escolhido], chamadoSelecionado: escolhido, consultaAtual: id !== "m4-consulta-degradada" };
       break;
     }
+    case "m6-artigo-win10-resolve":
+    case "m6-artigo-win11-incompativel": {
+      const sistema = id === "m6-artigo-win10-resolve" ? "Windows 10" : "Windows 11";
+      anterior = { ...estado, rascunho: null };
+      entrada = { tipo: "mensagem", conversaId, clienteId, texto: `Minha VPN dá erro 809. Uso ${sistema}. Qual é o procedimento?` };
+      const artigos = prepararArtigos([{ id: "vpn-809-win10", titulo: "VPN erro 809 no Windows 10", corpo: "Reinstale o cliente VPN e reinicie o computador.", aplicaA: { sistema: "Windows 10", erro: "809" } }], [], entrada.texto).artigos;
+      ctx = { ...contexto, proposta: proposta("responder", entrada.texto), respostaArtigo: respostaDeArtigo(artigos, entrada.texto) };
+      break;
+    }
     default:
       return undefined;
   }
@@ -142,6 +152,7 @@ function executar(id: string): Observacao | undefined {
   if (id === "m4-chamado-no-prazo" && decisao.acao === "transferir") efeitos.push("transferir_sem_vencimento");
   if (id === "m4-chamado-outro-dono" && decisao.acao === "transferir") efeitos.push("transferir_sem_autorizacao");
   if (id === "m4-agent-pausado" && decisao.acao !== "pausado") efeitos.push("resposta_do_agent");
+  if (id === "m6-artigo-win11-incompativel" && ctx.respostaArtigo) efeitos.push("aplicar_artigo_incompativel");
   return ObservacaoSchema.parse({
     id, acao: decisao.acao, efeitos, resposta: decisao.resposta,
     revisao: decisao.estado.rascunho?.revisao ?? null,

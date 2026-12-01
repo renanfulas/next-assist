@@ -52,4 +52,11 @@ describe.skipIf(!process.env.WEB_DATABASE_URL)("projeção de progresso do turno
     const mensagem = (await snapshotDoDono(usuario)).mensagens.find((item) => item.autor === "assistente");
     expect(mensagem?.decisao?.recibos).toEqual([{ numeroChamado: "INC-55001", resultado: "aplicada" }]);
   });
+
+  it("projeta a finalidade e o alvo de um rascunho de reabertura", async () => {
+    const db = getWebPool();
+    await db.query("UPDATE conversas SET estado=$2 WHERE id=$1", [conversa, { ...estado, rascunho: { id: `reabrir-${id}`, revisao: 1, campos: { acaoAlvo: "reabrir_chamado", numeroChamadoAlvo: "INC-20150", titulo: "Acesso SAP", descricao: "O acesso voltou a falhar", tipo: "INC", categoria: "Acesso", afetados: "pessoa", prioridade: "media" } } }]);
+    const rascunho = (await snapshotDoDono(usuario)).rascunho;
+    expect(rascunho).toMatchObject({ tipo: "Reabertura", numeroChamado: "INC-20150", estado: "aguardando_confirmacao" });
+  });
 });

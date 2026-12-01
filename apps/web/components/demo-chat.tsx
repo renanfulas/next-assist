@@ -14,5 +14,5 @@ export function DemoChat({ estadoInicial }: { estadoInicial: PreviewState }) {
     }
   }
 
-  return <AttendanceChat snapshot={snapshot} onEntry={aceitarEntrada} onRetryLoad={() => setSnapshot(fixtureDeChat("rascunho"))} modoPrevia />;
+  return <AttendanceChat snapshot={snapshot} onEntry={aceitarEntrada} onRetryLoad={() => setSnapshot(fixtureDeChat(estadoInicial))} modoPrevia />;
 }

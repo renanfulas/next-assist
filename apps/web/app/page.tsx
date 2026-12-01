@@ -2,7 +2,7 @@ import { DemoChat } from "@/components/demo-chat";
 import { LiveApp } from "@/components/live-app";
 import type { PreviewState } from "@/components/chat-fixtures";
 
-const estados = new Set<PreviewState>(["rascunho", "verificando", "recibo", "vazio", "carregando", "erro"]);
+const estados = new Set<PreviewState>(["rascunho", "verificando", "recibo", "vazio", "carregando", "erro", "atualizacao", "atualizacao_verificando", "atualizacao_recibo", "reabertura", "reabertura_recibo"]);
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ estado?: string; preview?: string }> }) {
   const { estado, preview } = await searchParams;

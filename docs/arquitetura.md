@@ -62,7 +62,7 @@ O contexto consulta os equipamentos pelo dono da sessão antes de chamar o inté
 
 Cada etapa consultada gera evento de progresso com cursor próprio, publicado pelo SSE enquanto o turno acontece. O estado de progresso some da projeção quando o turno termina. O Registro de Decisão separa proposta, decisão, operação pendente e recibo; a projeção associa o recibo pelo identificador da operação, mesmo quando a versão da conversa avançou. A leitura do registro completo e o replay exigem a sessão do dono.
 
-O indicador de segurança do M2 é uma conta heurística com fatores expostos, sem calibração estatística; ele informa o painel, mas não autoriza escrita nem aciona por si só a transferência por baixa confiança. Essa política permanece no M6, com cenários próprios. Os contrafactuais da prioridade são calculados pelo domínio com o mesmo calendário da decisão.
+O indicador de segurança é uma conta heurística com fatores expostos, sem calibração estatística; ele nunca autoriza escrita. Desde o M6, valor inferior a 0,5 aciona transferência com regra identificada. O valor é calculado pelo domínio e registrado com seus componentes; a confiança bruta declarada pelo modelo não decide sozinha. Os contrafactuais da prioridade são calculados pelo domínio com o mesmo calendário da decisão.
 
 ### Interações do M3
 
@@ -85,6 +85,14 @@ O console lê a mesma linha do tempo e os Registros de Decisão do chat. Lista f
 `assumir`, `mensagem_analista`, `devolver` e `encerrar` trazem `versaoEsperada`. O domínio puro valida estado e atribuição; o orquestrador usa `SELECT ... FOR UPDATE` para comparar e gravar estado e evento na mesma transação. Um comando sobre versão antiga retorna HTTP 409 com a projeção atual. Mensagem e encerramento exigem o analista responsável. A devolução com nota pode ocorrer na fila ou durante atendimento e retoma o agent; o encerramento leva a `encerrada`. O botão do console oferece devolução depois de assumir.
 
 Com chamado vinculado, transferência, tomada e encerramento com opção de resolver gravam `sincronizar_status` no outbox local. A operação carrega a versão pós-transição como sequência e só confirma o efeito após recibo do serviço. O legado ordena a sequência por vínculo conversa–chamado; uma entrega antiga recebe recibo `superada` e não regride o status. Repetir a mesma chave retorna seu recibo. Falha de sincronização deixa a operação pendente, com fila e pausa preservadas; leituras do console, stream e processamento posterior retomam pendências. Não há varredura automática nem trabalhador de fundo no M5.
+
+### Cobertura do atendimento no M6
+
+O contexto oferece ao modelo apenas chamados do dono autenticado. Pedido explícito de complemento ou reabertura de um chamado selecionado gera rascunho com ação e número alvo. O kernel compara esse destino com o estado vigente do legado na confirmação. Aberto recebe complemento; resolvido há até sete dias pode reabrir; depois da janela, um novo INC exige revisão e confirmação. Se um rascunho antigo mudar de criação para atualização ou reabertura pela checagem de duplicidade, o kernel apresenta uma nova revisão antes de escrever. A operação carrega idempotência e o sucesso exige recibo do legado.
+
+Pendências de `sincronizar_status` da conversa são entregues sob o mesmo advisory lock do turno, antes de avaliar nova reabertura. Uma pendência ainda sem recibo bloqueia a reabertura. Isso impede que um status antigo chegue depois da reabertura e devolva o chamado à fila. Os testes cobrem também a sequência invertida no serviço.
+
+O código seleciona no máximo um artigo aplicável e relevante. A resposta literal só usa título, corpo e aplicabilidade presentes no catálogo revisado no código; uma alteração de banco não ganha publicação automática. O modelo não escreve a resposta final de prazo ou envio. Pergunta de solução com pedido distinto de abertura recebe orientação do artigo primeiro e mantém o pedido mencionado na resposta. Assunto comprovadamente fora de TI é redirecionado; assunto misto pede esclarecimento. Compromisso explícito antes do prazo oferece analista sem marcar o chamado como vencido.
 
 ## Processos
 

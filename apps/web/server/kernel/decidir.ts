@@ -8,6 +8,10 @@ import { classificarPrioridade } from "../domain/prioridade";
 import type { RegraId } from "../domain/regras";
 import { detectarPedidoHumano } from "../domain/pedido-humano";
 import { detectarPedidoAbertura } from "../domain/pedido-abertura";
+import { detectarPedidoAtualizacao } from "../domain/pedido-atualizacao";
+import { avaliarEscopo, classificarAssuntoMensagem } from "../domain/escopo";
+import { avaliarBaixaConfianca } from "../domain/seguranca";
+import { avaliarCompromisso } from "../domain/vencimento";
 import { lerOpcaoDeAfetados } from "./opcoes-rapidas";
 import { avaliarVencimento } from "../domain/vencimento";
 
@@ -24,6 +28,11 @@ export type ContextoKernel = {
   operacaoDoRascunho?: { status: "pendente" | "aplicada" | "recusada"; revisao: number } | null;
   chamadoSelecionado?: Chamado | null;
   consultaAtual?: boolean;
+  respostaArtigo?: { artigoId: string; texto: string } | null;
+  statusPendente?: boolean;
+  indicadorSeguranca?: number | null;
+  compromissoEm?: Date | null;
+  prazoPrevistoEm?: Date | null;
 };
 
 export type Decisao = {
@@ -57,11 +66,21 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
   if (!rascunho) return resultado(estado, "rejeitar", "Não há rascunho para confirmar.");
   const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
   if (!validacao.pronto) return resultado(estado, "rejeitar", `Antes de enviar, informe: ${validacao.faltando.join(", ")}.`, validacao.regraIds);
-  const duplicidade = avaliarDuplicidade({ donoId: contexto.donoId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora });
+  const alvo = z.string().safeParse(rascunho.campos.numeroChamadoAlvo);
+  const destinoEsperado = z.enum(["criar_chamado", "atualizar_chamado", "reabrir_chamado"]).safeParse(rascunho.campos.acaoAlvo);
+  const duplicidade = avaliarDuplicidade({ donoId: contexto.donoId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora, ...(alvo.success ? { numeroSelecionado: alvo.data } : {}) });
   if (duplicidade.acao === "esclarecer") return resultado(estado, "rejeitar", "Há chamados parecidos. Escolha o chamado correto ou confirme que é outro problema.", duplicidade.regraIds);
-  if (duplicidade.acao === "reabrir") return resultado(estado, "rejeitar", "Este problema pode ser reaberto. Confirme o chamado existente antes de enviar.", duplicidade.regraIds);
-  const tipo = duplicidade.acao === "atualizar" ? "atualizar_chamado" : "criar_chamado";
-  const payload = duplicidade.acao === "criar" ? { ...validacao.chamado, donoId: contexto.donoId } : { numeroChamado: duplicidade.numeroChamado, texto: validacao.chamado.descricao };
+  const tipo = duplicidade.acao === "atualizar" ? "atualizar_chamado" : duplicidade.acao === "reabrir" ? "reabrir_chamado" : "criar_chamado";
+  if ((!destinoEsperado.success && tipo !== "criar_chamado") || (destinoEsperado.success && destinoEsperado.data !== tipo)) {
+    const numeroChamadoAlvo = duplicidade.acao === "atualizar" || duplicidade.acao === "reabrir" ? duplicidade.numeroChamado : null;
+    const revisado = { ...rascunho, revisao: rascunho.revisao + 1, campos: { ...rascunho.campos, acaoAlvo: tipo, numeroChamadoAlvo } };
+    const destinoLegivel = tipo === "reabrir_chamado" ? "reabertura" : tipo === "atualizar_chamado" ? "atualização" : "criação de novo chamado";
+    return resultado({ ...estado, versao: estado.versao + 1, rascunho: revisado }, "rascunho", `O destino deste pedido mudou. Revise a ${destinoLegivel} antes de confirmar.`, duplicidade.regraIds);
+  }
+  if (tipo === "reabrir_chamado" && contexto.statusPendente) return resultado(estado, "rejeitar", "A sincronização anterior do chamado ainda está pendente. Aguarde antes de reabrir.", duplicidade.regraIds);
+  const payload = duplicidade.acao === "criar" ? { ...validacao.chamado, donoId: contexto.donoId }
+    : duplicidade.acao === "reabrir" ? { numeroChamado: duplicidade.numeroChamado, motivo: validacao.chamado.descricao }
+      : { numeroChamado: duplicidade.numeroChamado, texto: validacao.chamado.descricao };
   const operacao: Operacao = { operacaoId: contexto.operacaoId, conversaId: estado.conversaId, rascunhoId: rascunho.id, revisao: rascunho.revisao, sequencia: null, tipo, donoId: contexto.donoId, payload };
   return resultado(estado, "confirmar", "Envio autorizado. Verificando o resultado do serviço de chamados.", [...validacao.regraIds, ...duplicidade.regraIds], operacao);
 }
@@ -92,7 +111,7 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
   }
   if (entrada.tipo === "mensagem" && contexto.proposta?.acao === "transferir") {
     const pedido = detectarPedidoHumano(entrada.texto);
-    if (pedido.pedidoExplicito || contexto.prioridade === "critica" || contexto.proposta.sinais.confianca < 0.5) {
+    if (pedido.pedidoExplicito || contexto.prioridade === "critica") {
       const regras: RegraId[] = pedido.pedidoExplicito ? [pedido.regraId] : contexto.prioridade === "critica" ? ["prioridade.critica"] : [];
       return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", "Encaminhei a conversa para um analista.", regras);
     }
@@ -132,18 +151,68 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
     return resultado(proximo, "rascunho", validacao.pronto ? "Registrei quem está afetado. Confira a nova revisão antes de confirmar." : `Registrei quem está afetado. Ainda preciso esclarecer: ${validacao.faltando.join(", ")}.`, [...(classificacao ? [classificacao.regraId] : []), ...validacao.regraIds]);
   }
   if (entrada.tipo === "mensagem") {
+    const escopo = avaliarEscopo(classificarAssuntoMensagem(entrada.texto));
+    if (escopo.acao === "redirecionar") {
+      const destino = { rh: "RH", financeiro: "Financeiro", facilities: "Facilities" }[escopo.destino];
+      return resultado(estado, "responder", `Esse pedido deve ser tratado pelo time de ${destino}. O Nexo Assist atende assuntos de TI.`, escopo.regraIds);
+    }
+    if (escopo.acao === "esclarecer" && contexto.proposta?.acao === "fora_de_escopo") {
+      return resultado(estado, "responder", "Pode explicar qual sistema ou equipamento de TI está envolvido? Assim direciono seu pedido corretamente.");
+    }
+    const pedidoHumano = detectarPedidoHumano(entrada.texto);
+    if (pedidoHumano.pedidoExplicito) {
+      return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", "Encaminhei a conversa para um analista.", [pedidoHumano.regraId]);
+    }
+    if (contexto.indicadorSeguranca !== null && contexto.indicadorSeguranca !== undefined) {
+      const baixa = avaliarBaixaConfianca(contexto.indicadorSeguranca);
+      if (baixa.transferir) return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", "Não tenho segurança suficiente para continuar automaticamente. Encaminhei sua conversa para um analista.", baixa.regraIds);
+    }
+    const pedidoAtualizacao = detectarPedidoAtualizacao(entrada.texto);
+    if (pedidoAtualizacao.pedidoExplicito) {
+      const chamado = contexto.chamadoSelecionado;
+      if (!chamado || chamado.donoId !== contexto.donoId) return resultado(estado, "responder", "Escolha primeiro um chamado seu para complementar ou reabrir.", ["privacidade.dono"]);
+      const destino = avaliarDuplicidade({ donoId: contexto.donoId, titulo: chamado.titulo, categoria: chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora, numeroSelecionado: chamado.numero });
+      if (destino.acao === "esclarecer") return resultado(estado, "rejeitar", "Não consegui confirmar o destino deste chamado. Escolha-o novamente.", destino.regraIds);
+      if (pedidoAtualizacao.tipo === "complementar" && destino.acao !== "atualizar") return resultado(estado, "responder", "Este chamado já foi resolvido. Peça a reabertura para continuar nele.", destino.regraIds);
+      if (pedidoAtualizacao.tipo === "reabrir" && destino.acao === "atualizar") return resultado(estado, "responder", "Este chamado ainda está aberto. Posso preparar um complemento nele.", destino.regraIds);
+      const acaoAlvo = destino.acao === "reabrir" ? "reabrir_chamado" : destino.acao === "atualizar" ? "atualizar_chamado" : "criar_chamado";
+      const campos = { titulo: chamado.titulo, descricao: entrada.texto, tipo: chamado.tipo, categoria: chamado.categoria, afetados: chamado.afetados, prioridade: chamado.prioridade, acaoAlvo, numeroChamadoAlvo: chamado.numero, criadoEm: contexto.agora.toISOString() };
+      const rascunho = { id: contexto.operacaoId, revisao: 1, campos };
+      const resposta = acaoAlvo === "reabrir_chamado" ? `Preparei a reabertura do chamado ${chamado.numero}. Confira e confirme o rascunho.`
+        : acaoAlvo === "atualizar_chamado" ? `Preparei um complemento para o chamado ${chamado.numero}. Confira e confirme o rascunho.`
+          : `O prazo de sete dias para reabrir ${chamado.numero} terminou. Preparei um novo chamado; confira e confirme o rascunho.`;
+      return resultado({ ...estado, versao: estado.versao + 1, rascunho }, "rascunho", resposta, [pedidoAtualizacao.regraId, ...destino.regraIds]);
+    }
+    const compromisso = avaliarCompromisso({ compromissoEm: contexto.compromissoEm ?? null, prazoPrevistoEm: contexto.prazoPrevistoEm ?? null, agora: contexto.agora });
+    if (compromisso.oferecerTransferencia) {
+      return resultado(estado, "responder", "Seu compromisso acontece antes da resposta prevista para o chamado. Posso encaminhar você a um analista se desejar; não posso prometer solução antes do prazo.", compromisso.regraIds);
+    }
     const pedidoAbertura = detectarPedidoAbertura(entrada.texto);
     if (operacaoDoRascunho?.status === "aplicada" && !pedidoAbertura.pedidoExplicito) return resultado(estado, "responder", "O chamado anterior foi enviado. Conte o novo problema se precisar abrir outro.");
     if (contexto.proposta?.acao === "confirmar_rascunho") {
       return consentimentoTexto(entrada, contexto.proposta, estado) ? confirmar(estado, contexto) : resultado(estado, "rejeitar", "Para enviar, confirme o rascunho atual pelo botão ou diga diretamente que posso criar.");
     }
     if (contexto.proposta?.acao === "cancelar_rascunho") return resultado(estado, "rejeitar", "Mantive o rascunho. Use Cancelar se quiser descartá-lo.");
+    if (pedidoAbertura.pedidoExplicito && contexto.respostaArtigo && entrada.texto.includes("?")) {
+      return resultado(estado, "responder", `Encontrei esta orientação na central de ajuda: ${contexto.respostaArtigo.texto} Também registrei seu pedido de abertura. Posso preparar o rascunho depois que você me disser que quer seguir com o chamado.`);
+    }
     if (contexto.camposPropostos && (pedidoAbertura.pedidoExplicito || (estado.rascunho && Object.keys(contexto.camposPropostos).length > 0))) {
       const anterior = operacaoDoRascunho?.status === "aplicada" ? null : estado.rascunho;
-      const rascunho = { id: anterior?.id ?? contexto.operacaoId, revisao: (anterior?.revisao ?? 0) + 1, campos: { ...anterior?.campos, ...contexto.camposPropostos } };
+      const camposBase = { ...anterior?.campos, ...contexto.camposPropostos };
+      const validacaoBase = validarRascunho(camposBase, contexto.prioridade);
+      const duplicidade = validacaoBase.pronto ? avaliarDuplicidade({ donoId: contexto.donoId, titulo: validacaoBase.chamado.titulo, categoria: validacaoBase.chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora }) : null;
+      const destino = duplicidade?.acao === "atualizar" ? { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: duplicidade.numeroChamado }
+        : duplicidade?.acao === "reabrir" ? { acaoAlvo: "reabrir_chamado", numeroChamadoAlvo: duplicidade.numeroChamado }
+          : duplicidade?.acao === "criar" ? { acaoAlvo: "criar_chamado" } : {};
+      const rascunho = { id: anterior?.id ?? contexto.operacaoId, revisao: (anterior?.revisao ?? 0) + 1, campos: { ...camposBase, ...destino } };
       const proximo = { ...estado, versao: estado.versao + 1, rascunho };
       const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
-      return resultado(proximo, "rascunho", validacao.pronto ? "Confira o rascunho antes de confirmar." : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`, [...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []), ...validacao.regraIds]);
+      const resposta = duplicidade?.acao === "esclarecer" ? "Encontrei chamados parecidos. Escolha o correto ou confirme que é outro problema antes de enviar."
+        : validacao.pronto ? "Confira o rascunho antes de confirmar." : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`;
+      return resultado(proximo, "rascunho", resposta, [...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []), ...validacao.regraIds, ...(duplicidade?.regraIds ?? [])]);
+    }
+    if (contexto.proposta?.acao === "responder" && contexto.respostaArtigo) {
+      return resultado(estado, "responder", `Encontrei esta orientação na central de ajuda: ${contexto.respostaArtigo.texto}`);
     }
     return resultado(estado, "responder", "Conte mais sobre o problema para eu ajudar com segurança.");
   }

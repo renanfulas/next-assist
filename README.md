@@ -4,7 +4,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M0 a M5 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. A consulta degradada mostra a origem e o horário dos dados salvos. O M5 acrescenta o console do analista, comandos versionados e sincronização opcional do status de um chamado vinculado. O [spike inicial](docs/spike-mastra-haiku.json) permanece como histórico; a [avaliação real atual](docs/evals/README.md) mede o prompt M2, que não mudou no M5.
+**Estado atual — M0 a M6 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. O M5 acrescentou console do analista e comandos versionados. O [M6](docs/sprints/m6-cobertura.md) concluiu dúvida por artigo, complemento, reabertura, escopo e segurança; a [avaliação real atual](docs/evals/README.md) passou em 30/30 casos sintéticos, com zero falhas críticas em uma execução por caso.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -43,9 +43,9 @@ No [M5](docs/sprints/m5-atendimento-humano.md), Rafael usa `/console` para filtr
 
 No M5, typecheck, lint e build de produção passaram; os testes somaram 186 aprovações, o conjunto E2E passou em 10/10 e a retomada da operação no PostgreSQL da web passou em 2/2. A entrega 2→1→1 foi verificada com o serviço real por E2E.
 
-`pnpm eval` executa os cenários gravados sem chamar o modelo. Os nove cenários do intérprete com contexto equivalente ao corpus real atual foram aprovados; cinco ainda aguardam amostra equivalente. No kernel, 25 de 28 cenários têm observação aprovada; três efeitos de integração são verificados nos testes com PostgreSQL. A CI reprova novo cenário sem observação, divergência do kernel ou desvio observado no artefato real atual. `pnpm eval -- --strict` exige todos os cenários aprovados para a validação global prevista em M6. A CI roda o build de produção nos testes de navegador, força a perda do primeiro recibo e simula leitura degradada.
+No M6, a suíte passou em 9 testes dos contratos, 212 da web e 30 do serviço, além dos três E2E novos com PostgreSQL e legado reais. `pnpm eval` executa os cenários gravados sem chamar o modelo. O gate real M6 da CI valida o artefato de 30 propostas atuais, com meta de ≥90% e zero falhas críticas: `pnpm --filter @nexo/web exec node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release`. O corpus de propostas não observa efeitos; testes de kernel, banco e navegador cobrem isolamento, confirmação, idempotência e pausa. A CI também roda o build de produção, perde o primeiro recibo e simula leitura degradada.
 
-O [relatório da avaliação real do prompt M2](docs/evals/README.md) registra **10/10 casos sintéticos aprovados, incluindo 7/7 críticos**, em uma chamada por caso. O resultado anterior, 5/9, permanece disponível para comparação. `pnpm --filter @nexo/web eval:real` refaz as chamadas com a chave local; a CI confere hashes do prompt e do corpus, cobertura e ausência de desvios no artefato versionado. Uma amostra por caso não mede variabilidade entre chamadas.
+O [relatório M6](docs/evals/README.md) registra **30/30 casos sintéticos aprovados**, sem falhas críticas, com 77.924 tokens de entrada, 12.592 de saída, 6.303 ms de latência média e 8.934 ms no p95. O adaptador não informa custo faturado em USD. Uma amostra por caso não mede variabilidade entre chamadas. As avaliações M1 e M2 continuam disponíveis como histórico.
 
 ## Como o atendimento vai funcionar
 
@@ -64,7 +64,7 @@ flowchart LR
     L -->|recibo| T
 ```
 
-- **Abrir ou complementar.** O funcionário confere título, descrição, tipo, categoria, prioridade e afetados. O mesmo problema em aberto gera rascunho de atualização. Se houver dúvida entre chamados, o funcionário identifica o correto. Editar o rascunho exige confirmar a nova revisão.
+- **Abrir, complementar ou reabrir.** O funcionário confere título, descrição, tipo, categoria, prioridade, afetados e destino. O mesmo problema em aberto gera rascunho de atualização; um resolvido há até sete dias gera reabertura. Após esse prazo, o servidor prepara um novo INC. Se houver dúvida entre chamados, o funcionário identifica o correto. Editar ou mudar o destino exige confirmar a nova revisão.
 - **Recuperar um envio.** Se o serviço criar o chamado e a resposta se perder, o chat mostrará “verificando o envio”. Ao reabrir a conversa, o servidor retoma a mesma operação, recupera o número e publica uma única confirmação.
 - **Consultar e transferir.** Ao selecionar um chamado vencido, o funcionário vê o prazo original e o encaminhamento automático a N2. A previsão de atendimento conta do encaminhamento. Um pedido explícito também transfere a conversa, mesmo antes de existir chamado. O agent pausa desde a entrada na fila até a devolução pelo analista.
 - **Voltar outro dia.** A conversa, o rascunho, as operações pendentes e o estado de atendimento são persistidos. O analista pode assumir, devolver com nota ou encerrar o atendimento. Uma sincronização de status pendente é retomada em leituras e streams posteriores.
@@ -83,7 +83,7 @@ O cartão e o Raio-X mostram a proposta, a ação do kernel, regras, descartes, 
 | M2–M3 | Bruno abre o detalhe da decisão e edita o rascunho antes de confirmar | Artigo descartado e prazo explicados; confirmação anterior à edição perde validade |
 | M4 | Ana consulta o próprio chamado vencido | Seletor, atraso explicado, encaminhamento a N2 e agent pausado |
 | M5 | Rafael assume pelo console; outro funcionário pede ajuda sem ter chamado | Conversas chegam à fila com resumo; o agent só retoma após devolução |
-| M6 | Carla relata que o problema do SAP voltou quatro dias após a resolução | Rascunho de reabertura e confirmação antes da escrita |
+| M6 | Carla relata que o problema do SAP voltou quatro dias após a resolução | Rascunho de reabertura, confirmação antes da escrita e recibo do mesmo INC |
 
 ## Qualidade, custo e escolhas técnicas
 
@@ -96,7 +96,7 @@ No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, f
 | Escolha planejada | Motivo e custo |
 |---|---|
 | TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O spike M0 retornou 4/4 propostas válidas, mas só 2/4 ações esperadas. O prompt M2 atingiu 10/10 em casos sintéticos, uma chamada por caso. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras e cenários para medir estabilidade. |
+| Mastra com Claude Haiku | O prompt M6 atingiu 30/30 em casos sintéticos, uma chamada por caso. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras para medir estabilidade. |
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 

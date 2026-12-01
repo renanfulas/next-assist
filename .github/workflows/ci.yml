@@ -53,7 +53,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm eval
-      - run: pnpm --filter @nexo/web eval:real:verify
+      - name: Gate real M6 gravado
+        run: pnpm --filter @nexo/web exec node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release
       - run: pnpm --filter @nexo/web exec next build
       - run: pnpm exec playwright install chromium --with-deps
       - run: pnpm e2e

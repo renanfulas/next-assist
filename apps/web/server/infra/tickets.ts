@@ -1,5 +1,5 @@
 import { ChamadoRespostaSchema, EscritaChamadoRespostaSchema, ListaChamadosSchema, type Chamado, type Operacao, type Recibo } from "@nexo/shared";
-import { CriarChamadoRequestSchema, AtualizarChamadoRequestSchema, SincronizarStatusRequestSchema } from "@nexo/shared";
+import { CriarChamadoRequestSchema, AtualizarChamadoRequestSchema, ReabrirChamadoRequestSchema, SincronizarStatusRequestSchema } from "@nexo/shared";
 
 const base = process.env.TICKETS_BASE_URL ?? "http://localhost:4000";
 
@@ -29,11 +29,13 @@ export async function obterChamadoDoDono(numero: string, donoId: string): Promis
 export async function executarOperacao(operacao: Operacao): Promise<Recibo> {
   const path = operacao.tipo === "criar_chamado" ? "/chamados"
     : operacao.tipo === "atualizar_chamado" ? `/chamados/${encodeURIComponent(String(operacao.payload.numeroChamado))}?dono=${encodeURIComponent(operacao.donoId)}`
-      : operacao.tipo === "sincronizar_status" ? `/chamados/${encodeURIComponent(String(operacao.payload.numeroChamado))}/transferir?dono=${encodeURIComponent(operacao.donoId)}` : null;
+      : operacao.tipo === "reabrir_chamado" ? `/chamados/${encodeURIComponent(String(operacao.payload.numeroChamado))}/reabrir?dono=${encodeURIComponent(operacao.donoId)}`
+        : operacao.tipo === "sincronizar_status" ? `/chamados/${encodeURIComponent(String(operacao.payload.numeroChamado))}/transferir?dono=${encodeURIComponent(operacao.donoId)}` : null;
   if (!path) throw new Error(`Operação ${operacao.tipo} ainda não disponível no legado.`);
   const body = operacao.tipo === "criar_chamado" ? CriarChamadoRequestSchema.parse(operacao.payload)
     : operacao.tipo === "atualizar_chamado" ? AtualizarChamadoRequestSchema.parse({ texto: operacao.payload.texto })
-      : SincronizarStatusRequestSchema.parse(operacao.payload);
+      : operacao.tipo === "reabrir_chamado" ? ReabrirChamadoRequestSchema.parse({ motivo: operacao.payload.motivo })
+        : SincronizarStatusRequestSchema.parse(operacao.payload);
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {

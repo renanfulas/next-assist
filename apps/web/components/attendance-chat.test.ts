@@ -17,6 +17,11 @@ process.stdout.write(JSON.stringify({
   erroConsulta: render(fixtureDeConsulta("erro")),
   semChamados: render(fixtureDeConsulta("vazio")),
   carregandoChamados: render(fixtureDeConsulta("carregando")),
+  atualizacao: render(fixtureDeChat("atualizacao")),
+  atualizacaoVerificando: render(fixtureDeChat("atualizacao_verificando")),
+  atualizacaoRecibo: render(fixtureDeChat("atualizacao_recibo")),
+  reabertura: render(fixtureDeChat("reabertura")),
+  reaberturaRecibo: render(fixtureDeChat("reabertura_recibo")),
 }));
 `;
 const pastaWeb = fileURLToPath(new URL("../", import.meta.url));
@@ -51,4 +56,22 @@ it("mostra a consulta, o prazo decidido pelo servidor e a origem dos dados", () 
   expect(String(resultado.selecionado)).toContain("Vencido");
   expect(String(resultado.selecionado)).toContain("Nova previsão de atendimento");
   expect(String(resultado.consulta)).not.toContain("Vencido");
+});
+
+it("distingue complemento e reabertura em confirmação, espera e recibo", () => {
+  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
+  const resultado: unknown = JSON.parse(stdout);
+  expect(resultado).toMatchObject({
+    atualizacao: expect.stringContaining("As informações serão adicionadas ao chamado vinculado"),
+    atualizacaoVerificando: expect.stringContaining("Aguardando o recibo do serviço de chamados"),
+    atualizacaoRecibo: expect.stringContaining("Chamado INC-20311 atualizado"),
+    reabertura: expect.stringContaining("A solicitação de reabertura será enviada"),
+    reaberturaRecibo: expect.stringContaining("Chamado INC-20311 reaberto"),
+    selecionado: expect.stringContaining("Solicitar reabertura"),
+  });
+  if (!resultado || typeof resultado !== "object" || !("atualizacaoRecibo" in resultado) || !("reaberturaRecibo" in resultado) || !("atualizacao" in resultado)) return;
+  expect(String(resultado.atualizacaoRecibo)).not.toContain("Chamado INC-20311 criado");
+  expect(String(resultado.reaberturaRecibo)).not.toContain("Chamado INC-20311 criado");
+  expect(String(resultado.atualizacao)).toContain('aria-label="Rascunho de atualização"');
+  expect(String(resultado.atualizacao)).toContain("Chamado INC-20311");
 });

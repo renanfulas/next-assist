@@ -1,4 +1,5 @@
 import type { ExtracaoProposta } from "./evidencia";
+import type { RegraId } from "./regras";
 
 export type EntradaSeguranca = {
   confiancaModelo: number;
@@ -36,4 +37,11 @@ export function avaliarSeguranca(entrada: EntradaSeguranca): AvaliacaoSeguranca 
   if (entrada.decisaoRejeitada) componentes.push({ rotulo: "A ação proposta foi rejeitada pelo kernel", delta: -0.20 });
   const soma = componentes.reduce((total, item) => total + item.delta, 0);
   return { valor: Math.max(0, Math.min(1, Math.round(soma * 100) / 100)), componentes };
+}
+
+/** Política operacional sobre o indicador heurístico; não interpreta a confiança bruta do modelo. */
+export function avaliarBaixaConfianca(valor: number): { transferir: boolean; regraIds: RegraId[]; motivo: string | null } {
+  if (!Number.isFinite(valor) || valor < 0 || valor > 1) throw new Error("Indicador de segurança inválido.");
+  if (valor >= 0.5) return { transferir: false, regraIds: [], motivo: null };
+  return { transferir: true, regraIds: ["transferencia.baixa-confianca"], motivo: "Decisão sem segurança suficiente para atendimento automático." };
 }
