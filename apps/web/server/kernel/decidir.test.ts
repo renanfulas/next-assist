@@ -102,7 +102,7 @@ describe("kernel de confirmação M1", () => {
         ...estado.rascunho!,
         campos: {
           ...estado.rascunho!.campos,
-          acaoAlvo: "atualizar_chamado",
+          acaoAlvo: "atualizar_chamado" as const,
           numeroChamadoAlvo: "INC-20311",
         },
       },

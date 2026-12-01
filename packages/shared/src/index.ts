@@ -9,6 +9,56 @@ export const EstadoAtendimentoSchema = z.enum([
   "encerrada",
 ]);
 
+export const TipoChamadoSchema = z.enum(["INC", "REQ"]);
+export const CategoriaChamadoSchema = z.enum([
+  "Acesso",
+  "Rede e VPN",
+  "Hardware",
+  "Software",
+  "E-mail",
+  "Outros",
+]);
+export const AfetadosSchema = z.enum(["pessoa", "equipe", "empresa"]);
+export const UrgenciaSchema = z.enum([
+  "parado",
+  "compromisso_hoje",
+  "com_alternativa",
+  "sem_urgencia",
+]);
+export const AcaoAlvoRascunhoSchema = z.enum([
+  "criar_chamado",
+  "atualizar_chamado",
+  "reabrir_chamado",
+]);
+
+/** Campos que o funcionário pode editar no cartão do rascunho. Um rascunho é parcial por natureza. */
+export const CamposEditaveisRascunhoSchema = z
+  .object({
+    titulo: z.string(),
+    descricao: z.string(),
+    tipo: TipoChamadoSchema,
+    categoria: CategoriaChamadoSchema,
+    afetados: AfetadosSchema,
+  })
+  .partial();
+export const CAMPOS_EDITAVEIS_RASCUNHO = CamposEditaveisRascunhoSchema.keyof().options;
+
+/** Campos do rascunho: os editáveis mais o que o servidor calcula (prioridade, destino, origem). */
+export const CamposRascunhoSchema = CamposEditaveisRascunhoSchema.extend({
+  impacto: AfetadosSchema.nullable().optional(),
+  urgencia: UrgenciaSchema.nullable().optional(),
+  prioridade: PrioridadeSchema.nullable().optional(),
+  acaoAlvo: AcaoAlvoRascunhoSchema.optional(),
+  numeroChamadoAlvo: z.string().min(1).nullable().optional(),
+  criadoEm: z.string().datetime().optional(),
+});
+
+export const RascunhoSchema = z.object({
+  id: z.string().min(1),
+  revisao: z.number().int().positive(),
+  campos: CamposRascunhoSchema,
+});
+
 export const EntradaBaseSchema = z.object({
   conversaId: z.string().min(1),
   clienteId: z.string().uuid(),
@@ -33,7 +83,7 @@ export const EditarRascunhoSchema = EntradaBaseSchema.extend({
   tipo: z.literal("editar_rascunho"),
   rascunhoId: z.string().min(1),
   revisaoEsperada: z.number().int().positive(),
-  campos: z.record(z.string(), z.unknown()),
+  campos: CamposEditaveisRascunhoSchema,
 });
 
 export const CancelarRascunhoSchema = EntradaBaseSchema.extend({
@@ -156,13 +206,7 @@ export const EstadoConversaSchema = z.object({
   estado: EstadoAtendimentoSchema,
   funcionarioId: z.string().min(1),
   analistaResponsavel: z.string().min(1).nullable(),
-  rascunho: z
-    .object({
-      id: z.string().min(1),
-      revisao: z.number().int().positive(),
-      campos: z.record(z.string(), z.unknown()),
-    })
-    .nullable(),
+  rascunho: RascunhoSchema.nullable(),
 });
 
 export const RegistroDeDecisaoSchema = z.object({
@@ -221,13 +265,13 @@ export const ConflitoConsoleSchema = z.object({
 });
 
 export const CriarChamadoRequestSchema = z.object({
-  tipo: z.enum(["INC", "REQ"]),
+  tipo: TipoChamadoSchema,
   donoId: z.string().min(1),
   titulo: z.string().trim().min(1),
   descricao: z.string().trim().min(1),
-  categoria: z.enum(["Acesso", "Rede e VPN", "Hardware", "Software", "E-mail", "Outros"]),
+  categoria: CategoriaChamadoSchema,
   prioridade: PrioridadeSchema,
-  afetados: z.enum(["pessoa", "equipe", "empresa"]),
+  afetados: AfetadosSchema,
 });
 
 export const ChamadoSchema = CriarChamadoRequestSchema.extend({
@@ -266,6 +310,9 @@ export const ApiErroSchema = z.object({
 });
 
 export type Entrada = z.infer<typeof EntradaSchema>;
+export type CamposEditaveisRascunho = z.infer<typeof CamposEditaveisRascunhoSchema>;
+export type CamposRascunho = z.infer<typeof CamposRascunhoSchema>;
+export type Rascunho = z.infer<typeof RascunhoSchema>;
 export type Proposta = z.infer<typeof PropostaSchema>;
 export type ComandoConsole = z.infer<typeof ComandoConsoleSchema>;
 export type Operacao = z.infer<typeof OperacaoSchema>;

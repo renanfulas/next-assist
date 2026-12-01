@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { CamposRascunho } from "@nexo/shared";
 import { calcularPrazo, estaNoExpediente } from "./calendario";
 import { avaliarDuplicidade, type ChamadoCandidato } from "./duplicidade";
 import { classificarPrioridade } from "./prioridade";
@@ -92,7 +93,8 @@ describe("campos obrigatórios", () => {
         categoria: "Rede e VPN",
         afetados: "pessoa",
         donoId: "injetado",
-      },
+        // simula um campo injetado fora do contrato
+      } as unknown as CamposRascunho,
       "alta",
     );
     expect(resultado).toMatchObject({

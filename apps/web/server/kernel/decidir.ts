@@ -1,4 +1,12 @@
-import type { Chamado, Entrada, EstadoConversa, Operacao, Proposta } from "@nexo/shared";
+import type {
+  CamposRascunho,
+  Chamado,
+  Entrada,
+  EstadoConversa,
+  Operacao,
+  Proposta,
+  Rascunho,
+} from "@nexo/shared";
 import { z } from "zod";
 import { avaliarDuplicidade } from "../domain/duplicidade";
 import { validarRascunho } from "../domain/rascunho";
@@ -24,7 +32,7 @@ export type ContextoKernel = {
   candidatos: readonly ChamadoCandidato[];
   operacaoId: string;
   proposta?: Proposta;
-  camposPropostos?: Record<string, unknown>;
+  camposPropostos?: CamposRascunho;
   operacaoDoRascunho?: { status: "pendente" | "aplicada" | "recusada"; revisao: number } | null;
   chamadoSelecionado?: Chamado | null;
   consultaAtual?: boolean;
@@ -125,7 +133,7 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
       duplicidade.acao === "atualizar" || duplicidade.acao === "reabrir"
         ? duplicidade.numeroChamado
         : null;
-    const revisado = {
+    const revisado: Rascunho = {
       ...rascunho,
       revisao: rascunho.revisao + 1,
       campos: { ...rascunho.campos, acaoAlvo: tipo, numeroChamadoAlvo },
@@ -446,7 +454,7 @@ export function decidir(
           : destino.acao === "atualizar"
             ? "atualizar_chamado"
             : "criar_chamado";
-      const campos = {
+      const campos: CamposRascunho = {
         titulo: chamado.titulo,
         descricao: entrada.texto,
         tipo: chamado.tipo,
@@ -528,7 +536,7 @@ export function decidir(
             agora: contexto.agora,
           })
         : null;
-      const destino =
+      const destino: CamposRascunho =
         duplicidade?.acao === "atualizar"
           ? { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: duplicidade.numeroChamado }
           : duplicidade?.acao === "reabrir"

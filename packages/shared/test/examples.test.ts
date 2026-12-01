@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  CAMPOS_EDITAVEIS_RASCUNHO,
+  CamposEditaveisRascunhoSchema,
   EntradaSchema,
   EstadoConversaSchema,
   OperacaoSchema,
   PropostaSchema,
+  RascunhoSchema,
   ReciboSchema,
 } from "../src/index.js";
 import {
   confirmacaoDupla,
   consentimentoPorTexto,
   disputaAnalistas,
+  rascunhoTipado,
   reciboPerdido,
   statusForaDeOrdem,
   transferenciaSemChamado,
@@ -68,5 +72,23 @@ describe("exemplos de contrato M0", () => {
       statusForaDeOrdem.primeira.sequencia,
     );
     expect(statusForaDeOrdem.reciboSuperado.resultado).toBe("superada");
+  });
+
+  it("tipa o rascunho e limita a edição aos campos editáveis", () => {
+    expect(RascunhoSchema.safeParse(rascunhoTipado.rascunho).success).toBe(true);
+    expect(EntradaSchema.safeParse(rascunhoTipado.edicao).success).toBe(true);
+    expect(CAMPOS_EDITAVEIS_RASCUNHO).toEqual([
+      "titulo",
+      "descricao",
+      "tipo",
+      "categoria",
+      "afetados",
+    ]);
+    expect(CamposEditaveisRascunhoSchema.parse(rascunhoTipado.edicaoComCampoCalculado)).toEqual({
+      titulo: "VPN parada",
+    });
+    expect(CamposEditaveisRascunhoSchema.safeParse(rascunhoTipado.categoriaInvalida).success).toBe(
+      false,
+    );
   });
 });

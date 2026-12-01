@@ -1,6 +1,5 @@
 import {
   EstadoConversaSchema,
-  PrioridadeSchema,
   ReciboSchema,
   RegistroDeDecisaoSchema,
   type EstadoConversa,
@@ -205,9 +204,7 @@ export async function snapshotDoDono(
       registro.decidiu?.acao === "rascunho" &&
       estadoResultante.success &&
       estadoResultante.data.rascunho &&
-      !z
-        .enum(["pessoa", "equipe", "empresa"])
-        .safeParse(estadoResultante.data.rascunho.campos.afetados).success
+      estadoResultante.data.rascunho.campos.afetados === undefined
     ) {
       perguntas.set(row.versao, opcoesDeAfetados(estadoResultante.data.rascunho));
     }
@@ -345,18 +342,7 @@ export async function snapshotDoDono(
     }
   let rascunho: DraftView | null = null;
   if (estado.rascunho) {
-    const campos = z
-      .object({
-        titulo: z.string().optional(),
-        descricao: z.string().optional(),
-        categoria: z.string().optional(),
-        afetados: z.string().optional(),
-        prioridade: PrioridadeSchema.nullable().optional(),
-        criadoEm: z.string().datetime().optional(),
-        acaoAlvo: z.enum(["criar_chamado", "atualizar_chamado", "reabrir_chamado"]).optional(),
-        numeroChamadoAlvo: z.string().optional(),
-      })
-      .parse(estado.rascunho.campos);
+    const campos = estado.rascunho.campos;
     const operacao = OperacaoRowSchema.safeParse(operations.rows[0]);
     const recibo = z
       .object({ numeroChamado: z.string().nullable() })

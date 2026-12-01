@@ -1,5 +1,5 @@
 import { CriarChamadoRequestSchema } from "@nexo/shared";
-import type { CriarChamadoRequest } from "@nexo/shared";
+import type { CamposRascunho, CriarChamadoRequest } from "@nexo/shared";
 import type { Prioridade } from "./prioridade";
 import type { RegraId } from "./regras";
 
@@ -25,7 +25,7 @@ export type ValidacaoRascunho =
   | { pronto: true; chamado: Omit<CriarChamadoRequest, "donoId">; regraIds: RegraId[] };
 
 export function validarRascunho(
-  campos: Record<string, unknown>,
+  campos: CamposRascunho,
   prioridade: Prioridade | null,
 ): ValidacaoRascunho {
   const parsed = CamposSchema.safeParse({ ...campos, prioridade });

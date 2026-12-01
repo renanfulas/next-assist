@@ -637,9 +637,7 @@
               }
             }
           ],
-          "incertos": [
-            "Se o erro 403 é novo ou se estava presente desde a abertura do chamado"
-          ]
+          "incertos": ["Se o erro 403 é novo ou se estava presente desde a abertura do chamado"]
         },
         "descartes": [
           {
@@ -745,9 +743,7 @@
               "evidencia": null
             }
           ],
-          "incertos": [
-            "Qual chamado deve ser complementado: INC-20420 (SAP) ou INC-20421 (VPN)?"
-          ]
+          "incertos": ["Qual chamado deve ser complementado: INC-20420 (SAP) ou INC-20421 (VPN)?"]
         },
         "descartes": [],
         "sinais": {

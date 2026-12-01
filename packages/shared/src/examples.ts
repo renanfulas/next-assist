@@ -1,4 +1,4 @@
-import type { Entrada, EstadoConversa, Operacao, Proposta, Recibo } from "./index.js";
+import type { Entrada, EstadoConversa, Operacao, Proposta, Rascunho, Recibo } from "./index.js";
 
 const conversaId = "conversa-bruno";
 const operacaoId = "123e4567-e89b-42d3-a456-426614174000";
@@ -134,4 +134,35 @@ export const statusForaDeOrdem = {
     resultado: "superada",
     numeroChamado: "INC-20311",
   } satisfies Recibo,
+};
+
+/** Rascunho tipado: campos editáveis pelo funcionário e campos calculados pelo servidor. */
+export const rascunhoTipado = {
+  rascunho: {
+    id: "rascunho-vpn",
+    revisao: 2,
+    campos: {
+      titulo: "VPN indisponível",
+      descricao: "Erro 809 no Windows 11 desde ontem.",
+      tipo: "INC",
+      categoria: "Rede e VPN",
+      afetados: "pessoa",
+      impacto: "pessoa",
+      urgencia: "parado",
+      prioridade: "alta",
+      acaoAlvo: "criar_chamado",
+      criadoEm: "2026-11-30T13:00:00.000Z",
+    },
+  } satisfies Rascunho,
+  edicao: {
+    tipo: "editar_rascunho",
+    conversaId,
+    clienteId: "123e4567-e89b-42d3-a456-426614174006",
+    rascunhoId: "rascunho-vpn",
+    revisaoEsperada: 2,
+    campos: { titulo: "VPN falha com erro 809" },
+  } satisfies Entrada,
+  /** Campo calculado não é editável: o contrato descarta antes de chegar ao kernel. */
+  edicaoComCampoCalculado: { prioridade: "critica", titulo: "VPN parada" },
+  categoriaInvalida: { categoria: "Impressora" },
 };

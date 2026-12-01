@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RegistroDeDecisaoSchema } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type CamposRascunho } from "@nexo/shared";
 import { VERSAO_REGRAS } from "../domain/regras";
 import { decidir } from "./decidir";
 import { reproduzirDecisao } from "./replay";
@@ -25,7 +25,7 @@ const proposta = {
   sinais: { confianca: 0.8, motivo: "Pedido direto" },
   acao: "responder" as const,
 };
-const camposPropostos = {
+const camposPropostos: CamposRascunho = {
   tipo: "INC",
   titulo: "VPN indisponível",
   descricao: "Erro na VPN",

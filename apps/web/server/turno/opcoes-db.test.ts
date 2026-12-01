@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { RegistroDeDecisaoSchema, type EstadoConversa } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type EstadoConversa, type Rascunho } from "@nexo/shared";
 import { afterAll, describe, expect, it } from "vitest";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
@@ -33,7 +33,7 @@ const anterior: EstadoConversa = {
   analistaResponsavel: null,
   rascunho: null,
 };
-const rascunho = {
+const rascunho: Rascunho = {
   id: `rascunho-${id}`,
   revisao: 1,
   campos: {
