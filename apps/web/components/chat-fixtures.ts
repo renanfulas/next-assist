@@ -1,6 +1,6 @@
 import type { ChatSnapshot, DraftView } from "@/components/chat-types";
 
-export type PreviewState = "rascunho" | "verificando" | "recibo" | "vazio" | "carregando" | "erro";
+export type PreviewState = "rascunho" | "verificando" | "recibo" | "vazio" | "carregando" | "erro" | "atualizacao" | "atualizacao_verificando" | "atualizacao_recibo" | "reabertura" | "reabertura_recibo";
 
 const rascunho: DraftView = {
   id: "D-381",
@@ -68,6 +68,15 @@ const base: ChatSnapshot = {
 };
 
 export function fixtureDeChat(estado: PreviewState = "rascunho"): ChatSnapshot {
+  if (estado.startsWith("atualizacao") || estado.startsWith("reabertura")) {
+    const atualizacao = estado.startsWith("atualizacao");
+    const titulo = atualizacao ? "Informações adicionais sobre a VPN" : "VPN voltou a falhar após o encerramento";
+    const mutacao: DraftView = { ...rascunho, id: atualizacao ? "D-382" : "D-383", tipo: atualizacao ? "Atualização" : "Reabertura", titulo, descricao: atualizacao ? "A VPN também falha na rede do escritório, com erro 809." : "O mesmo erro 809 voltou a impedir o acesso à VPN.", numeroChamado: "INC-20311", estado: estado.endsWith("_recibo") ? "enviado" : estado.endsWith("_verificando") ? "verificando" : "aguardando_confirmacao" };
+    return { ...base, rascunho: mutacao, mensagens: [
+      { id: "m1", autor: "funcionario", texto: atualizacao ? "Quero acrescentar informações ao INC-20311." : "O problema do INC-20311 voltou. Posso reabrir?" },
+      { id: "m2", autor: "assistente", texto: atualizacao ? "Encontrei o INC-20311 e preparei um complemento. Confira o que será enviado." : "Preparei um pedido de reabertura do INC-20311. Confira antes de enviar." },
+    ] };
+  }
   if (estado === "vazio") return { ...base, mensagens: [], rascunho: null, contagem: { usadas: 0, limite: 30 } };
   if (estado === "carregando") return { ...base, mensagens: [], rascunho: null, carregando: true };
   if (estado === "erro") return { ...base, rascunho: null, erro: "Não foi possível carregar a conversa. Tente novamente." };
