@@ -1,4 +1,4 @@
-export const VERSAO_REGRAS = "m1-dominio-v1";
+export const VERSAO_REGRAS = "m6-dominio-v1";
 
 export const REGRAS = {
   "abertura.obrigatorios": {
@@ -8,6 +8,10 @@ export const REGRAS = {
   "abertura.pedido-explicito": {
     nome: "Pedido de abertura",
     texto: "Pedido explícito do funcionário para abrir, criar ou registrar um chamado inicia um rascunho; a escrita ainda exige confirmação da revisão exibida.",
+  },
+  "atualizacao.pedido-explicito": {
+    nome: "Pedido de atualização",
+    texto: "Pedido explícito para complementar ou reabrir um chamado inicia um rascunho do chamado em foco; a escrita ainda exige confirmação da revisão exibida.",
   },
   "prioridade.critica": {
     nome: "Prioridade crítica",
@@ -45,6 +49,10 @@ export const REGRAS = {
     nome: "Reabrir chamado recente",
     texto: "O mesmo problema resolvido há até 7 dias pode ser reaberto após confirmação.",
   },
+  "reabertura.fora-janela": {
+    nome: "Reabertura fora do prazo",
+    texto: "O mesmo problema resolvido há mais de 7 dias não é reaberto; uma nova ocorrência exige novo rascunho e confirmação.",
+  },
   "privacidade.dono": {
     nome: "Isolamento por funcionário",
     texto: "Só os chamados do funcionário autenticado participam da decisão e podem aparecer na resposta.",
@@ -60,6 +68,14 @@ export const REGRAS = {
   "transferencia.compromisso": {
     nome: "Compromisso antes do prazo",
     texto: "Se o compromisso informado ocorrer antes da resposta prevista, oferecer atendimento humano sem prometer solução antes do prazo.",
+  },
+  "transferencia.baixa-confianca": {
+    nome: "Decisão sem segurança suficiente",
+    texto: "Quando o indicador de segurança fica abaixo de 0,5, encaminhar a um analista com o contexto do caso e pausar o agent.",
+  },
+  "escopo.fora-ti": {
+    nome: "Assunto fora de TI",
+    texto: "Pedidos claramente de RH, financeiro ou facilities são redirecionados ao setor responsável, sem abrir chamado de TI.",
   },
 } as const;
 
