@@ -5,6 +5,7 @@ import { interpretar } from "../agent/interpretar";
 import { ArtefatoRealSchema, caminhoArtefato, conferirAtualidade, identidadePrompt, lerCorpus } from "./real-suite";
 import { avaliarM6, caminhoArtefatoM6, fixtureM6, GrupoM6Schema, lerCorpusM6, type CenarioM6 } from "./m6-suite";
 import { relatorioM6 } from "./m6-report";
+import { violacoesReleaseM6 } from "./m6-gate";
 
 const ResultadoM6Schema = z.object({
   id: z.string(), grupo: GrupoM6Schema, inputHash: z.string(), fonte: z.enum(["m2", "m6"]),
@@ -65,6 +66,7 @@ async function main() {
   let artefato = await lerM6(sha256, modo === "real");
   const m2 = await gravadosM2(corpus.cenarios);
   const resultados = new Map<string, ResultadoM6>(m2.map((row) => [row.id, row]));
+  if (artefato && new Set(artefato.resultados.map((row) => row.id)).size !== artefato.resultados.length) throw new Error("Artefato M6 com resultados duplicados.");
   for (const row of artefato?.resultados ?? []) {
     const indice = corpus.cenarios.findIndex((caso) => caso.id === row.id);
     const caso = corpus.cenarios[indice];
@@ -79,13 +81,14 @@ async function main() {
       const indice = corpus.cenarios.findIndex((item) => item.id === caso.id);
       const fixture = fixtureM6(caso, indice);
       let row: ResultadoM6;
+      const inicio = performance.now();
       try {
         const resposta = await interpretar(fixture.entrada, fixture.estado, fixture.artigos, fixture.chamados, fixture.equipamentos);
         row = { id: caso.id, grupo: caso.grupo, inputHash: fixture.hash, fonte: "m6", acaoObtida: resposta.proposta.acao, proposta: resposta.proposta,
           problemas: avaliarM6(caso, resposta.proposta, fixture.entrada.clienteId), tokensEntrada: resposta.tokensEntrada, tokensSaida: resposta.tokensSaida, duracaoMs: resposta.duracaoMs };
       } catch (erro: unknown) {
         row = { id: caso.id, grupo: caso.grupo, inputHash: fixture.hash, fonte: "m6", acaoObtida: null, proposta: null,
-          problemas: [`falha_modelo:${erro instanceof Error ? erro.name : "desconhecida"}`], tokensEntrada: 0, tokensSaida: 0, duracaoMs: 0 };
+          problemas: [`falha_modelo:${erro instanceof Error ? erro.name : "desconhecida"}`], tokensEntrada: 0, tokensSaida: 0, duracaoMs: Math.round(performance.now() - inicio) };
       }
       resultados.set(caso.id, row);
       artefato = { versao: 1, avaliadoEm: new Date().toISOString(), prompt: identidadePrompt(), corpusSha256: sha256, resultados: [...resultados.values()].filter((item) => item.fonte === "m6") };
@@ -96,7 +99,11 @@ async function main() {
   const relatorioCompleto = relatorioM6(corpus.cenarios, [...resultados.values()]);
   const relatorio = grupo ? { ...relatorioCompleto, grupos: relatorioCompleto.grupos.filter((item) => item.grupo === grupo) } : relatorioCompleto;
   console.log(JSON.stringify({ modo, grupo, relatorio }));
-  if (process.argv.includes("--strict") && !relatorio.global.meta90ComZeroFalhasCriticas) process.exitCode = 1;
+  if (process.argv.includes("--strict") || process.argv.includes("--gate=release")) {
+    const violacoes = violacoesReleaseM6(corpus.cenarios, [...resultados.values()]);
+    console.log(JSON.stringify({ gate: violacoes.length ? "reprovado" : "aprovado", violacoes }));
+    if (violacoes.length) process.exitCode = 1;
+  }
 }
 
 await main();

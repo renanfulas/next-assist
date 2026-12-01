@@ -25,13 +25,16 @@ node --import tsx server/evals/m6-runner.ts --mode=gravado
 node --import tsx server/evals/m6-runner.ts --mode=gravado --group=complemento
 node --env-file=../../.env --import tsx server/evals/m6-runner.ts --mode=real
 node --env-file=../../.env --import tsx server/evals/m6-runner.ts --mode=real --group=reabertura
+node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release
 ```
 
 `--mode=gravado` lê o [artefato M6](m6-real.json), quando vigente, e reaproveita apenas os dez
 casos M2 com entrada e contexto idênticos. Casos sem observação aparecem como pendentes; a taxa
 global fica `null` enquanto a cobertura estiver incompleta. `--mode=real` chama o modelo nos
-casos escolhidos, grava cada resultado e permite repetir um grupo após ajuste do prompt. `--strict`
-falha se a cobertura não for completa, a taxa global ficar abaixo de 90% ou houver falha crítica.
+casos escolhidos, grava cada resultado e permite repetir um grupo após ajuste do prompt. `--gate=release`
+(ou `--strict`) exige execução real M6 atual de todos os 30 casos, taxa global de pelo menos 90%
+e zero falhas críticas. Esse é o comando a acrescentar ao check `verify` da CI depois de atualizar
+o prompt e regravar o artefato real.
 O filtro por grupo limita a lista de grupos exibida; a taxa global continua referente aos 30 casos.
 
 O relatório separa acerto observado, pendências, falhas críticas, tokens e latência média/P95 por
