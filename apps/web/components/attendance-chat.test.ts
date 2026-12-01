@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 const renderizar = `
@@ -18,11 +19,12 @@ process.stdout.write(JSON.stringify({
   carregandoChamados: render(fixtureDeConsulta("carregando")),
 }));
 `;
+const pastaWeb = fileURLToPath(new URL("../", import.meta.url));
 
 it("renderiza o cartão de confirmação recuperado mesmo sem mensagens", () => {
-  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: process.cwd(), encoding: "utf8" });
+  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
   const resultado: unknown = JSON.parse(stdout);
-  expect(resultado).toEqual({
+  expect(resultado).toMatchObject({
     comRascunho: expect.stringContaining("Rascunho de chamado"),
     vazio: expect.stringContaining("Como posso ajudar?"),
   });
@@ -34,7 +36,7 @@ it("renderiza o cartão de confirmação recuperado mesmo sem mensagens", () => 
 });
 
 it("mostra a consulta, o prazo decidido pelo servidor e a origem dos dados", () => {
-  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: process.cwd(), encoding: "utf8" });
+  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
   const resultado: unknown = JSON.parse(stdout);
   expect(resultado).toMatchObject({
     consulta: expect.stringContaining("Escolha um chamado para consultar"),
