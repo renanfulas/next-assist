@@ -109,13 +109,16 @@ export async function snapshotDoDono(usuario: UsuarioSessao, sessaoId?: string):
     ? z.object({ opcaoId: z.string() }).safeParse(row.dados).data?.opcaoId ?? [] : []);
   const mensagens: ChatMessage[] = eventRows.flatMap((row) => {
     const dados = z.object({ texto: z.string(), clienteId: z.string().optional() }).safeParse(row.dados);
-    if (!dados.success || (row.tipo !== "MensagemRecebida" && row.tipo !== "RespostaPublicada" && row.tipo !== "RespostaRapidaSelecionada")) return [];
+    if (!dados.success || !["MensagemRecebida", "RespostaPublicada", "RespostaRapidaSelecionada", "MensagemAnalista", "AtendimentoAssumido", "AtendimentoDevolvido", "AtendimentoEncerrado", "StatusChamadoSincronizado"].includes(row.tipo)) return [];
     const decisao = row.tipo === "RespostaPublicada" && !usadasDecisoes.has(row.versao) ? decisoes.get(row.versao) : undefined;
     if (decisao) usadasDecisoes.add(row.versao);
     const opcoes = row.tipo === "RespostaPublicada" ? perguntas.get(row.versao) : undefined;
     const selecionada = opcoes?.find((opcao) => escolhas.includes(opcao.id))?.id;
     const vigentes = opcoes?.some((opcao) => opcao.id.startsWith(`afetados:${estado.rascunho?.id}:${estado.rascunho?.revisao}:`));
-    return [{ id: String(row.id), autor: row.tipo === "RespostaPublicada" ? "assistente" as const : "funcionario" as const, texto: dados.data.texto, ...(row.tipo === "MensagemRecebida" && dados.data.clienteId ? { clienteId: dados.data.clienteId } : {}), ...(decisao ? { decisao, progresso: decisao.consultou } : {}), ...(opcoes ? { pergunta: "Quem está sendo afetado?", ...(vigentes || selecionada ? { respostasRapidas: opcoes } : {}), ...(selecionada ? { respostaSelecionada: selecionada } : {}) } : {}) }];
+    const autor = row.tipo === "RespostaPublicada" ? "assistente" as const
+      : row.tipo === "MensagemRecebida" || row.tipo === "RespostaRapidaSelecionada" ? "funcionario" as const
+        : row.tipo === "MensagemAnalista" ? "analista" as const : "sistema" as const;
+    return [{ id: String(row.id), autor, texto: dados.data.texto, ...(row.tipo === "MensagemRecebida" && dados.data.clienteId ? { clienteId: dados.data.clienteId } : {}), ...(decisao ? { decisao, progresso: decisao.consultou } : {}), ...(opcoes ? { pergunta: "Quem está sendo afetado?", ...(vigentes || selecionada ? { respostasRapidas: opcoes } : {}), ...(selecionada ? { respostaSelecionada: selecionada } : {}) } : {}) }];
   });
   const pendingId = z.object({ id: z.string() }).safeParse(pending.rows[0]).data?.id;
   const progressoPorEtapa = new Map<string, string>();

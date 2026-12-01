@@ -15,24 +15,24 @@ export function LiveApp({ initialView = "atendimento" }: { initialView?: "atendi
 
   useEffect(() => {
     let ativo = true;
-    lerSessao().then((sessao) => { if (ativo) setUsuario(sessao); }).catch((causa: unknown) => { if (ativo) setErro(causa instanceof Error ? causa.message : "Não foi possível verificar sua sessão."); }).finally(() => { if (ativo) setChecando(false); });
+    lerSessao("funcionario").then((sessao) => { if (ativo) setUsuario(sessao); }).catch((causa: unknown) => { if (ativo) setErro(causa instanceof Error ? causa.message : "Não foi possível verificar sua sessão."); }).finally(() => { if (ativo) setChecando(false); });
     return () => { ativo = false; };
   }, []);
 
   async function fazerLogin(email: string, senha: string) {
     const pessoa = await entrar(email, senha);
+    if (pessoa.papel === "analista") { window.location.assign("/console"); return; }
     setErro(null);
     setUsuario(pessoa);
   }
 
   async function fazerLogout() {
-    try { await sair(); setUsuario(null); setErro(null); }
+    try { await sair("funcionario"); setUsuario(null); setErro(null); }
     catch (causa) { setErro(causa instanceof Error ? causa.message : "Não foi possível sair."); }
   }
 
   if (checando) return <div className="app-initial-loading" role="status"><span className="spinner" />Verificando sua sessão…</div>;
   if (!usuario) return <><LoginDemo onLogin={fazerLogin} />{erro && <div className="app-global-error" role="alert">{erro}</div>}</>;
-  if (usuario.papel === "analista") return <div className="analyst-placeholder"><h1>Console do analista</h1><p>O console estará disponível na próxima etapa da demonstração.</p><button type="button" onClick={() => void fazerLogout()}>Sair</button>{erro && <p role="alert">{erro}</p>}</div>;
   if (initialView === "perfil") return <>{erro && <div className="app-global-error" role="alert">{erro}</div>}<ProfileView usuario={usuario} onLogout={() => void fazerLogout()} /></>;
   return <>{erro && <div className="app-global-error" role="alert">{erro}</div>}<LiveChat usuario={usuario} onLogout={() => void fazerLogout()} onSessionExpired={expirarSessao} /></>;
 }

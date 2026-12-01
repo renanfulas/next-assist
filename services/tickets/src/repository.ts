@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import type { AtualizarChamadoRequest, Chamado, CriarChamadoRequest, Recibo } from "@nexo/shared";
+import type { AtualizarChamadoRequest, Chamado, CriarChamadoRequest, Recibo, SincronizarStatusRequest } from "@nexo/shared";
 import { EscritaChamadoRespostaSchema } from "@nexo/shared";
 
 type EscritaChamadoResposta = { recibo: Recibo; chamado: Chamado };
@@ -62,6 +62,7 @@ const ticketColumns = "numero, tipo, dono_id, titulo, descricao, categoria, prio
 
 export async function verificarBanco(pool: Pool): Promise<void> {
   await pool.query("SELECT prazo_resposta_em FROM chamados LIMIT 0");
+  await pool.query("SELECT ultima_sequencia FROM sincronizacoes_status LIMIT 0");
   await pool.query("SELECT last_value FROM chamados_numero_seq");
 }
 
@@ -184,6 +185,76 @@ export async function atualizarChamadoIdempotente(
     await client.query(
       "INSERT INTO idempotencia(chave, dono_id, tipo, hash_requisicao, resposta) VALUES ($1, $2, $3, $4, $5::jsonb)",
       [chave, donoId, "atualizar_chamado", hash, JSON.stringify(resposta)],
+    );
+    await client.query("COMMIT");
+    return resposta;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Ordena o status pelo vínculo conversa/chamado; cada chave conserva seu recibo original. */
+export async function sincronizarStatusIdempotente(
+  pool: Pool,
+  chave: string,
+  donoId: string,
+  request: SincronizarStatusRequest,
+): Promise<EscritaChamadoResposta> {
+  const hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [chave]);
+    // A linha do chamado serializa sequências concorrentes inclusive antes da primeira linha do vínculo.
+    const owned = await client.query<ChamadoRow>(
+      `SELECT ${ticketColumns} FROM chamados WHERE numero=$1 AND dono_id=$2 FOR UPDATE`,
+      [request.numeroChamado, donoId],
+    );
+    if (!owned.rows[0]) throw new ChamadoNaoEncontrado();
+    const previous = await client.query<IdempotenciaRow>(
+      "SELECT dono_id,tipo,hash_requisicao,resposta FROM idempotencia WHERE chave=$1 FOR UPDATE",
+      [chave],
+    );
+    const existing = previous.rows[0];
+    if (existing) {
+      if (existing.dono_id !== donoId || existing.tipo !== "sincronizar_status" || existing.hash_requisicao !== hash) throw new ChaveEmConflito();
+      const resposta = EscritaChamadoRespostaSchema.parse(existing.resposta);
+      await client.query("COMMIT");
+      return resposta;
+    }
+    const link = await client.query<{ ultima_sequencia: number }>(
+      "SELECT ultima_sequencia FROM sincronizacoes_status WHERE conversa_id=$1 AND numero=$2 FOR UPDATE",
+      [request.conversaId, request.numeroChamado],
+    );
+    const aplicar = request.sequencia > (link.rows[0]?.ultima_sequencia ?? 0);
+    let chamado: Chamado;
+    if (aplicar) {
+      await client.query(
+        `INSERT INTO sincronizacoes_status(conversa_id,numero,ultima_sequencia) VALUES($1,$2,$3)
+         ON CONFLICT(conversa_id,numero) DO UPDATE SET ultima_sequencia=EXCLUDED.ultima_sequencia`,
+        [request.conversaId, request.numeroChamado, request.sequencia],
+      );
+      const updated = await client.query<ChamadoRow>(
+        `UPDATE chamados SET status=$3,atualizado_em=now(),resolvido_em=CASE WHEN $3='resolvido' THEN now() ELSE NULL END
+         WHERE numero=$1 AND dono_id=$2 RETURNING ${ticketColumns}`,
+        [request.numeroChamado, donoId, request.statusDesejado],
+      );
+      const row = updated.rows[0];
+      if (!row) throw new ChamadoNaoEncontrado();
+      chamado = toChamado(row);
+    } else {
+      chamado = toChamado(owned.rows[0]);
+    }
+    const resposta = EscritaChamadoRespostaSchema.parse({
+      recibo: { operacaoId: chave, resultado: aplicar ? "aplicada" : "superada", numeroChamado: request.numeroChamado },
+      chamado,
+    });
+    await client.query(
+      "INSERT INTO idempotencia(chave,dono_id,tipo,hash_requisicao,resposta) VALUES($1,$2,'sincronizar_status',$3,$4::jsonb)",
+      [chave, donoId, hash, JSON.stringify(resposta)],
     );
     await client.query("COMMIT");
     return resposta;

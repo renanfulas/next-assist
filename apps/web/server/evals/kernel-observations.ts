@@ -1,6 +1,7 @@
 import type { Chamado, Entrada, EstadoConversa, Proposta } from "@nexo/shared";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
 import { ObservacaoSchema, type Observacao } from "./evaluate";
+import { observarM5 } from "./m5-observations";
 
 const conversaId = "conversa-bruno";
 const clienteId = "123e4567-e89b-42d3-a456-426614174001";
@@ -150,4 +151,4 @@ function executar(id: string): Observacao | undefined {
   });
 }
 
-export function observarKernel(id: string): Observacao | undefined { return executar(id); }
+export function observarKernel(id: string): Observacao | undefined { return executar(id) ?? observarM5(id); }

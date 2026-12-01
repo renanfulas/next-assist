@@ -2,10 +2,10 @@
 
 import { useState, type FormEvent } from "react";
 
-type Props = { onLogin: (email: string, senha: string) => Promise<void> };
+type Props = { onLogin: (email: string, senha: string) => Promise<void>; initialEmail?: string };
 
-export function LoginDemo({ onLogin }: Props) {
-  const [email, setEmail] = useState("bruno@nexo.local");
+export function LoginDemo({ onLogin, initialEmail = "bruno@nexo.local" }: Props) {
+  const [email, setEmail] = useState(initialEmail);
   const [senha, setSenha] = useState("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -56,7 +56,7 @@ export function LoginDemo({ onLogin }: Props) {
           {erro && <div className="login-error" role="alert">{erro}</div>}
           <button className="login-submit" type="submit" disabled={carregando}>{carregando ? "Entrando…" : "Entrar"}<span aria-hidden="true">→</span></button>
         </form>
-        <div className="login-demo-accounts"><p>Contas de demonstração</p><div><button type="button" onClick={() => setEmail("bruno@nexo.local")}>Bruno · VPN</button><button type="button" onClick={() => setEmail("ana@nexo.local")}>Ana · Chamados</button></div></div>
+        <div className="login-demo-accounts"><p>Contas de demonstração</p><div><button type="button" onClick={() => setEmail("bruno@nexo.local")}>Bruno · VPN</button><button type="button" onClick={() => setEmail("ana@nexo.local")}>Ana · Chamados</button><button type="button" onClick={() => setEmail("rafael@nexo.local")}>Rafael · Analista</button></div><a href="/console">Abrir console do analista</a></div>
       </div>
       <footer className="login-footer"><span>© 2026 Nexo · Service desk de TI</span><span>Privacidade e uso de dados</span></footer>
     </section>

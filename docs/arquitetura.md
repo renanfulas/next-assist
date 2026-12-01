@@ -76,6 +76,16 @@ O seletor envia `selecionar_chamado` com o número visto; o servidor localiza o 
 
 O cache de chamados fica em `cache_chamados` no banco da web, por `dono_id`, com TTL de 30 segundos. A persistência permite que rotas do Next com módulos separados usem o mesmo último resultado. A consulta degradada expõe origem e horário dos dados; seleção e confirmação exigem revalidação no legado, mesmo durante o TTL. Sem leitura vigente, a seleção não altera o foco nem transfere. A tela recebe vencimento, prazo e previsão do servidor. O contrato atual do legado não distingue primeira resposta de atualização interna; o domínio já aceita esses instantes quando o contrato evoluir.
 
+### Atendimento humano no M5
+
+O plano puro de transferência escolhe N1 por padrão e N2 para chamado vencido ou prioridade Crítica. A conversa entra em `aguardando_analista` mesmo sem chamado, com motivo e previsão quando calculável. O pedido sem chamado não cria número nem operação no legado. O kernel bloqueia a resposta do agent desde a fila e durante `analista_atendendo`.
+
+O console lê a mesma linha do tempo e os Registros de Decisão do chat. Lista fila, conversas do analista, conversas com agent e todas, com busca por pessoa, área, chamado ou última mensagem. A sessão do analista tem cookie próprio; o servidor confere o papel antes de listar, ler ou executar comandos. O histórico mostra mensagens, transições e o Raio-X associado à resposta do agent. Os chamados exibidos são consultados com o id do funcionário obtido da conversa, nunca do navegador.
+
+`assumir`, `mensagem_analista`, `devolver` e `encerrar` trazem `versaoEsperada`. O domínio puro valida estado e atribuição; o orquestrador usa `SELECT ... FOR UPDATE` para comparar e gravar estado e evento na mesma transação. Um comando sobre versão antiga retorna HTTP 409 com a projeção atual. Mensagem e encerramento exigem o analista responsável. A devolução com nota pode ocorrer na fila ou durante atendimento e retoma o agent; o encerramento leva a `encerrada`. O botão do console oferece devolução depois de assumir.
+
+Com chamado vinculado, transferência, tomada e encerramento com opção de resolver gravam `sincronizar_status` no outbox local. A operação carrega a versão pós-transição como sequência e só confirma o efeito após recibo do serviço. O legado ordena a sequência por vínculo conversa–chamado; uma entrega antiga recebe recibo `superada` e não regride o status. Repetir a mesma chave retorna seu recibo. Falha de sincronização deixa a operação pendente, com fila e pausa preservadas; leituras do console, stream e processamento posterior retomam pendências. Não há varredura automática nem trabalhador de fundo no M5.
+
 ## Processos
 
 | Processo | Papel |
@@ -101,7 +111,7 @@ Timeout ou queda após o envio deixa o resultado **em verificação**. No M1, a 
 
 SSE: um sinal em memória acelera a atualização, e o stream também consulta a linha do tempo no
 PostgreSQL a cada segundo para atravessar módulos separados do Next. Ao reconectar, o cliente pede
-`desde=N` e o servidor lê do banco. Chat e console usam o mesmo endpoint.
+`desde=N` e o servidor lê do banco. O chat usa SSE; o console atualiza a lista e o detalhe por HTTP a cada três segundos.
 
 ### Disputa pelo atendimento e ordem no legado
 

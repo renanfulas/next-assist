@@ -59,7 +59,7 @@ export function LiveChat({ usuario, onLogout, onSessionExpired }: Props) {
           if (!ativo) return;
           setReconectando(true);
           if (stream?.readyState === EventSource.CLOSED) {
-            void lerSessao().then((sessao) => { if (ativo && !sessao) onSessionExpired(); }).catch(() => undefined);
+            void lerSessao("funcionario").then((sessao) => { if (ativo && !sessao) onSessionExpired(); }).catch(() => undefined);
           }
         };
       } catch (error) {

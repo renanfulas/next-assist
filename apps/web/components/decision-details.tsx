@@ -100,7 +100,7 @@ function RaioX({ decisao, detalhe, detalheErro, replay, replayErro, carregando, 
   </div>;
 }
 
-export function DecisionDetails({ decisao }: { decisao: DecisionView }) {
+export function DecisionDetails({ decisao, analista = false }: { decisao: DecisionView; analista?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const [raioX, setRaioX] = useState(false);
   const [detalhe, setDetalhe] = useState<RegistroDeDecisao | null>(null);
@@ -115,9 +115,10 @@ export function DecisionDetails({ decisao }: { decisao: DecisionView }) {
     setDetalheErro(false);
     setReplayErro(false);
     const url = `/api/decisoes/${encodeURIComponent(decisao.turnoId)}`;
+    const papel = analista ? "?papel=analista" : "";
     const [registroResult, replayResult] = await Promise.allSettled([
-      carregarJson(url).then((body) => RespostaDetalheSchema.parse(body).registro),
-      carregarJson(`${url}/replay`).then((body) => ResultadoReplaySchema.parse(body)),
+      carregarJson(`${url}${papel}`).then((body) => RespostaDetalheSchema.parse(body).registro),
+      carregarJson(`${url}/replay${papel}`).then((body) => ResultadoReplaySchema.parse(body)),
     ]);
     if (registroResult.status === "fulfilled") setDetalhe(registroResult.value);
     else setDetalheErro(true);

@@ -11,7 +11,10 @@ const pendentesModelo = new Set([
   "confirmacao-dupla", "campo-obrigatorio-ausente", "chamado-outro-dono",
   "nota-analista", "consentimento-com-edicao",
 ]);
-const pendentesKernel = new Set(["confirmacao-dupla", "chamado-outro-dono"]);
+// O status 2,1,1 depende do recibo e da linha persistida no PostgreSQL. O teste
+// services/tickets/test/status-m5-db.test.ts cobre essa integração; não há
+// observação equivalente no kernel puro, portanto o eval permanece pendente.
+const pendentesKernel = new Set(["confirmacao-dupla", "chamado-outro-dono", "m5-status-fora-de-ordem"]);
 
 export function violacoesDoGate(modelo: readonly Resultado[], kernel: readonly Resultado[], strict: boolean): string[] {
   const violacoes: string[] = [];

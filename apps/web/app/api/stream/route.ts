@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { lerSessao } from "../../../server/infra/sessoes";
+import { idSessao } from "../auth";
 import { snapshotDoDono } from "../../../server/turno/projecao";
+import { recuperarSincronizacoesPendentes } from "../../../server/turno/processar";
 import { ouvirConversa } from "../../../server/turno/sinais";
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const sessaoId = request.cookies.get("nexo_session")?.value;
+  const sessaoId = idSessao(request, "funcionario");
   const usuario = await lerSessao(sessaoId);
   if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
   if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Stream indisponível." } }, { status: 403 });
@@ -17,6 +19,7 @@ export async function GET(request: NextRequest) {
   let poll: ReturnType<typeof setInterval> | undefined;
   let sending = false;
   let sentInitial = false;
+  let ultimaRecuperacao = 0;
   let lastCursor = Number(request.nextUrl.searchParams.get("desde") ?? 0);
   if (!Number.isSafeInteger(lastCursor) || lastCursor < 0) lastCursor = 0;
   const stream = new ReadableStream<Uint8Array>({
@@ -25,6 +28,10 @@ export async function GET(request: NextRequest) {
         if (stopped || sending) return;
         sending = true;
         try {
+          if (Date.now() - ultimaRecuperacao >= 10_000) {
+            ultimaRecuperacao = Date.now();
+            await recuperarSincronizacoesPendentes(initial.conversaId);
+          }
           const snapshot = await snapshotDoDono(usuario, sessaoId);
           if (sentInitial && snapshot.proximoCursor <= lastCursor) return;
           lastCursor = snapshot.proximoCursor;

@@ -3,11 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { lerSessao } from "../../../server/infra/sessoes";
 import { reservarTurno } from "../../../server/turno/fila";
 import { processarConversa } from "../../../server/turno/processar";
+import { idSessao } from "../auth";
 
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
-  const sessaoId = request.cookies.get("nexo_session")?.value;
+  const sessaoId = idSessao(request, "funcionario");
   const usuario = await lerSessao(sessaoId);
   if (!usuario || !sessaoId) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
   if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Ação indisponível para analistas." } }, { status: 403 });

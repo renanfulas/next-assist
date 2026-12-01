@@ -1,14 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
 import type { Pool } from "pg";
-import { AtualizarChamadoRequestSchema, CriarChamadoRequestSchema } from "@nexo/shared";
-import { ChamadoNaoEncontrado, ChaveEmConflito, atualizarChamadoIdempotente, criarChamadoIdempotente, listarChamados, obterChamado, verificarBanco } from "./repository.js";
+import { AtualizarChamadoRequestSchema, CriarChamadoRequestSchema, SincronizarStatusRequestSchema } from "@nexo/shared";
+import { ChamadoNaoEncontrado, ChaveEmConflito, atualizarChamadoIdempotente, criarChamadoIdempotente, listarChamados, obterChamado, sincronizarStatusIdempotente, verificarBanco } from "./repository.js";
 
 export type AppOptions = {
   pool: Pool;
   serviceToken: string;
   afterCreateCommit?: (chave: string) => Promise<void>;
   failReads?: boolean;
+  failSyncStatus?: boolean;
+  afterSyncCommit?: (chave: string) => Promise<void>;
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +22,7 @@ function tokenValido(recebido: string | undefined, esperado: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-export function createApp({ pool, serviceToken, afterCreateCommit, failReads = false }: AppOptions): Hono {
+export function createApp({ pool, serviceToken, afterCreateCommit, failReads = false, failSyncStatus = false, afterSyncCommit }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/saude", (context) => context.json({ estado: "online" }));
@@ -120,6 +122,30 @@ export function createApp({ pool, serviceToken, afterCreateCommit, failReads = f
       if (error instanceof ChaveEmConflito) {
         return context.json({ erro: { codigo: "CHAVE_EM_CONFLITO", mensagem: error.message } }, 409);
       }
+      return context.json({ erro: { codigo: "ENVIO_EM_VERIFICACAO", mensagem: "Verifique o resultado com a mesma chave." } }, 503);
+    }
+  });
+
+  app.post("/chamados/:numero/transferir", async (context) => {
+    const donoId = context.req.query("dono")?.trim();
+    if (!donoId) return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Dono obrigatório." } }, 400);
+    const chave = context.req.header("Idempotency-Key");
+    if (!chave || !uuid.test(chave)) return context.json({ erro: { codigo: "CHAVE_INVALIDA", mensagem: "Idempotency-Key UUID obrigatória." } }, 400);
+    let body: unknown;
+    try { body = await context.req.json(); }
+    catch { return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "JSON inválido." } }, 400); }
+    const parsed = SincronizarStatusRequestSchema.safeParse(body);
+    if (!parsed.success || parsed.data.numeroChamado !== context.req.param("numero")) {
+      return context.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise a sincronização do chamado." } }, 400);
+    }
+    try {
+      if (failSyncStatus) throw new Error("Falha de sincronização configurada para demonstração.");
+      const resposta = await sincronizarStatusIdempotente(pool, chave, donoId, parsed.data);
+      await afterSyncCommit?.(chave);
+      return context.json(resposta);
+    } catch (error) {
+      if (error instanceof ChamadoNaoEncontrado) return context.json({ erro: { codigo: "NAO_ENCONTRADO", mensagem: "Chamado não encontrado." } }, 404);
+      if (error instanceof ChaveEmConflito) return context.json({ erro: { codigo: "CHAVE_EM_CONFLITO", mensagem: error.message } }, 409);
       return context.json({ erro: { codigo: "ENVIO_EM_VERIFICACAO", mensagem: "Verifique o resultado com a mesma chave." } }, 503);
     }
   });

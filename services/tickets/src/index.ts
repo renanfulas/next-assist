@@ -27,6 +27,7 @@ const app = createApp({
   pool,
   serviceToken,
   failReads: process.env.TICKETS_FAIL_READS === "true",
+  failSyncStatus: process.env.TICKETS_FAIL_SYNC_STATUS === "true",
   afterCreateCommit: async () => {
     if (dropFirstResponse) {
       dropFirstResponse = false;

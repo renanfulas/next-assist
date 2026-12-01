@@ -11,6 +11,7 @@ const ContextoReplaySchema = z.object({
 });
 const CandidatoSchema = z.object({ numero: z.string(), donoId: z.string(), titulo: z.string(), categoria: z.string(), status: z.string(), resolvidoEm: z.string().nullable() });
 const OperacaoDoRascunhoSchema = z.object({ status: z.enum(["pendente", "aplicada", "recusada"]), revisao: z.number().int() }).nullable();
+const TransferenciaReplaySchema = z.object({ numeroChamado: z.string().nullable() }).nullable();
 
 export type ResultadoReplay =
   | { status: "indisponivel"; motivo: string }
@@ -31,7 +32,8 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
   const proposta = PropostaSchema.nullable().safeParse(registro.contextoUsado.propostaObservada);
   const operacaoDoRascunho = OperacaoDoRascunhoSchema.safeParse(registro.contextoUsado.operacaoDoRascunho);
   const chamadoSelecionado = ChamadoSchema.nullable().safeParse(registro.contextoUsado.chamadoSelecionado ?? null);
-  if (!contexto.success || !candidatos.success || !proposta.success || !operacaoDoRascunho.success || !chamadoSelecionado.success) return { status: "indisponivel", motivo: "O contexto completo do kernel não foi registrado neste turno." };
+  const transferencia = TransferenciaReplaySchema.safeParse(registro.contextoUsado.transferencia ?? null);
+  if (!contexto.success || !candidatos.success || !proposta.success || !operacaoDoRascunho.success || !chamadoSelecionado.success || !transferencia.success) return { status: "indisponivel", motivo: "O contexto completo do kernel não foi registrado neste turno." };
   const parametros: ContextoKernel = {
     donoId: registro.estadoAnterior.funcionarioId,
     agora: new Date(registro.agora),
@@ -45,13 +47,21 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
     ...(contexto.data.camposPropostos ? { camposPropostos: contexto.data.camposPropostos } : {}),
   };
   const decisao = decidir(registro.estadoAnterior, registro.entradaEfetiva, parametros);
+  const numeroChamado = decisao.acao === "transferir" ? transferencia.data?.numeroChamado : null;
+  const efeitoStatus = numeroChamado ? OperacaoSchema.parse({
+    operacaoId: contexto.data.operacaoId, conversaId: registro.estadoAnterior.conversaId,
+    rascunhoId: null, revisao: null, sequencia: contexto.data.estadoResultante.versao,
+    tipo: "sincronizar_status", donoId: registro.estadoAnterior.funcionarioId,
+    payload: { conversaId: registro.estadoAnterior.conversaId, numeroChamado, sequencia: contexto.data.estadoResultante.versao, statusDesejado: "aguardando_analista" },
+  }) : null;
+  const operacaoObtida = decisao.operacao ?? efeitoStatus;
   const esperado = { acao: registro.decidiu.acao, regras: registro.decidiu.regras, operacoes: registro.operacoes.length };
-  const obtido = { acao: decisao.acao, regras: decisao.regras, operacoes: decisao.operacao ? 1 : 0 };
+  const obtido = { acao: decisao.acao, regras: decisao.regras, operacoes: operacaoObtida ? 1 : 0 };
   const diferencas: string[] = [];
   if (esperado.acao !== obtido.acao) diferencas.push("Ação");
   if (canonico(esperado.regras) !== canonico(obtido.regras)) diferencas.push("Regras");
   if (canonico(contexto.data.estadoResultante) !== canonico({ ...decisao.estado, versao: Math.max(decisao.estado.versao, registro.estadoAnterior.versao + 1) })) diferencas.push("Estado resultante");
   const operacaoEsperada = registro.operacoes[0];
-  if (Boolean(operacaoEsperada) !== Boolean(decisao.operacao) || (operacaoEsperada && decisao.operacao && canonico(OperacaoSchema.parse(operacaoEsperada)) !== canonico(OperacaoSchema.parse(decisao.operacao)))) diferencas.push("Operação planejada");
+  if (Boolean(operacaoEsperada) !== Boolean(operacaoObtida) || (operacaoEsperada && operacaoObtida && canonico(OperacaoSchema.parse(operacaoEsperada)) !== canonico(OperacaoSchema.parse(operacaoObtida)))) diferencas.push("Operação planejada");
   return { status: diferencas.length ? "divergente" : "igual", esperado, obtido, diferencas };
 }
