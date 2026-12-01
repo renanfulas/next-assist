@@ -211,7 +211,7 @@ O gate gravado de CI usa o artefato real versionado do prompt M2 como linha de b
 
 ## 10. Segurança, custo e deploy
 
-- Chaves só no `.env` (`.env.example` completo); cookie `httpOnly`, assinado; papel checado no console.
+- Chaves só no `.env` (`.env.example` completo); cookie `httpOnly` com identificador opaco de sessão persistida e expiração de oito horas; papel checado no console. O login de demonstração ainda não valida senha real.
 - 30 mensagens/sessão, 10/min por usuário, teto diário de tokens (`ORCAMENTO_DIARIO_TOKENS`).
 - Logs sem conteúdo de mensagens.
 - Deploy opcional no Fly.io com web e tickets conectados a PostgreSQL persistente. Aplicar as migrações de cada serviço antes de liberar a aplicação e, se houver publicação, configurar backup e verificar uma restauração dos dois bancos em ambiente separado.
@@ -241,7 +241,7 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
 
-### Estado após a sprint M4
+### Estado durante a integração da sprint M5
 
 M0 e M1 estão integrados. A [sprint M2](sprints/m2-transparencia.md) implementou leitura do equipamento autenticado, aplicabilidade determinística do artigo VPN 809, bloqueio de rascunho sem pedido, etiquetas ao vivo, Registro de Decisão detalhado, painel e replay restritos ao dono, segurança heurística e contrafactuais. A avaliação real do prompt atual passou em 10/10 mensagens sintéticas, incluindo 7/7 críticas, com uma chamada por caso. Isso demonstra os casos medidos, sem provar estabilidade estatística ou cumprir a meta global de M6. O indicador heurístico ainda não aciona a política de baixa confiança; isso exige os cenários de M6.
 
@@ -249,7 +249,9 @@ O [M3](sprints/m3-fidelidade.md) alinhou login, chat e perfil ao protótipo em d
 
 O [M4](sprints/m4-consulta.md) liga o chamado vencido de Ana ao seletor, preserva seu prazo original, grava a transferência N2 e calcula a nova previsão desde o encaminhamento. A consulta com falha serve dados anteriores identificados pelo dono e horário, sem autorizar a seleção automática. O cache foi persistido no banco da web porque módulos separados do Next não partilhavam o último valor em memória. O segundo E2E e um teste isolado de falha de leitura cobrem esses efeitos. O contrato atual ainda não informa a primeira resposta separadamente da última atualização; a função pura já distingue os dois instantes, mas a API do legado precisa evoluir antes de prometer um prazo subsequente.
 
-O próximo marco é M5: console de analista com filtro e histórico, assumir/devolver/encerrar com versão esperada, pausa desde a fila e sincronização opcional do chamado com sequência e recibo estável. O E2E usa duas abas e força a disputa 409, falha de sincronização e entrega invertida de status. O contrato de status do legado entra em commit próprio antes das trilhas dependentes.
+O [M5](sprints/m5-atendimento-humano.md) implementa console de analista com filtro, busca, histórico e Raio-X. Cookies por papel permitem manter chat e console abertos; a autenticação permanece de demonstração. Os comandos trazem `versaoEsperada`; versão defasada retorna 409 com a conversa atual, e ação sem atribuição vigente é negada. O pedido humano sem chamado entra em N1 sem escrever no legado. Vencido ou Crítica usa N2. O agent pausa desde a fila e só retoma após devolução com nota.
+
+Se houver chamado em foco, transferência e tomada criam operação `sincronizar_status` na mesma transação da mudança local; encerramento só sincroniza `resolvido` quando o analista escolhe essa opção. O legado aplica apenas sequência maior por vínculo e conserva recibo de operação `superada`. A entrega local retoma pendências em leituras, stream ou turno posterior; o M5 ainda não tem trabalhador automático. O aceite final do marco depende do terceiro E2E em duas abas, falha e retomada da sincronização, entrega invertida 2–1–1, testes, evals e CI verdes. M6 segue com as regras restantes e a meta global de avaliação real.
 
 ### Regras de trabalho
 
