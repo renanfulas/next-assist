@@ -46,6 +46,11 @@ test("Ana seleciona chamado vencido, vê N2 e o agent permanece pausado após re
   await page.getByRole("button", { name: new RegExp(numero) }).click();
   await expect(page.getByRole("status").filter({ hasText: "Atendimento encaminhado à equipe N2" })).toBeVisible();
   await expect(page.getByRole("region", { name: `Detalhes do chamado ${numero}` })).toContainText("Vencido");
+  if (process.env.M4_CAPTURE === "1") {
+    await page.screenshot({ path: "test-results/m4-desktop.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: "test-results/m4-mobile.png", fullPage: true });
+  }
   const leitura = await page.request.get("/api/conversa");
   expect(leitura.status()).toBe(200);
   const snapshot = await leitura.json();

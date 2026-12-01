@@ -29,6 +29,8 @@ pnpm exec playwright test --config apps/web/server/evals/playwright-m4.config.ts
 
 O E2E da falha usa portas isoladas e reduz o TTL do cache somente no processo de teste. O proxy corta as leituras do legado depois de uma leitura válida: a tela mostra “dados salvos” com horário, e selecionar um chamado não transfere nem grava foco sem revalidação atual.
 
+As capturas locais em 1280 px e 390 px foram comparadas com `docs/prototipo/03-consulta-chamado.png`. O seletor, o detalhe, a hierarquia e o espaço de composição seguem a referência; o aviso N2 substitui a oferta de chamar um analista porque a regra atual exige transferência automática. A inspeção encontrou sobreposição entre número e título no seletor, corrigida antes da integração.
+
 ## Limites para M5 e M6
 
 - O contrato `Chamado` ainda não distingue primeira resposta de atualização interna. O domínio aceita ambos, mas a leitura M4 preserva `prazoRespostaEm` e não deduz uma primeira resposta a partir de `atualizadoEm`.
