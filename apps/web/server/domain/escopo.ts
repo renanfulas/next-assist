@@ -12,6 +12,7 @@ const indicadores: ReadonlyArray<{ assunto: Exclude<AssuntoAtendimento, "indeter
   { assunto: "financeiro", padrao: /\b(?:reembolso|nota fiscal|pagamento de fornecedor|presta[cç][aã]o de contas|fatura)\b/iu },
   { assunto: "facilities", padrao: /\b(?:ar condicionado|limpeza|manuten[cç][aã]o predial|banheiro|mesa quebrada|cadeira quebrada)\b/iu },
 ];
+const pedidoSetor = /\b(?:quero|preciso|gostaria|pode|poderia|me)\b.{0,25}\b(?:falar|conversar|encaminhar|encaminhe|atendimento|ajuda)\b.{0,25}\b(rh|financeiro|facilities)\b/iu;
 
 /** Classificação conservadora da mensagem atual: departamento da pessoa não é assunto do pedido. */
 export function classificarAssuntoMensagem(texto: string): { assunto: AssuntoAtendimento; evidenciaVerificada: boolean; trecho: string | null } {
@@ -20,6 +21,11 @@ export function classificarAssuntoMensagem(texto: string): { assunto: AssuntoAte
     const trecho = mensagem.match(padrao)?.[0];
     return trecho ? [{ assunto, trecho }] : [];
   });
+  const setorExplicito = mensagem.match(pedidoSetor);
+  if (setorExplicito?.[1]) {
+    const assunto = setorExplicito[1].toLocaleLowerCase("pt-BR") as "rh" | "financeiro" | "facilities";
+    if (!encontrados.some((item) => item.assunto === assunto)) encontrados.push({ assunto, trecho: setorExplicito[0] });
+  }
   if (encontrados.length !== 1) return { assunto: "indeterminado", evidenciaVerificada: false, trecho: null };
   const unico = encontrados[0]!;
   return { assunto: unico.assunto, evidenciaVerificada: true, trecho: unico.trecho };

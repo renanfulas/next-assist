@@ -26,12 +26,15 @@ describe("escopo do service desk", () => {
     expect(rh).toEqual({ assunto: "rh", evidenciaVerificada: true, trecho: "holerite" });
     expect(avaliarEscopo(rh)).toMatchObject({ acao: "redirecionar", destino: "rh" });
     expect(classificarAssuntoMensagem("O ar condicionado da sala parou.").assunto).toBe("facilities");
+    expect(avaliarEscopo(classificarAssuntoMensagem("Preciso falar com RH sobre meu benefício."))).toMatchObject({ acao: "redirecionar", destino: "rh" });
+    expect(avaliarEscopo(classificarAssuntoMensagem("Pode me encaminhar ao Financeiro?"))).toMatchObject({ acao: "redirecionar", destino: "financeiro" });
   });
 
   it("deixa assunto misto, mera área e citação como indeterminados", () => {
     for (const texto of [
       "Preciso do holerite e o notebook travou.",
       "Sou do RH e tenho uma dúvida.",
+      "Meu notebook travou e preciso falar com RH.",
       "O colega disse ‘preciso do holerite’, mas minha dúvida é sobre outro tema.",
     ]) {
       expect(classificarAssuntoMensagem(texto)).toEqual({ assunto: "indeterminado", evidenciaVerificada: false, trecho: null });
