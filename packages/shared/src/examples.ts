@@ -152,6 +152,7 @@ export const rascunhoTipado = {
       prioridade: "alta",
       acaoAlvo: "criar_chamado",
       criadoEm: "2026-11-30T13:00:00.000Z",
+      perguntasFeitas: 1,
     },
   } satisfies Rascunho,
   edicao: {

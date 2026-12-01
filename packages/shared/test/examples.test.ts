@@ -84,6 +84,12 @@ describe("exemplos de contrato M0", () => {
       "categoria",
       "afetados",
     ]);
+    expect(
+      CamposEditaveisRascunhoSchema.parse({
+        ...rascunhoTipado.edicaoComCampoCalculado,
+        perguntasFeitas: 0,
+      }),
+    ).toEqual({ titulo: "VPN parada" });
     expect(CamposEditaveisRascunhoSchema.parse(rascunhoTipado.edicaoComCampoCalculado)).toEqual({
       titulo: "VPN parada",
     });

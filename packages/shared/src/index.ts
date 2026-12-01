@@ -51,6 +51,8 @@ export const CamposRascunhoSchema = CamposEditaveisRascunhoSchema.extend({
   acaoAlvo: AcaoAlvoRascunhoSchema.optional(),
   numeroChamadoAlvo: z.string().min(1).nullable().optional(),
   criadoEm: z.string().datetime().optional(),
+  /** Perguntas já feitas com campo obrigatório faltando; o servidor conta, ninguém edita. */
+  perguntasFeitas: z.number().int().nonnegative().optional(),
 });
 
 export const RascunhoSchema = z.object({
