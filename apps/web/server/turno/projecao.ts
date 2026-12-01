@@ -129,7 +129,7 @@ export async function snapshotDoDono(usuario: UsuarioSessao, sessaoId?: string):
   }
   let rascunho: DraftView | null = null;
   if (estado.rascunho) {
-    const campos = z.object({ titulo: z.string().optional(), descricao: z.string().optional(), categoria: z.string().optional(), afetados: z.string().optional(), prioridade: PrioridadeSchema.nullable().optional(), criadoEm: z.string().datetime().optional(), acaoAlvo: z.enum(["atualizar_chamado", "reabrir_chamado"]).optional(), numeroChamadoAlvo: z.string().optional() }).parse(estado.rascunho.campos);
+    const campos = z.object({ titulo: z.string().optional(), descricao: z.string().optional(), categoria: z.string().optional(), afetados: z.string().optional(), prioridade: PrioridadeSchema.nullable().optional(), criadoEm: z.string().datetime().optional(), acaoAlvo: z.enum(["criar_chamado", "atualizar_chamado", "reabrir_chamado"]).optional(), numeroChamadoAlvo: z.string().optional() }).parse(estado.rascunho.campos);
     const operacao = OperacaoRowSchema.safeParse(operations.rows[0]);
     const recibo = z.object({ numeroChamado: z.string().nullable() }).safeParse(operacao.success ? operacao.data.recibo : null);
     const estadoEnvio: DraftView["estado"] = recibo.success && recibo.data.numeroChamado ? "enviado" : operacao.success ? operacao.data.status === "recusada" ? "erro" : "verificando" : "aguardando_confirmacao";

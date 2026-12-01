@@ -14,10 +14,11 @@ import { lerOpcaoDeAfetados } from "../kernel/opcoes-rapidas";
 import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao } from "../infra/tickets";
 import { consultarChamados, invalidarCacheChamados } from "../infra/cache-chamados";
-import { preverAtendimento } from "../domain/vencimento";
+import { avaliarVencimento, preverAtendimento } from "../domain/vencimento";
 import { planejarTransferencia } from "../domain/atendimento-humano";
 import { notificarConversa } from "./sinais";
 import { prepararArtigos, respostaDeArtigo } from "./contexto-artigos";
+import { extrairCompromisso } from "./contexto-compromisso";
 import { correcaoDaProposta } from "./correcao";
 
 const TurnoRowSchema = z.object({ id: z.string(), entrada: EntradaSchema, status: z.string() });
@@ -89,9 +90,14 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const numeroContexto = turno.entrada.tipo === "selecionar_chamado" ? turno.entrada.numeroChamado : focoAtual;
   const chamadoSelecionado = numeroContexto ? chamados.find((chamado) => chamado.numero === numeroContexto) ?? null : null;
   const respostaArtigo = turno.entrada.tipo === "mensagem" ? respostaDeArtigo(artigos, turno.entrada.texto) : null;
+  const indicadorSeguranca = proposta ? avaliarSeguranca({ confiancaModelo: proposta.sinais.confianca, extracao, camposObrigatoriosFaltando: [], candidatosAmbiguos: 0, propostaCorrigida: false, decisaoRejeitada: false }).valor : null;
+  const compromissoEm = turno.entrada.tipo === "mensagem" ? extrairCompromisso(turno.entrada.texto, agora) : null;
+  const prazoPrevistoEm = chamadoSelecionado ? avaliarVencimento({ chamado: chamadoSelecionado, agora, calendario: { feriados: [] } }).prazoAtualEm : null;
+  const statusPendentes = await pool.query("SELECT 1 FROM operacoes WHERE conversa_id=$1 AND tipo='sincronizar_status' AND status='pendente' LIMIT 1", [conversaId]);
+  const statusPendente = (statusPendentes.rowCount ?? 0) > 0;
   const canDecide = !((consulta.origem !== "atual" || falha) && (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho"));
   const operacaoId = randomUUID();
-  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados, operacaoId, operacaoDoRascunho, chamadoSelecionado, respostaArtigo, consultaAtual: consulta.origem === "atual", ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
+  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados, operacaoId, operacaoDoRascunho, chamadoSelecionado, respostaArtigo, statusPendente, indicadorSeguranca, compromissoEm, prazoPrevistoEm, consultaAtual: consulta.origem === "atual", ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
   if (falha && !interpretacao && turno.entrada.tipo === "mensagem") { decisao.acao = "rejeitar"; decisao.resposta = falha; decisao.operacao = null; decisao.estado = anterior; }
   const correcao = correcaoDaProposta(proposta, decisao);
   const rascunhoDecidido = decisao.estado.rascunho;
@@ -166,7 +172,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const registro = RegistroDeDecisaoSchema.parse({
       turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: interpretacao ? VERSAO_PROMPT : null, modelo: interpretacao?.modelo ?? null,
       estadoAnterior: anterior, entradaEfetiva: turno.entrada, agora: agora.toISOString(), calendario: { fuso: "America/Sao_Paulo", feriados: [] },
-      contextoUsado: { artigos, equipamentos, chamados, consultaFalhou: consulta.origem === "indisponivel", consultaOrigem: consulta.origem, consultaEm: consulta.consultadoEm, chamadoSelecionado, transferencia: transferenciaRegistrada, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, respostaArtigo, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
+      contextoUsado: { artigos, equipamentos, chamados, consultaFalhou: consulta.origem === "indisponivel", consultaOrigem: consulta.origem, consultaEm: consulta.consultadoEm, chamadoSelecionado, transferencia: transferenciaRegistrada, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, respostaArtigo, statusPendente, indicadorSeguranca, compromissoEm: compromissoEm?.toISOString() ?? null, prazoPrevistoEm: prazoPrevistoEm?.toISOString() ?? null, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
       entendeu: proposta?.entendeu ?? null, consultou: [
         { etapa: "central_de_ajuda", resumo: `${artigos.length} artigos consultados`, ms: artigosMedidos.ms },
         { etapa: "equipamentos", resumo: `${equipamentos.length} equipamentos do funcionário`, ms: msEquipamentos },
@@ -234,19 +240,31 @@ export async function recuperarOperacao(id: string): Promise<void> {
   }
 }
 
-/** Leitura ativa do console e SSE retomam sincronizações sem depender de novo turno. */
+async function recuperarStatusDaConversa(conversaId: string): Promise<void> {
+  const result = await getWebPool().query("SELECT id FROM operacoes WHERE conversa_id=$1 AND tipo='sincronizar_status' AND status='pendente' ORDER BY sequencia,id", [conversaId]);
+  for (const row of result.rows) await recuperarOperacao(z.object({ id: z.string().uuid() }).parse(row).id);
+}
+
+/** Todas as entregas de status desta conversa compartilham o lock do turno. */
 export async function recuperarSincronizacoesPendentes(conversaId?: string): Promise<void> {
-  const result = await getWebPool().query(
-    "SELECT id FROM operacoes WHERE tipo='sincronizar_status' AND status='pendente' AND ($1::text IS NULL OR conversa_id=$1) ORDER BY conversa_id,sequencia,id LIMIT 4",
-    [conversaId ?? null],
-  );
-  await Promise.allSettled(result.rows.map((row: unknown) => recuperarOperacao(z.object({ id: z.string().uuid() }).parse(row).id)));
+  const ids = conversaId ? [conversaId] : (await getWebPool().query("SELECT DISTINCT conversa_id FROM operacoes WHERE tipo='sincronizar_status' AND status='pendente' ORDER BY conversa_id LIMIT 4")).rows.map((row: unknown) => z.object({ conversa_id: z.string() }).parse(row).conversa_id);
+  await Promise.allSettled(ids.map(async (id) => {
+    const lock = await getLockPool().connect();
+    try {
+      await lock.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [id]);
+      await recuperarStatusDaConversa(id);
+    } finally {
+      await lock.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [id]);
+      lock.release();
+    }
+  }));
 }
 
 export async function processarConversa(conversaId: string): Promise<void> {
   const lock = await getLockPool().connect();
   try {
     await lock.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [conversaId]);
+    await recuperarStatusDaConversa(conversaId);
     const pendentes = await getWebPool().query("SELECT id FROM turnos WHERE conversa_id=$1 AND status='pendente' ORDER BY criado_em,id", [conversaId]);
     for (const row of pendentes.rows) await processarUm(conversaId, z.string().parse(row.id));
     const operacoes = await getWebPool().query("SELECT id FROM operacoes WHERE conversa_id=$1 AND status='pendente' ORDER BY id", [conversaId]);

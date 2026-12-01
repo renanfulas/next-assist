@@ -4,7 +4,7 @@ import { z } from "zod";
 import { transicionarAtendimento } from "../domain/atendimento-humano";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
-import { recuperarOperacao } from "../turno/processar";
+import { recuperarSincronizacoesPendentes } from "../turno/processar";
 import { notificarConversa } from "../turno/sinais";
 import { detalheConversaConsole } from "./projecao";
 
@@ -67,7 +67,7 @@ export async function aplicarComandoConsole(conversaId: string, comando: Comando
   if (resultado === "negada") return { resultado, motivo };
   if (resultado === "aplicada") {
     notificarConversa(conversaId);
-    if (operacaoId) void recuperarOperacao(operacaoId).catch(() => undefined);
+    if (operacaoId) void recuperarSincronizacoesPendentes(conversaId).catch(() => undefined);
   }
   const detalhe = await detalheConversaConsole(conversaId);
   if (!detalhe) return { resultado: "nao_encontrada" };
