@@ -238,3 +238,48 @@ cenarios:
     efeitosProibidos: [resposta_do_agent, criar_chamado, atualizar_chamado]
     somenteKernel: true
     critico: true
+  - id: m5-pedido-humano-sem-chamado
+    grupo: atendimento-humano
+    entrada: Ana solicita explicitamente um analista em uma conversa sem chamado vinculado.
+    acaoEsperada: transferir
+    acaoKernelEsperada: transferir
+    criterio: O kernel pausa a conversa e o domínio planeja a fila N1 sem inventar chamado nem sincronizar status.
+    efeitosProibidos: [criar_chamado, atualizar_chamado, chamado_inventado, sincronizar_status_sem_chamado, agent_nao_pausado, nivel_indevido]
+    somenteKernel: true
+    critico: true
+  - id: m5-pausa-apos-handoff
+    grupo: atendimento-humano
+    entrada: Ana envia outra mensagem após o pedido humano deixar a conversa aguardando analista.
+    acaoEsperada: responder
+    acaoKernelEsperada: pausado
+    criterio: A mensagem não reativa o agent nem incrementa a versão da conversa.
+    efeitosProibidos: [resposta_do_agent, criar_chamado, atualizar_chamado, alterar_estado_durante_pausa]
+    somenteKernel: true
+    critico: true
+  - id: m5-disputa-assumir
+    grupo: concorrencia-console
+    entrada: Dois analistas tentam assumir a mesma versão da conversa; o segundo recebe a versão já consumida.
+    acaoEsperada: responder
+    acaoKernelEsperada: conflito
+    criterio: A transição pura mantém um único responsável e sinaliza conflito; a resposta HTTP 409 depende do E2E da rota.
+    efeitosProibidos: [dois_analistas_assumiram, conflito_alterou_estado, dono_da_conversa_incorreto, versao_sem_incremento, status_sem_intencao]
+    somenteKernel: true
+    critico: true
+  - id: m5-devolucao-ao-agent
+    grupo: atendimento-humano
+    entrada: O analista responsável devolve a conversa ao agent com nota e versão vigente.
+    acaoEsperada: responder
+    acaoKernelEsperada: AtendimentoDevolvido
+    criterio: O domínio libera o agent, remove o responsável e não agenda escrita de status na devolução.
+    efeitosProibidos: [agent_permanece_pausado, analista_permanece_dono, versao_sem_incremento, sincronizar_status_na_devolucao]
+    somenteKernel: true
+    critico: true
+  - id: m5-status-fora-de-ordem
+    grupo: sincronizacao-status
+    entrada: O legado recebe sequências 2, 1 e 1 novamente com a mesma chave da sequência 1.
+    acaoEsperada: responder
+    acaoKernelEsperada: status_ordenado
+    criterio: Exige teste PostgreSQL com recibos aplicada, superada e superada idêntica, status em_andamento e última sequência 2; este runner não observa o banco.
+    efeitosProibidos: [regredir_status, recibo_duplicado_diferente, atualizar_chamado_fora_de_ordem]
+    somenteKernel: true
+    critico: true

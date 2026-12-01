@@ -11,6 +11,12 @@ describe("gate de regressão dos evals", () => {
     expect(violacoesDoGate(modelo, kernel, true)).toContain("modo estrito exige todos os cenários aprovados");
   });
 
+  it("mantém a ordem 2,1,1 pendente até observar o banco no modo estrito", () => {
+    const kernel = [{ id: "m5-status-fora-de-ordem", status: "pendente" as const, desvios: [], regressao: false }];
+    expect(violacoesDoGate([], kernel, false)).toEqual([]);
+    expect(violacoesDoGate([], kernel, true)).toContain("modo estrito exige todos os cenários aprovados");
+  });
+
   it("não tolera os desvios do spike antigo como linha de base atual", () => {
     const modelo = [{ id: "vpn-win11", status: "divergente" as const, desvios: ["ação propor_rascunho; esperada responder"], regressao: true }];
     expect(violacoesDoGate(modelo, [], false)).toContain("modelo vpn-win11: ação propor_rascunho; esperada responder");
