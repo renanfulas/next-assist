@@ -27,9 +27,11 @@ describe("kernel de confirmação M1", () => {
     expect(decidir(estado, clique, { ...contexto, prioridade: null }).operacao).toBeNull();
   });
 
-  it("converte o mesmo problema aberto em atualização", () => {
+  it("apresenta nova revisão antes de converter o mesmo problema aberto em atualização", () => {
     const candidato = { numero: "INC-20311", donoId: "bruno", titulo: "VPN 809", categoria: "Rede e VPN" as const, status: "aberto" as const, resolvidoEm: null };
-    expect(decidir(estado, clique, { ...contexto, candidatos: [candidato] }).operacao).toMatchObject({ tipo: "atualizar_chamado", payload: { numeroChamado: "INC-20311" } });
+    const revisao = decidir(estado, clique, { ...contexto, candidatos: [candidato] });
+    expect(revisao).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { revisao: 3, campos: { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: "INC-20311" } } } });
+    expect(decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [candidato] }).operacao).toMatchObject({ tipo: "atualizar_chamado", payload: { numeroChamado: "INC-20311" } });
     expect(decidir(estado, clique, { ...contexto, candidatos: [{ ...candidato, donoId: "ana" }] }).operacao).toMatchObject({ tipo: "criar_chamado" });
   });
 
@@ -86,6 +88,17 @@ describe("kernel de confirmação M1", () => {
     });
     expect(resposta).toMatchObject({ acao: "responder", operacao: null });
     expect(resposta.resposta).toContain(orientacao);
+  });
+
+  it("responde a pergunta primeiro e preserva o pedido distinto de abertura", () => {
+    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Como resolvo o erro 809 da VPN no Windows 10? Também quero abrir um chamado de acesso ao SAP." };
+    const resposta = decidir({ ...estado, rascunho: null }, entrada, { ...contexto,
+      proposta: { ...proposta, acao: "propor_rascunho" },
+      camposPropostos: { titulo: "Acesso SAP", descricao: entrada.texto, tipo: "INC", categoria: "Acesso", afetados: "pessoa" },
+      respostaArtigo: { artigoId: "vpn-809-win10", texto: "Reinstale o cliente VPN e reinicie o computador." },
+    });
+    expect(resposta).toMatchObject({ acao: "responder", operacao: null, estado: { rascunho: null } });
+    expect(resposta.resposta).toContain("Também registrei seu pedido de abertura");
   });
 
   it("prepara complemento do chamado aberto e só escreve após confirmar a revisão", () => {

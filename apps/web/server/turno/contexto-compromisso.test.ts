@@ -11,4 +11,5 @@ it("extrai compromisso explícito de hoje e amanhã no fuso do atendimento", () 
 it("não inventa data quando falta horário ou ele é inválido", () => {
   expect(extrairCompromisso("Meu compromisso é urgente.", agora)).toBeNull();
   expect(extrairCompromisso("Tenho reunião hoje às 25h.", agora)).toBeNull();
+  expect(extrairCompromisso("O prazo do chamado é amanhã às 15h.", agora)).toBeNull();
 });

@@ -3,6 +3,9 @@ export function extrairCompromisso(texto: string, agora: Date): Date | null {
   if (!Number.isFinite(agora.getTime())) throw new Error("Instante inválido.");
   const trecho = texto.match(/\b(hoje|amanh[aã])\s+.{0,45}?(?:às|as)\s*(\d{1,2})(?::(\d{2}))?\s*h?\b/iu);
   if (!trecho) return null;
+  const inicio = trecho.index ?? 0;
+  const contexto = texto.slice(Math.max(0, inicio - 70), inicio).toLocaleLowerCase("pt-BR");
+  if (!/(?:reuni[aã]o|compromisso|apresenta[cç][aã]o|entrevista|entrega|preciso\s+(?:acessar|usar|participar))/iu.test(contexto)) return null;
   const hora = Number(trecho[2]);
   const minuto = Number(trecho[3] ?? 0);
   if (hora > 23 || minuto > 59) return null;
