@@ -4,7 +4,7 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M0 a M6 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. O M5 acrescentou console do analista e comandos versionados. O [M6](docs/sprints/m6-cobertura.md) concluiu dúvida por artigo, complemento, reabertura, escopo e segurança; a [avaliação real atual](docs/evals/README.md) passou em 30/30 casos sintéticos, com zero falhas críticas em uma execução por caso.
+**Estado atual — M0 a M7 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. O M5 acrescentou console do analista e comandos versionados. O [M6](docs/sprints/m6-cobertura.md) concluiu dúvida por artigo, complemento, reabertura, escopo e segurança; a [avaliação real atual](docs/evals/README.md) passou em 30/30 casos sintéticos, com zero falhas críticas em uma execução por caso. O [M7](docs/sprints/m7-entrega.md) validou instalação e fluxos em uma worktree limpa com PostgreSQL novo.
 
 | Para quem quer… | Onde começar |
 |---|---|
@@ -31,6 +31,8 @@ pnpm dev
 
 A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/pronto`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. O serviço persiste chamados, atualizações e recibos idempotentes no seu banco.
 
+Em uma segunda cópia local enquanto a primeira usa 5432, configure outra `POSTGRES_PORT` no `.env` (por exemplo, `55433`) e a mesma porta nas duas `DATABASE_URL`. Se as pastas tiverem o mesmo nome, defina também um `COMPOSE_PROJECT_NAME` diferente para manter volumes separados. Em volume novo, `db:setup` espera os dois bancos da aplicação antes de migrar; o primeiro `pg_isready` sozinho não garante que a inicialização terminou.
+
 O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. O seed do serviço cria seus chamados de demonstração, inclusive três de Ana e um vencido. Podem ser repetidos sem redefinir conversas existentes. Se `INC-20311` já pertencer a outro dono num banco usado, o seed reserva `INC-30311` para Ana; escolha o chamado pela lista, sem fixar o número. Use os e-mails `nome@nexo.local` com qualquer senha não vazia no login de demonstração.
 
 As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. `/api/decisoes/{turnoId}` lê o registro completo e `/api/decisoes/{turnoId}/replay` compara a decisão registrada ao kernel atual. Ambas são somente de leitura e restritas ao dono autenticado. O navegador nunca envia o id do dono do chamado. O M5 usa cookies separados para funcionário e analista, permitindo chat e console em abas simultâneas. O login continua sendo de demonstração, sem autenticação real.
@@ -44,6 +46,8 @@ No [M5](docs/sprints/m5-atendimento-humano.md), Rafael usa `/console` para filtr
 No M5, typecheck, lint e build de produção passaram; os testes somaram 186 aprovações, o conjunto E2E passou em 10/10 e a retomada da operação no PostgreSQL da web passou em 2/2. A entrega 2→1→1 foi verificada com o serviço real por E2E.
 
 No M6, a suíte passou em 9 testes dos contratos, 212 da web e 30 do serviço, além dos três E2E novos com PostgreSQL e legado reais. `pnpm eval` executa os cenários gravados sem chamar o modelo. O gate real M6 da CI valida o artefato de 30 propostas atuais, com meta de ≥90% e zero falhas críticas: `pnpm --filter @nexo/web exec node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release`. O corpus de propostas não observa efeitos; testes de kernel, banco e navegador cobrem isolamento, confirmação, idempotência e pausa. A CI também roda o build de produção, perde o primeiro recibo e simula leitura degradada.
+
+No [ensaio limpo do M7](docs/sprints/m7-entrega.md), `pnpm install --frozen-lockfile`, setup e seed em volume novo, isolamento, lint, typecheck, build e gate M6 passaram. Foram **252/252 testes** e **13/13 E2E** contra o build de produção; as capturas desktop e mobile do chamado vencido foram revisadas. Para repetir os E2E locais no build de produção, execute `pnpm --filter @nexo/web exec next build`, `pnpm exec playwright install chromium` e defina `CI=1` ao rodar `pnpm e2e`.
 
 O [relatório M6](docs/evals/README.md) registra **30/30 casos sintéticos aprovados**, sem falhas críticas, com 77.924 tokens de entrada, 12.592 de saída, 6.303 ms de latência média e 8.934 ms no p95. O adaptador não informa custo faturado em USD. Uma amostra por caso não mede variabilidade entre chamadas. As avaliações M1 e M2 continuam disponíveis como histórico.
 
@@ -100,7 +104,7 @@ No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, f
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 
-O deploy é opcional no M7. A proposta é usar PostgreSQL persistente, credenciais por serviço, backup dos dois bancos, limite por sessão e orçamento diário do modelo. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
+O deploy era opcional no M7 e não foi executado. Para publicar depois, a proposta é usar PostgreSQL persistente, credenciais por serviço, backup dos dois bancos, limite por sessão e orçamento diário do modelo. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
 
 ## Ordem de desenvolvimento
 

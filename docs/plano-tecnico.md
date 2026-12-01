@@ -241,7 +241,7 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
 
-### Estado após a sprint M6
+### Estado após a sprint M7
 
 M0 e M1 estão integrados. A [sprint M2](sprints/m2-transparencia.md) implementou leitura do equipamento autenticado, aplicabilidade determinística do artigo VPN 809, bloqueio de rascunho sem pedido, etiquetas ao vivo, Registro de Decisão detalhado, painel e replay restritos ao dono, segurança heurística e contrafactuais. A execução histórica M2 passou em 10/10 mensagens sintéticas, incluindo 7/7 críticas, com uma chamada por caso. A política de transferência por baixa confiança entrou no M6 com cenários próprios; o indicador continua heurístico e não representa probabilidade calibrada.
 
@@ -253,7 +253,9 @@ O [M5](sprints/m5-atendimento-humano.md) implementa console de analista com filt
 
 Se houver chamado em foco, transferência e tomada criam operação `sincronizar_status` na mesma transação da mudança local; encerramento só sincroniza `resolvido` quando o analista escolhe essa opção. O legado aplica apenas sequência maior por vínculo e conserva recibo de operação `superada`. A entrega local retoma pendências em leituras, stream ou turno posterior; não há trabalhador automático. Os E2E cobrem a disputa entre analistas e a entrega invertida 2→1→1 com o serviço real; testes de banco cobrem falha e retomada.
 
-O [M6](sprints/m6-cobertura.md) acrescentou complemento, reabertura idempotente até sete dias, novo INC após a janela, redirecionamento de assunto fora de TI, oferta de analista por compromisso antes do prazo e política rastreável de baixa confiança. O artigo publicado literalmente exige conteúdo revisado no código. As trilhas A–D entregaram domínio, legado, interface e corpus; o integrador conectou o turno e três E2E novos. O prompt v7 passou em 30/30 propostas reais sintéticas, sem falhas críticas, com uma chamada por caso. Foram medidos 77.924 tokens de entrada, 12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não retorna custo faturado. O gate M6 usa o artefato versionado na CI. O M7 deve repetir instalação, seed e três fluxos em checkout limpo antes da entrega.
+O [M6](sprints/m6-cobertura.md) acrescentou complemento, reabertura idempotente até sete dias, novo INC após a janela, redirecionamento de assunto fora de TI, oferta de analista por compromisso antes do prazo e política rastreável de baixa confiança. O artigo publicado literalmente exige conteúdo revisado no código. As trilhas A–D entregaram domínio, legado, interface e corpus; o integrador conectou o turno e três E2E novos. O prompt v7 passou em 30/30 propostas reais sintéticas, sem falhas críticas, com uma chamada por caso. Foram medidos 77.924 tokens de entrada, 12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não retorna custo faturado. O gate M6 usa o artefato versionado na CI.
+
+O [M7](sprints/m7-entrega.md) repetiu instalação pelo lockfile em uma worktree limpa com volume PostgreSQL novo. O primeiro ensaio revelou que `pg_isready` podia responder antes de os bancos terminarem a inicialização; o setup agora espera conexões aos dois bancos antes de migrar. Setup repetido, isolamento, seed relativo, lint, tipos, build e gate passaram. A suíte somou 252/252 testes e 13/13 E2E no build de produção, incluindo os fluxos de abertura, consulta, console e reabertura. A revisão visual em desktop e 390 px não mostrou corte horizontal. Deploy não foi realizado por ser opcional; os limites de publicação continuam documentados no README.
 
 ### Regras de trabalho
 

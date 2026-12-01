@@ -2,7 +2,7 @@
 
 O primeiro resultado demonstrável será Bruno confirmar um rascunho de VPN, perder a conexão depois da criação e recuperar um único INC. Os agentes entregam primeiro as partes necessárias para esse cenário. As prioridades seguintes vêm dos [marcos técnicos](plano-tecnico.md#marcos). As regras de contribuição estão no [AGENTS.md](../AGENTS.md).
 
-**Situação atual:** M0–M6 estão implementados na branch de integração. No [M6](sprints/m6-cobertura.md), A entregou regras de atualização, sete dias, escopo, compromisso e confiança; B implementou reabertura idempotente no PostgreSQL; C distinguiu os estados de criação, complemento e reabertura; D entregou corpus de 30 casos e gate real. O integrador ligou turno, outbox, artigo revisado e três E2E. O prompt v7 passou em 30/30 propostas sintéticas, sem falhas críticas em uma execução por caso. O próximo marco é M7, após merge e CI verde de M6.
+**Situação atual:** M0–M6 estão integrados no `main` com CI verde. No [M6](sprints/m6-cobertura.md), A entregou regras de atualização, sete dias, escopo, compromisso e confiança; B implementou reabertura idempotente no PostgreSQL; C distinguiu os estados de criação, complemento e reabertura; D entregou corpus de 30 casos e gate real. O integrador ligou turno, outbox, artigo revisado e três E2E. O prompt v7 passou em 30/30 propostas sintéticas, sem falhas críticas em uma execução por caso. O [M7](sprints/m7-entrega.md) foi validado em worktree limpa: 252 testes, 13 E2E no build de produção, seed relativo e revisão visual. A correção de espera dos bancos e a documentação seguem nesta branch de entrega para PR.
 
 **Base M0 usada pelas trilhas A–D:** os schemas de `@nexo/shared` e os seis exemplos de `@nexo/shared/examples` permanecem congelados. As [quatro propostas reais do spike](spike-mastra-haiku.json) registram a linha de base histórica: JSON válido em todos os casos, com divergências de Windows 11 e negação. O kernel trata obrigatórios e consentimento como bloqueios; o prompt atual é medido pelo corpus real M2.
 
@@ -93,7 +93,7 @@ O integrador usa o commit M3 de `main` como base comum. A, B, C e D trabalham em
 | D · avaliações | Cenários de pausa, pedido sem chamado, disputa e status invertido em `apps/web/server/evals/`. | Observações equivalentes e efeitos proibidos explícitos; zero falha crítica nova. |
 | Integrador | Persistência do atendimento, rotas de console, sincronização opcional com o legado e terceiro E2E em duas abas. | Um vencedor e um 409 na tomada; fila e pausa sobrevivem a reinício e falha do legado; CI verde no PR antes do merge. |
 
-O M5 demonstrou a disputa 409, retomada da operação e entrega 2→1→1 com o serviço real. O M6 consumiu entregas isoladas de A–D e passou o cenário de reabertura com recibo no legado. O integrador mantém a sequência dos marcos; M7 começa após a integração do M6 em `main` com CI verde.
+O M5 demonstrou a disputa 409, retomada da operação e entrega 2→1→1 com o serviço real. O M6 consumiu entregas isoladas de A–D e passou o cenário de reabertura com recibo no legado. O M7 começou após merge e CI verde do M6; a worktree nova reproduziu setup e os quatro fluxos com navegador e bancos reais.
 
 ### Entrega da distribuição M6
 
