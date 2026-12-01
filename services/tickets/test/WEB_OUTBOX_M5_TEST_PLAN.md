@@ -1,0 +1,11 @@
+# Teste integrado da outbox M5: entrega 2 → 1 → 1
+
+Este teste deve entrar em `e2e/` depois da integração M5 da web. A branch da trilha B contém o endpoint de chamados, mas ainda não contém a criação da operação `sincronizar_status` nem a chamada HTTP correspondente na web; portanto o cenário não pode ser executado aqui como teste de integração.
+
+1. Criar usuário funcionário, conversa e chamado vinculado em bancos de teste isolados. Preparar duas operações reais em `operacoes` para o mesmo `conversa_id` e chamado, com `sequencia=1`/`aguardando_analista` e `sequencia=2`/`em_andamento`, `operacaoId` UUID distintos e `status='pendente'`. Usar o `dono_id` obtido da conversa. A transição que gera cada operação deve ser exercitada pelo fluxo web quando possível.
+2. Chamar `recuperarOperacao(id2)` antes de `recuperarOperacao(id1)`. Conferir que o legado termina em `em_andamento`, que `sincronizacoes_status.ultima_sequencia=2`, e que a operação 2 está `aplicada` com recibo `{operacaoId:id2,resultado:'aplicada',numeroChamado}`.
+3. Na primeira entrega da operação 1, fazer um proxy de teste encaminhar a requisição ao serviço e perder as três respostas HTTP (o cliente web tenta três vezes). Conferir que a operação 1 continua `pendente`, enquanto o serviço já gravou exatamente uma linha de idempotência para `id1`, com recibo `superada`; o status continua `em_andamento`.
+4. Restaurar o proxy e chamar `recuperarOperacao(id1)` novamente. Conferir que `operacoes.recibo` é exatamente o recibo `superada` previamente gravado no serviço, que `operacoes.status='aplicada'`, que `StatusChamadoSincronizado` e `ReciboRecebido` foram gravados uma única vez para `id1`, e que o chamado permanece em `em_andamento` com `ultima_sequencia=2`.
+5. Chamar `recuperarOperacao(id1)` mais uma vez. Conferir que nenhum novo evento ou mutação surge, que há um único recibo persistido na web e que a resposta idempotente do serviço para a mesma chave continua igual. Verificar também que outra chave com a mesma sequência 1 recebe `superada` sem alterar o chamado.
+
+O teste deve falhar se o proxy responder antes do commit do serviço, pois isso não exercita a recuperação de recibo perdido. Limpar registros criados em ambos os bancos ao final.
