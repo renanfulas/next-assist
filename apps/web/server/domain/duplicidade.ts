@@ -52,6 +52,9 @@ export function avaliarDuplicidade(contexto: ContextoDuplicidade): AvaliacaoDupl
     const escolhido = candidatos.find((chamado) => chamado.numero === contexto.numeroSelecionado);
     if (escolhido) return destino(escolhido);
     if (resolvidosForaJanela.some((chamado) => chamado.numero === contexto.numeroSelecionado)) {
+      if (candidatos.length > 0) {
+        return { acao: "esclarecer", numerosPossiveis: candidatos.map((chamado) => chamado.numero), regraIds: ["privacidade.dono", "duplicidade.ambigua"] };
+      }
       return { acao: "criar", regraIds: ["privacidade.dono", "reabertura.fora-janela"] };
     }
     return { acao: "esclarecer", numerosPossiveis: candidatos.map((c) => c.numero), regraIds: ["privacidade.dono", "duplicidade.ambigua"] };
