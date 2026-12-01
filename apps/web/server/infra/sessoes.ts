@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { LIMITES } from "@nexo/shared";
 import { z } from "zod";
 import { getWebPool } from "./db";
 
@@ -13,8 +14,8 @@ const UsuarioRowSchema = z.object({
 export type UsuarioSessao = z.infer<typeof UsuarioRowSchema>;
 
 export const LoginSchema = z.object({
-  email: z.email().trim().toLowerCase(),
-  senha: z.string().min(1),
+  email: z.email().max(LIMITES.email).trim().toLowerCase(),
+  senha: z.string().min(1).max(LIMITES.senha),
 });
 
 export async function criarSessao(

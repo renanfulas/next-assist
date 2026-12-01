@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { LIMITES } from "@nexo/shared";
 
 type Props = {
   onLogin: (email: string, senha: string) => Promise<void>;
@@ -92,6 +93,7 @@ export function LoginDemo({ onLogin, limiteMensagens, initialEmail = "bruno@nexo
                 id="login-email"
                 type="email"
                 autoComplete="username"
+                maxLength={LIMITES.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -114,6 +116,7 @@ export function LoginDemo({ onLogin, limiteMensagens, initialEmail = "bruno@nexo
                 id="login-senha"
                 type={mostrarSenha ? "text" : "password"}
                 autoComplete="current-password"
+                maxLength={LIMITES.senha}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
                 required

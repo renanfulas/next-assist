@@ -1,10 +1,11 @@
-import type { CriarChamadoRequest, Proposta } from "@nexo/shared";
+import { LIMITES, type CriarChamadoRequest, type Proposta } from "@nexo/shared";
 import {
   classificarPrioridade,
   type Classificacao,
   type Impacto,
   type Urgencia,
 } from "./prioridade";
+import { cortarTexto } from "./texto";
 import { retirarCitacoes } from "./texto-intencao";
 
 type Dado = Proposta["entendeu"]["dados"][number];
@@ -223,10 +224,10 @@ export function extrairDadosDaProposta(
       (campo === "problema" || campo === "titulo" || campo === "descricao") &&
       valorLiteral(dado)
     ) {
-      resultado.campos.titulo ??=
-        campo === "titulo"
-          ? dado.valor.trim().slice(0, 120)
-          : dado.evidencia!.trecho.trim().slice(0, 120);
+      resultado.campos.titulo ??= cortarTexto(
+        campo === "titulo" ? dado.valor.trim() : dado.evidencia!.trecho.trim(),
+        LIMITES.titulo,
+      );
       resultado.campos.descricao ??= mensagem.texto.trim();
       const tipo = extrairTipo(trecho);
       const categoria = extrairCategoria(trecho);
@@ -337,7 +338,7 @@ export function extrairDadosDaProposta(
       .split(/[.!?]/)
       .map((frase) => frase.trim())
       .find((frase) => extrairTipo(normalizar(frase)) && extrairCategoria(normalizar(frase)));
-    if (titulo) resultado.campos.titulo ??= titulo.slice(0, 120);
+    if (titulo) resultado.campos.titulo ??= cortarTexto(titulo, LIMITES.titulo);
     resultado.campos.descricao ??= mensagemDoProblema.texto.trim();
   }
   if (resultado.impacto && resultado.urgencia) {

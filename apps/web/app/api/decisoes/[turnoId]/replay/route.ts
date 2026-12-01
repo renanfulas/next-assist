@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LIMITES } from "@nexo/shared";
 import { z } from "zod";
 import { lerSessao } from "../../../../../server/infra/sessoes";
 import { idSessao } from "../../../auth";
@@ -22,7 +23,7 @@ export async function GET(
   const turnoId = z
     .string()
     .min(1)
-    .max(100)
+    .max(LIMITES.identificador)
     .safeParse((await params).turnoId);
   if (!turnoId.success) return NextResponse.json({ erro: "NAO_ENCONTRADO" }, { status: 404 });
   const registro =

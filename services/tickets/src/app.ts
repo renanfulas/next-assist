@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { Pool } from "pg";
 import {
   AtualizarChamadoRequestSchema,
   CriarChamadoRequestSchema,
+  LIMITE_CORPO_BYTES,
   ReabrirChamadoRequestSchema,
   SincronizarStatusRequestSchema,
 } from "@nexo/shared";
@@ -61,6 +63,16 @@ export function createApp({
     }
   });
 
+  const limiteDeCorpo = bodyLimit({
+    maxSize: LIMITE_CORPO_BYTES,
+    onError: (context) =>
+      context.json(
+        { erro: { codigo: "ENTRADA_GRANDE", mensagem: "Corpo da requisição grande demais." } },
+        413,
+      ),
+  });
+  app.use("/chamados", limiteDeCorpo);
+  app.use("/chamados/*", limiteDeCorpo);
   app.use("/chamados", async (context, next) => {
     if (!tokenValido(context.req.header("X-Service-Token"), serviceToken)) {
       return context.json(

@@ -5,7 +5,8 @@ import { lerSessao } from "../../../../../server/infra/sessoes";
 import { detalheConversaConsole } from "../../../../../server/console/projecao";
 import { aplicarComandoConsole } from "../../../../../server/console/comandos";
 import { recuperarSincronizacoesPendentes } from "../../../../../server/turno/processar";
-import { ComandoConsoleSchema } from "@nexo/shared";
+import { ComandoConsoleSchema, LIMITES } from "@nexo/shared";
+import { lerCorpoJson } from "../../../corpo";
 
 export const runtime = "nodejs";
 
@@ -27,7 +28,7 @@ export async function GET(
   const conversaId = z
     .string()
     .min(1)
-    .max(120)
+    .max(LIMITES.identificador)
     .safeParse((await params).conversaId);
   if (!conversaId.success)
     return NextResponse.json(
@@ -62,23 +63,16 @@ export async function POST(
   const conversaId = z
     .string()
     .min(1)
-    .max(120)
+    .max(LIMITES.identificador)
     .safeParse((await params).conversaId);
   if (!conversaId.success)
     return NextResponse.json(
       { erro: { codigo: "NAO_ENCONTRADA", mensagem: "Conversa não encontrada." } },
       { status: 404 },
     );
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return NextResponse.json(
-      { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "JSON inválido." } },
-      { status: 400 },
-    );
-  }
-  const comando = ComandoConsoleSchema.safeParse(raw);
+  const corpo = await lerCorpoJson(request);
+  if (!corpo.ok) return corpo.resposta;
+  const comando = ComandoConsoleSchema.safeParse(corpo.valor);
   if (!comando.success)
     return NextResponse.json(
       { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise o comando." } },

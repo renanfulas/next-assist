@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Proposta } from "@nexo/shared";
+import { CamposRascunhoSchema, LIMITES, textoGravavel, type Proposta } from "@nexo/shared";
 import { extrairDadosDaProposta, verificarEvidencia, type MensagemAutenticada } from "./evidencia";
 import { validarRascunho } from "./rascunho";
 
@@ -299,5 +299,16 @@ describe("evidência autenticada", () => {
     expect(resultado.impacto).toBeNull();
     expect(resultado.classificacao).toBeNull();
     expect(resultado.rejeitados).toContainEqual({ campo: "impacto", motivo: "dados_conflitantes" });
+  });
+
+  it("título longo é cortado sem partir o emoji que cai no limite", () => {
+    const frase = `${"Minha VPN dá erro 809 ".repeat(5)}${"x".repeat(9)}😀 e continua`;
+    expect(frase.slice(0, LIMITES.titulo)).not.toSatisfy(textoGravavel);
+    const longa: MensagemAutenticada = { id: "m-1", autor: "funcionario", texto: frase };
+    const resultado = extrairDadosDaProposta(proposta([dado("problema", frase, frase)]), [longa]);
+    const titulo = resultado.campos.titulo ?? "";
+    expect(titulo.length).toBeLessThanOrEqual(LIMITES.titulo);
+    expect(titulo).toSatisfy(textoGravavel);
+    expect(CamposRascunhoSchema.safeParse(resultado.campos).success).toBe(true);
   });
 });

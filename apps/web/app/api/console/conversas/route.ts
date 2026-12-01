@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { LIMITES } from "@nexo/shared";
 import { z } from "zod";
 import { idSessao } from "../../auth";
 import { lerSessao } from "../../../../server/infra/sessoes";
@@ -24,7 +25,8 @@ export async function GET(request: NextRequest) {
     .safeParse(request.nextUrl.searchParams.get("filtro") ?? "todas");
   const busca = z
     .string()
-    .max(120)
+    .trim()
+    .max(LIMITES.busca)
     .safeParse(request.nextUrl.searchParams.get("busca") ?? "");
   if (!filtro.success || !busca.success)
     return NextResponse.json(

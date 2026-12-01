@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, type FormEvent } from "react";
-import type { ComandoConsole } from "@nexo/shared";
+import { LIMITES, type ComandoConsole } from "@nexo/shared";
 import { DecisionDetails } from "./decision-details";
 import type { ConsoleConversa, ConsoleItem, FiltroConsole } from "./console-client";
 import type { UsuarioSessao } from "./live-client";
@@ -136,6 +136,7 @@ export function ConsoleWorkspace(props: Props) {
             value={busca}
             onChange={(evento) => onBusca(evento.target.value)}
             placeholder="Pesquisar conversa ou chamado"
+            maxLength={LIMITES.busca}
           />
         </label>
         <div className="console-filters" role="group" aria-label="Filtrar conversas">
@@ -342,6 +343,7 @@ export function ConsoleWorkspace(props: Props) {
                       value={texto}
                       onChange={(evento) => setTexto(evento.target.value)}
                       placeholder="Escreva sua resposta…"
+                      maxLength={LIMITES.mensagem}
                       disabled={ocupado}
                     />
                     <button
@@ -359,6 +361,7 @@ export function ConsoleWorkspace(props: Props) {
                         value={nota}
                         onChange={(evento) => setNota(evento.target.value)}
                         placeholder="O que o agent deve saber?"
+                        maxLength={LIMITES.nota}
                       />
                     </label>
                     <label>

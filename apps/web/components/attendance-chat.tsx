@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { LIMITES } from "@nexo/shared";
 import type {
   ChatEntry,
   ChatSnapshot,
@@ -807,6 +808,7 @@ export function AttendanceChat({
                   <input
                     value={tituloEditado}
                     onChange={(e) => setTituloEditado(e.target.value)}
+                    maxLength={LIMITES.titulo}
                     required
                   />
                 </label>
@@ -815,6 +817,7 @@ export function AttendanceChat({
                   <textarea
                     value={descricaoEditada}
                     onChange={(e) => setDescricaoEditada(e.target.value)}
+                    maxLength={LIMITES.descricao}
                     required
                   />
                 </label>
@@ -841,6 +844,7 @@ export function AttendanceChat({
                 }
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
+                maxLength={LIMITES.mensagem}
                 disabled={
                   busy ||
                   limiteAtingido ||

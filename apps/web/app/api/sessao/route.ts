@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { criarSessao, encerrarSessao, lerSessao, LoginSchema } from "../../../server/infra/sessoes";
 import { idSessao, nomeCookie, type PapelSessao } from "../auth";
+import { lerCorpoJson } from "../corpo";
 
 export const runtime = "nodejs";
 function papelSolicitado(request: NextRequest): PapelSessao | null {
@@ -9,16 +10,9 @@ function papelSolicitado(request: NextRequest): PapelSessao | null {
 }
 
 export async function POST(request: NextRequest) {
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return NextResponse.json(
-      { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Informe e-mail e senha." } },
-      { status: 400 },
-    );
-  }
-  const parsed = LoginSchema.safeParse(raw);
+  const corpo = await lerCorpoJson(request, "Informe e-mail e senha.");
+  if (!corpo.ok) return corpo.resposta;
+  const parsed = LoginSchema.safeParse(corpo.valor);
   if (!parsed.success)
     return NextResponse.json(
       { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Informe e-mail e senha." } },

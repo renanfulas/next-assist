@@ -4,6 +4,7 @@ import { lerSessao } from "../../../server/infra/sessoes";
 import { reservarTurno } from "../../../server/turno/fila";
 import { processarConversa } from "../../../server/turno/processar";
 import { idSessao } from "../auth";
+import { lerCorpoJson } from "../corpo";
 
 export const runtime = "nodejs";
 
@@ -20,16 +21,9 @@ export async function POST(request: NextRequest) {
       { erro: { codigo: "ACESSO_NEGADO", mensagem: "Ação indisponível para analistas." } },
       { status: 403 },
     );
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json(
-      { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "JSON inválido." } },
-      { status: 400 },
-    );
-  }
-  const entrada = EntradaSchema.safeParse(body);
+  const corpo = await lerCorpoJson(request);
+  if (!corpo.ok) return corpo.resposta;
+  const entrada = EntradaSchema.safeParse(corpo.valor);
   if (!entrada.success)
     return NextResponse.json(
       { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise a entrada." } },

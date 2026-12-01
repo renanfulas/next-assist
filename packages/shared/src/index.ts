@@ -25,6 +25,46 @@ export const UrgenciaSchema = z.enum([
   "com_alternativa",
   "sem_urgencia",
 ]);
+/**
+ * Tamanhos máximos dos textos que entram pelas fronteiras (telas, rotas e serviço de chamados).
+ * Contam unidades UTF-16, como o `maxLength` do HTML e o `.max` do Zod, para que cliente e
+ * servidor meçam igual. A descrição comporta uma mensagem inteira, que é de onde ela nasce.
+ */
+export const LIMITES = {
+  mensagem: 2000,
+  titulo: 120,
+  descricao: 4000,
+  nota: 1000,
+  busca: 120,
+  identificador: 200,
+  email: 254,
+  senha: 200,
+} as const;
+
+/** Tamanho máximo do corpo de uma requisição JSON, com folga para os escapes do JSON. */
+export const LIMITE_CORPO_BYTES = 32 * 1024;
+
+// Metade de um par substituto (emoji partido) ou NUL: o jsonb do Postgres recusa os dois.
+const CARACTERE_INVALIDO =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]|\u0000/;
+
+/** Texto que o Postgres consegue gravar: sem NUL e sem emoji partido ao meio. */
+export function textoGravavel(texto: string): boolean {
+  return !CARACTERE_INVALIDO.test(texto);
+}
+
+/** Texto livre digitado por uma pessoa: aparado, não vazio, com teto e gravável. */
+function textoLivre(maximo: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .max(maximo)
+    .refine(textoGravavel, "Texto com caractere inválido.");
+}
+
+const identificador = z.string().min(1).max(LIMITES.identificador);
+
 export const AcaoAlvoRascunhoSchema = z.enum([
   "criar_chamado",
   "atualizar_chamado",
@@ -34,8 +74,8 @@ export const AcaoAlvoRascunhoSchema = z.enum([
 /** Campos que o funcionário pode editar no cartão do rascunho. Um rascunho é parcial por natureza. */
 export const CamposEditaveisRascunhoSchema = z
   .object({
-    titulo: z.string(),
-    descricao: z.string(),
+    titulo: textoLivre(LIMITES.titulo),
+    descricao: textoLivre(LIMITES.descricao),
     tipo: TipoChamadoSchema,
     categoria: CategoriaChamadoSchema,
     afetados: AfetadosSchema,
@@ -62,35 +102,35 @@ export const RascunhoSchema = z.object({
 });
 
 export const EntradaBaseSchema = z.object({
-  conversaId: z.string().min(1),
+  conversaId: identificador,
   clienteId: z.string().uuid(),
 });
 
 export const MensagemSchema = EntradaBaseSchema.extend({
   tipo: z.literal("mensagem"),
-  texto: z.string().trim().min(1),
+  texto: textoLivre(LIMITES.mensagem),
   revisaoApresentada: z
-    .object({ rascunhoId: z.string().min(1), revisao: z.number().int().positive() })
+    .object({ rascunhoId: identificador, revisao: z.number().int().positive() })
     .nullable()
     .optional(),
 });
 
 export const ConfirmarRascunhoSchema = EntradaBaseSchema.extend({
   tipo: z.literal("confirmar_rascunho"),
-  rascunhoId: z.string().min(1),
+  rascunhoId: identificador,
   revisao: z.number().int().positive(),
 });
 
 export const EditarRascunhoSchema = EntradaBaseSchema.extend({
   tipo: z.literal("editar_rascunho"),
-  rascunhoId: z.string().min(1),
+  rascunhoId: identificador,
   revisaoEsperada: z.number().int().positive(),
   campos: CamposEditaveisRascunhoSchema,
 });
 
 export const CancelarRascunhoSchema = EntradaBaseSchema.extend({
   tipo: z.literal("cancelar_rascunho"),
-  rascunhoId: z.string().min(1),
+  rascunhoId: identificador,
   revisao: z.number().int().positive(),
 });
 
@@ -100,12 +140,12 @@ export const PedirAnalistaSchema = EntradaBaseSchema.extend({
 
 export const RespostaRapidaSchema = EntradaBaseSchema.extend({
   tipo: z.literal("resposta_rapida"),
-  opcaoId: z.string().min(1),
+  opcaoId: identificador,
 });
 
 export const SelecionarChamadoSchema = EntradaBaseSchema.extend({
   tipo: z.literal("selecionar_chamado"),
-  numeroChamado: z.string().min(1),
+  numeroChamado: identificador,
 });
 
 export const EntradaSchema = z.discriminatedUnion("tipo", [
@@ -163,7 +203,11 @@ export const ComandoConsoleSchema = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("devolver"),
     versaoEsperada: z.number().int().nonnegative(),
-    nota: z.string(),
+    nota: z
+      .string()
+      .trim()
+      .max(LIMITES.nota)
+      .refine(textoGravavel, "Texto com caractere inválido."),
   }),
   z.object({
     tipo: z.literal("encerrar"),
@@ -173,7 +217,7 @@ export const ComandoConsoleSchema = z.discriminatedUnion("tipo", [
   z.object({
     tipo: z.literal("mensagem_analista"),
     versaoEsperada: z.number().int().nonnegative(),
-    texto: z.string().trim().min(1),
+    texto: textoLivre(LIMITES.mensagem),
   }),
 ]);
 
@@ -269,8 +313,8 @@ export const ConflitoConsoleSchema = z.object({
 export const CriarChamadoRequestSchema = z.object({
   tipo: TipoChamadoSchema,
   donoId: z.string().min(1),
-  titulo: z.string().trim().min(1),
-  descricao: z.string().trim().min(1),
+  titulo: textoLivre(LIMITES.titulo),
+  descricao: textoLivre(LIMITES.descricao),
   categoria: CategoriaChamadoSchema,
   prioridade: PrioridadeSchema,
   afetados: AfetadosSchema,
@@ -286,11 +330,11 @@ export const ChamadoSchema = CriarChamadoRequestSchema.extend({
 });
 
 export const AtualizarChamadoRequestSchema = z.object({
-  texto: z.string().trim().min(1),
+  texto: textoLivre(LIMITES.descricao),
 });
 
 export const ReabrirChamadoRequestSchema = z.object({
-  motivo: z.string().trim().min(1),
+  motivo: textoLivre(LIMITES.descricao),
 });
 
 export const ListaChamadosSchema = z.object({ chamados: z.array(ChamadoSchema) });
