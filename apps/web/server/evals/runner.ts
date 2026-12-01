@@ -7,11 +7,11 @@ import {
   CenarioSchema,
   ObservacaoSchema,
   type Observacao,
-} from "./evaluate.js";
-import { observarKernel } from "./kernel-observations.js";
-import { violacoesDoGate } from "./gate.js";
-import { ArtefatoRealSchema, caminhoArtefato, lerCorpus } from "./real-suite.js";
-import { validarCorrespondenciaReal } from "./runner-map.js";
+} from "./evaluate";
+import { observarKernel } from "./kernel-observations";
+import { violacoesDoGate } from "./gate";
+import { ArtefatoRealSchema, caminhoArtefato, lerCorpus } from "./real-suite";
+import { validarCorrespondenciaReal } from "./runner-map";
 
 const base = new URL(".", import.meta.url);
 const yamlText = await readFile(new URL("m1.yaml", base), "utf8");

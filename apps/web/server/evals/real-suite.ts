@@ -9,7 +9,7 @@ import {
   MODELO_INTERPRETE,
   VERSAO_CONTEXTO_INTERPRETE,
   VERSAO_PROMPT,
-} from "../agent/interpretar.js";
+} from "../agent/interpretar";
 
 export const CenarioRealSchema = z.object({
   id: z.string().min(1),

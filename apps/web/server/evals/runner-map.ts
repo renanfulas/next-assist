@@ -1,5 +1,5 @@
-import type { Cenario } from "./evaluate.js";
-import type { CenarioReal } from "./real-suite.js";
+import type { Cenario } from "./evaluate";
+import type { CenarioReal } from "./real-suite";
 
 /** Impede usar resultado real de uma entrada com texto, rascunho ou equipamento diferente. */
 export function validarCorrespondenciaReal(cenario: Cenario, caso: CenarioReal): void {

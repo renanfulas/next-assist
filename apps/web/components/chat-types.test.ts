@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { EntradaSchema } from "@nexo/shared";
-import { fixtureDeChat } from "./chat-fixtures.js";
-import { entradaDeConfirmacao } from "./chat-types.js";
+import { fixtureDeChat } from "./chat-fixtures";
+import { entradaDeConfirmacao } from "./chat-types";
 
 it("confirma exatamente o id e a revisão exibidos, com clienteId próprio", () => {
   const tela = fixtureDeChat();

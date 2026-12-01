@@ -1,14 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { EstadoConversaSchema } from "@nexo/shared";
-import { interpretar } from "../agent/interpretar.js";
-import { prepararArtigos } from "../turno/contexto-artigos.js";
+import { interpretar } from "../agent/interpretar";
+import { prepararArtigos } from "../turno/contexto-artigos";
 import {
   avaliarProposta,
   caminhoArtefato,
   identidadePrompt,
   lerCorpus,
   type ArtefatoReal,
-} from "./real-suite.js";
+} from "./real-suite";
 
 if (!process.env.ANTHROPIC_API_KEY)
   throw new Error("ANTHROPIC_API_KEY ausente; configure-a apenas no ambiente local.");

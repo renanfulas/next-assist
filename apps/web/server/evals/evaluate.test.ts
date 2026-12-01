@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema } from "./evaluate.js";
+import { avaliar, avaliarKernel, CenarioSchema, ObservacaoSchema } from "./evaluate";
 
 const cenario = CenarioSchema.parse({
   id: "consentimento",

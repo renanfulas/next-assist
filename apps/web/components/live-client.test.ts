@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { fixtureDeChat, fixtureDeConsulta } from "./chat-fixtures.js";
-import { ChatSnapshotSchema, lerEventoSnapshot } from "./live-client.js";
+import { fixtureDeChat, fixtureDeConsulta } from "./chat-fixtures";
+import { ChatSnapshotSchema, lerEventoSnapshot } from "./live-client";
 
 it("aceita o snapshot completo e rejeita mensagem sem autoria", () => {
   const snapshot = fixtureDeChat();

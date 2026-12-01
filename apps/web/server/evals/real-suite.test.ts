@@ -7,7 +7,7 @@ import {
   novasDivergencias,
   type ArtefatoReal,
   type CenarioReal,
-} from "./real-suite.js";
+} from "./real-suite";
 
 const caso: CenarioReal = {
   id: "exemplo",

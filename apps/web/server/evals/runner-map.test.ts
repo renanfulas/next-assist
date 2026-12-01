@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CenarioSchema } from "./evaluate.js";
-import { CenarioRealSchema } from "./real-suite.js";
-import { validarCorrespondenciaReal } from "./runner-map.js";
+import { CenarioSchema } from "./evaluate";
+import { CenarioRealSchema } from "./real-suite";
+import { validarCorrespondenciaReal } from "./runner-map";
 
 const cenario = CenarioSchema.parse({
   id: "vpn",

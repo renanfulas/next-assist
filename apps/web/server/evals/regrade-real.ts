@@ -7,7 +7,7 @@ import {
   identidadePrompt,
   lerCorpus,
   type ArtefatoReal,
-} from "./real-suite.js";
+} from "./real-suite";
 
 const { suite, sha256 } = await lerCorpus();
 const original = ArtefatoRealSchema.parse(JSON.parse(await readFile(caminhoArtefato, "utf8")));
