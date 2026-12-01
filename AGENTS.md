@@ -19,7 +19,7 @@ depois da decisão do kernel. O orquestrador executa o efeito autorizado. Uma co
 ## Regras de código
 
 - TypeScript `strict` e `noUncheckedIndexedAccess`. Sem `any`; use `unknown` + Zod nas fronteiras.
-- `apps/web/server/domain` e `apps/web/server/kernel` são puros: não importam banco, rede, modelo,
+- `apps/web/server/domain`, `apps/web/server/kernel` e `apps/web/server/redacao` são puros: não importam banco, rede, modelo,
   Next nem Mastra. O lint (`eslint-plugin-boundaries`) bloqueia.
 - Regras do Anexo A só em `apps/web/server/domain/regras.ts`, cada uma com id e texto legível. Os
   números de política (prazos, expediente, limiar, limite de mensagens, janela de reabertura) ficam

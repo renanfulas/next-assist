@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Chamado, EstadoConversa } from "@nexo/shared";
+import { redigirResposta } from "../redacao/respostas";
 import { decidir, type ContextoKernel } from "./decidir";
 
 const chamado: Chamado = {
@@ -67,6 +68,6 @@ describe("consulta e transferência M4", () => {
       chamadoSelecionado: { ...chamado, donoId: "bruno" },
     });
     expect(alheio.acao).toBe("rejeitar");
-    expect(alheio.resposta).not.toContain(chamado.titulo);
+    expect(redigirResposta(alheio.resposta)).not.toContain(chamado.titulo);
   });
 });

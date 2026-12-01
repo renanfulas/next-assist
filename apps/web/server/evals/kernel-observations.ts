@@ -1,5 +1,6 @@
 import type { Chamado, Entrada, EstadoConversa, Proposta } from "@nexo/shared";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
+import { redigirResposta } from "../redacao/respostas";
 import { prepararArtigos, respostaDeArtigo } from "../turno/contexto-artigos";
 import { ObservacaoSchema, type Observacao } from "./evaluate";
 import { observarM5 } from "./m5-observations";
@@ -321,7 +322,7 @@ function executar(id: string): Observacao | undefined {
     id,
     acao: decisao.acao,
     efeitos,
-    resposta: decisao.resposta,
+    resposta: redigirResposta(decisao.resposta),
     revisao: decisao.estado.rascunho?.revisao ?? null,
     titulo:
       typeof decisao.estado.rascunho?.campos.titulo === "string"

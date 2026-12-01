@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { RegistroDeDecisaoSchema } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type CamposRascunho } from "@nexo/shared";
 import pg from "pg";
 import { decidir } from "../apps/web/server/kernel/decidir";
 import { VERSAO_REGRAS } from "../apps/web/server/domain/regras";
+import { redigirResposta } from "../apps/web/server/redacao/respostas";
 
 try {
   process.loadEnvFile(".env");
@@ -55,7 +56,7 @@ const proposta = {
   sinais: { confianca: 0.79, motivo: "Pedido explícito" },
   acao: "responder" as const,
 };
-const camposPropostos = {
+const camposPropostos: CamposRascunho = {
   tipo: "INC",
   titulo: "VPN indisponível",
   descricao: "VPN não conecta no Windows 11",
@@ -133,7 +134,7 @@ test.beforeAll(async () => {
       { papel: "funcionario", id: dono },
       { registro },
       { papel: "sistema" },
-      { texto: decisao.resposta },
+      { texto: redigirResposta(decisao.resposta) },
       { papel: "assistente" },
     ],
   );

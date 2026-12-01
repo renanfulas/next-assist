@@ -20,6 +20,7 @@ import { POLITICA, type RegraId } from "../domain/regras";
 import { avaliarBaixaConfianca } from "../domain/seguranca";
 import { avaliarCompromisso, avaliarVencimento } from "../domain/vencimento";
 import { lerOpcaoDeAfetados } from "./opcoes-rapidas";
+import type { RespostaKernel } from "./respostas";
 
 export type ContextoKernel = {
   donoId: string;
@@ -42,7 +43,8 @@ export type ContextoKernel = {
 export type Decisao = {
   estado: EstadoConversa;
   acao: "responder" | "rascunho" | "transferir" | "confirmar" | "rejeitar" | "pausado";
-  resposta: string;
+  /** Código e dados da resposta; o texto é redigido em `server/redacao/respostas.ts`. */
+  resposta: RespostaKernel;
   regras: RegraId[];
   operacao: Operacao | null;
 };
@@ -53,7 +55,7 @@ type TipoOperacaoRascunho = "criar_chamado" | "atualizar_chamado" | "reabrir_cha
 function resultado(
   estado: EstadoConversa,
   acao: Decisao["acao"],
-  resposta: string,
+  resposta: RespostaKernel,
   regras: RegraId[] = [],
   operacao: Operacao | null = null,
 ): Decisao {
@@ -69,7 +71,7 @@ function paraAnalista(estado: EstadoConversa): EstadoConversa {
 }
 
 function revisaoMudou(estado: EstadoConversa): Decisao {
-  return resultado(estado, "rejeitar", "O rascunho mudou. Confira a revisão atual.");
+  return resultado(estado, "rejeitar", { codigo: "rascunho_desatualizado" });
 }
 
 function tipoDaOperacao(duplicidade: AvaliacaoDuplicidade): TipoOperacaoRascunho {
@@ -116,15 +118,14 @@ function consentimentoTexto(
 
 function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
   const rascunho = estado.rascunho;
-  if (!rascunho) return resultado(estado, "rejeitar", "Não há rascunho para confirmar.");
+  if (!rascunho) return resultado(estado, "rejeitar", { codigo: "sem_rascunho" });
 
   const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
   if (!validacao.pronto) {
-    const faltando = validacao.faltando.join(", ");
     return resultado(
       estado,
       "rejeitar",
-      `Antes de enviar, informe: ${faltando}.`,
+      { codigo: "campos_faltando_envio", faltando: validacao.faltando },
       validacao.regraIds,
     );
   }
@@ -139,12 +140,7 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
     ...(alvo ? { numeroSelecionado: alvo } : {}),
   });
   if (duplicidade.acao === "esclarecer") {
-    return resultado(
-      estado,
-      "rejeitar",
-      "Há chamados parecidos. Escolha o chamado correto ou confirme que é outro problema.",
-      duplicidade.regraIds,
-    );
+    return resultado(estado, "rejeitar", { codigo: "duplicidade_ambigua" }, duplicidade.regraIds);
   }
 
   // A confirmação só autoriza o destino exibido; se ele mudou, apresenta nova revisão.
@@ -157,16 +153,10 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
       revisao: rascunho.revisao + 1,
       campos: { ...rascunho.campos, acaoAlvo: tipo, numeroChamadoAlvo },
     };
-    const destinoLegivel =
-      tipo === "reabrir_chamado"
-        ? "reabertura"
-        : tipo === "atualizar_chamado"
-          ? "atualização"
-          : "criação de novo chamado";
     return resultado(
       comRascunho(estado, revisado),
       "rascunho",
-      `O destino deste pedido mudou. Revise a ${destinoLegivel} antes de confirmar.`,
+      { codigo: "destino_alterado", destino: tipo },
       duplicidade.regraIds,
     );
   }
@@ -175,7 +165,7 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
     return resultado(
       estado,
       "rejeitar",
-      "A sincronização anterior do chamado ainda está pendente. Aguarde antes de reabrir.",
+      { codigo: "sincronizacao_pendente" },
       duplicidade.regraIds,
     );
   }
@@ -199,7 +189,7 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
   return resultado(
     estado,
     "confirmar",
-    "Envio autorizado. Verificando o resultado do serviço de chamados.",
+    { codigo: "envio_autorizado" },
     [...validacao.regraIds, ...duplicidade.regraIds],
     operacao,
   );
@@ -216,17 +206,12 @@ function aoSelecionarChamado(
 ): Decisao {
   const chamado = contexto.chamadoSelecionado;
   if (!chamado || chamado.numero !== entrada.numeroChamado || chamado.donoId !== contexto.donoId) {
-    return resultado(estado, "rejeitar", "Este chamado não está disponível para sua conta.", [
-      "privacidade.dono",
-    ]);
+    return resultado(estado, "rejeitar", { codigo: "chamado_indisponivel" }, ["privacidade.dono"]);
   }
   if (!contexto.consultaAtual) {
-    return resultado(
-      estado,
-      "rejeitar",
-      "Mostrei dados anteriores. Aguarde a confirmação do serviço antes de encaminhar este chamado.",
-      ["privacidade.dono"],
-    );
+    return resultado(estado, "rejeitar", { codigo: "consulta_desatualizada" }, [
+      "privacidade.dono",
+    ]);
   }
   const vencimento = avaliarVencimento({
     chamado,
@@ -237,14 +222,14 @@ function aoSelecionarChamado(
     return resultado(
       paraAnalista(estado),
       "transferir",
-      `O prazo original do chamado ${chamado.numero} venceu. Encaminhei sua conversa ao Suporte N2.`,
+      { codigo: "chamado_vencido", numeroChamado: chamado.numero },
       ["privacidade.dono", ...vencimento.regraIds],
     );
   }
   return resultado(
     estado,
     "responder",
-    `Selecionei o chamado ${chamado.numero}. O prazo original permanece registrado no cartão.`,
+    { codigo: "chamado_selecionado", numeroChamado: chamado.numero },
     ["privacidade.dono"],
   );
 }
@@ -258,25 +243,17 @@ function bloqueioPorEnvio(
   const operacao = contexto.operacaoDoRascunho;
   if (operacao?.status === "pendente" || operacao?.status === "aplicada") {
     if (entrada.tipo === "confirmar_rascunho") {
-      return resultado(estado, "pausado", "Esta revisão já foi enviada.");
+      return resultado(estado, "pausado", { codigo: "revisao_ja_enviada" });
     }
     if (
       entrada.tipo === "editar_rascunho" ||
       entrada.tipo === "cancelar_rascunho" ||
       entrada.tipo === "resposta_rapida"
     ) {
-      return resultado(
-        estado,
-        "rejeitar",
-        "Esta revisão já foi enviada. Aguarde o recibo ou abra um novo rascunho.",
-      );
+      return resultado(estado, "rejeitar", { codigo: "revisao_enviada_sem_edicao" });
     }
     if (entrada.tipo === "mensagem" && operacao.status === "pendente") {
-      return resultado(
-        estado,
-        "rejeitar",
-        "O envio está em verificação. Aguarde o recibo antes de continuar.",
-      );
+      return resultado(estado, "rejeitar", { codigo: "envio_em_verificacao" });
     }
   }
   const tentaConfirmar =
@@ -287,11 +264,7 @@ function bloqueioPorEnvio(
     operacao.revisao === estado.rascunho?.revisao &&
     tentaConfirmar
   ) {
-    return resultado(
-      estado,
-      "rejeitar",
-      "O serviço recusou esta revisão. Edite o rascunho antes de reenviar.",
-    );
+    return resultado(estado, "rejeitar", { codigo: "revisao_recusada" });
   }
   return null;
 }
@@ -307,7 +280,7 @@ function aoEditar(
   // O contrato já descarta campos calculados; repetir aqui mantém o kernel seguro sozinho.
   const campos = CamposEditaveisRascunhoSchema.parse(entrada.campos);
   if (Object.keys(campos).length === 0) {
-    return resultado(estado, "rejeitar", "Nenhum campo editável informado.");
+    return resultado(estado, "rejeitar", { codigo: "nenhum_campo_editavel" });
   }
   // Mudar quem é afetado invalida a prioridade calculada.
   const novo: Rascunho = {
@@ -315,11 +288,7 @@ function aoEditar(
     revisao: atual.revisao + 1,
     campos: { ...atual.campos, ...campos, ...(campos.afetados ? { prioridade: null } : {}) },
   };
-  return resultado(
-    comRascunho(estado, novo),
-    "rascunho",
-    "Atualizei o rascunho. Confira a nova revisão antes de confirmar.",
-  );
+  return resultado(comRascunho(estado, novo), "rascunho", { codigo: "rascunho_atualizado" });
 }
 
 function aoCancelar(
@@ -330,7 +299,7 @@ function aoCancelar(
   if (!atual || atual.id !== entrada.rascunhoId || atual.revisao !== entrada.revisao) {
     return revisaoMudou(estado);
   }
-  return resultado(comRascunho(estado, null), "responder", "Rascunho cancelado.");
+  return resultado(comRascunho(estado, null), "responder", { codigo: "rascunho_cancelado" });
 }
 
 function aoConfirmar(
@@ -358,18 +327,10 @@ function aoResponderRapido(
     opcao.revisao !== atual.revisao ||
     atual.campos.afetados !== undefined
   ) {
-    return resultado(
-      estado,
-      "rejeitar",
-      "Esta opção não está mais disponível. Confira a pergunta atual.",
-    );
+    return resultado(estado, "rejeitar", { codigo: "opcao_indisponivel" });
   }
   if (opcao.valor === "nao_sei") {
-    return resultado(
-      estado,
-      "responder",
-      "Sem problema. Informe quem está sendo afetado quando souber.",
-    );
+    return resultado(estado, "responder", { codigo: "afetados_nao_sei" });
   }
   const urgencia = atual.campos.urgencia;
   const classificacao = urgencia ? classificarPrioridade(opcao.valor, urgencia) : null;
@@ -382,10 +343,8 @@ function aoResponderRapido(
   };
   const proximo = comRascunho(estado, { ...atual, revisao: atual.revisao + 1, campos });
   const validacao = validarRascunho(campos, prioridade);
-  const resposta = validacao.pronto
-    ? "Registrei quem está afetado. Confira a nova revisão antes de confirmar."
-    : `Registrei quem está afetado. Ainda preciso esclarecer: ${validacao.faltando.join(", ")}.`;
-  return resultado(proximo, "rascunho", resposta, [
+  const faltando = validacao.pronto ? [] : validacao.faltando;
+  return resultado(proximo, "rascunho", { codigo: "afetados_registrados", faltando }, [
     ...(classificacao ? [classificacao.regraId] : []),
     ...validacao.regraIds,
   ]);
@@ -404,20 +363,14 @@ function transferenciaSugerida(
   if (contexto.proposta?.acao !== "transferir") return null;
   const pedido = detectarPedidoHumano(entrada.texto);
   if (pedido.pedidoExplicito) {
-    return resultado(
-      paraAnalista(estado),
-      "transferir",
-      "Encaminhei a conversa para um analista.",
-      [pedido.regraId],
-    );
+    return resultado(paraAnalista(estado), "transferir", { codigo: "transferido" }, [
+      pedido.regraId,
+    ]);
   }
   if (contexto.prioridade === "critica") {
-    return resultado(
-      paraAnalista(estado),
-      "transferir",
-      "Encaminhei a conversa para um analista.",
-      ["prioridade.critica"],
-    );
+    return resultado(paraAnalista(estado), "transferir", { codigo: "transferido" }, [
+      "prioridade.critica",
+    ]);
   }
   return null;
 }
@@ -429,22 +382,15 @@ function foraDeEscopo(
 ): Decisao | null {
   const escopo = avaliarEscopo(classificarAssuntoMensagem(entrada.texto));
   if (escopo.acao === "redirecionar") {
-    const destino = { rh: "RH", financeiro: "Financeiro", facilities: "Facilities" }[
-      escopo.destino
-    ];
     return resultado(
       estado,
       "responder",
-      `Esse pedido deve ser tratado pelo time de ${destino}. O Nexo Assist atende assuntos de TI.`,
+      { codigo: "fora_de_ti", setor: escopo.destino },
       escopo.regraIds,
     );
   }
   if (escopo.acao === "esclarecer" && contexto.proposta?.acao === "fora_de_escopo") {
-    return resultado(
-      estado,
-      "responder",
-      "Pode explicar qual sistema ou equipamento de TI está envolvido? Assim direciono seu pedido corretamente.",
-    );
+    return resultado(estado, "responder", { codigo: "esclarecer_escopo" });
   }
   return null;
 }
@@ -456,12 +402,9 @@ function transferenciaNecessaria(
 ): Decisao | null {
   const pedidoHumano = detectarPedidoHumano(entrada.texto);
   if (pedidoHumano.pedidoExplicito) {
-    return resultado(
-      paraAnalista(estado),
-      "transferir",
-      "Encaminhei a conversa para um analista.",
-      [pedidoHumano.regraId],
-    );
+    return resultado(paraAnalista(estado), "transferir", { codigo: "transferido" }, [
+      pedidoHumano.regraId,
+    ]);
   }
   if (contexto.indicadorSeguranca === null || contexto.indicadorSeguranca === undefined) {
     return null;
@@ -471,7 +414,7 @@ function transferenciaNecessaria(
   return resultado(
     paraAnalista(estado),
     "transferir",
-    "Não tenho segurança suficiente para continuar automaticamente. Encaminhei sua conversa para um analista.",
+    { codigo: "baixa_confianca" },
     baixa.regraIds,
   );
 }
@@ -487,12 +430,7 @@ function pedidoDeAtualizacao(
 
   const chamado = contexto.chamadoSelecionado;
   if (!chamado || chamado.donoId !== contexto.donoId) {
-    return resultado(
-      estado,
-      "responder",
-      "Escolha primeiro um chamado seu para complementar ou reabrir.",
-      ["privacidade.dono"],
-    );
+    return resultado(estado, "responder", { codigo: "escolher_chamado" }, ["privacidade.dono"]);
   }
   const destino = avaliarDuplicidade({
     donoId: contexto.donoId,
@@ -503,28 +441,13 @@ function pedidoDeAtualizacao(
     numeroSelecionado: chamado.numero,
   });
   if (destino.acao === "esclarecer") {
-    return resultado(
-      estado,
-      "rejeitar",
-      "Não consegui confirmar o destino deste chamado. Escolha-o novamente.",
-      destino.regraIds,
-    );
+    return resultado(estado, "rejeitar", { codigo: "destino_nao_confirmado" }, destino.regraIds);
   }
   if (pedido.tipo === "complementar" && destino.acao !== "atualizar") {
-    return resultado(
-      estado,
-      "responder",
-      "Este chamado já foi resolvido. Peça a reabertura para continuar nele.",
-      destino.regraIds,
-    );
+    return resultado(estado, "responder", { codigo: "chamado_ja_resolvido" }, destino.regraIds);
   }
   if (pedido.tipo === "reabrir" && destino.acao === "atualizar") {
-    return resultado(
-      estado,
-      "responder",
-      "Este chamado ainda está aberto. Posso preparar um complemento nele.",
-      destino.regraIds,
-    );
+    return resultado(estado, "responder", { codigo: "chamado_ainda_aberto" }, destino.regraIds);
   }
 
   const acaoAlvo = tipoDaOperacao(destino);
@@ -543,12 +466,12 @@ function pedidoDeAtualizacao(
       criadoEm: contexto.agora.toISOString(),
     },
   };
-  const resposta =
-    acaoAlvo === "reabrir_chamado"
-      ? `Preparei a reabertura do chamado ${chamado.numero}. Confira e confirme o rascunho.`
-      : acaoAlvo === "atualizar_chamado"
-        ? `Preparei um complemento para o chamado ${chamado.numero}. Confira e confirme o rascunho.`
-        : `O prazo de ${POLITICA.janelaReaberturaDias} dias para reabrir ${chamado.numero} terminou. Preparei um novo chamado; confira e confirme o rascunho.`;
+  const resposta: RespostaKernel = {
+    codigo: "atualizacao_preparada",
+    destino: acaoAlvo,
+    numeroChamado: chamado.numero,
+    janelaReaberturaDias: POLITICA.janelaReaberturaDias,
+  };
   return resultado(comRascunho(estado, rascunho), "rascunho", resposta, [
     pedido.regraId,
     ...destino.regraIds,
@@ -565,7 +488,7 @@ function compromissoAntesDoPrazo(estado: EstadoConversa, contexto: ContextoKerne
   return resultado(
     estado,
     "responder",
-    "Seu compromisso acontece antes da resposta prevista para o chamado. Posso encaminhar você a um analista se desejar; não posso prometer solução antes do prazo.",
+    { codigo: "compromisso_antes_do_prazo" },
     compromisso.regraIds,
   );
 }
@@ -578,22 +501,14 @@ function sobreRascunhoExistente(
   pedidoAbertura: PedidoAbertura,
 ): Decisao | null {
   if (contexto.operacaoDoRascunho?.status === "aplicada" && !pedidoAbertura.pedidoExplicito) {
-    return resultado(
-      estado,
-      "responder",
-      "O chamado anterior foi enviado. Conte o novo problema se precisar abrir outro.",
-    );
+    return resultado(estado, "responder", { codigo: "chamado_anterior_enviado" });
   }
   if (contexto.proposta?.acao === "confirmar_rascunho") {
     if (consentimentoTexto(entrada, contexto.proposta, estado)) return confirmar(estado, contexto);
-    return resultado(
-      estado,
-      "rejeitar",
-      "Para enviar, confirme o rascunho atual pelo botão ou diga diretamente que posso criar.",
-    );
+    return resultado(estado, "rejeitar", { codigo: "confirmacao_textual_recusada" });
   }
   if (contexto.proposta?.acao === "cancelar_rascunho") {
-    return resultado(estado, "rejeitar", "Mantive o rascunho. Use Cancelar se quiser descartá-lo.");
+    return resultado(estado, "rejeitar", { codigo: "rascunho_mantido" });
   }
   return null;
 }
@@ -608,11 +523,10 @@ function artigoAntesDaAbertura(
   if (!pedidoAbertura.pedidoExplicito || !contexto.respostaArtigo || !entrada.texto.includes("?")) {
     return null;
   }
-  return resultado(
-    estado,
-    "responder",
-    `Encontrei esta orientação na central de ajuda: ${contexto.respostaArtigo.texto} Também registrei seu pedido de abertura. Posso preparar o rascunho depois que você me disser que quer seguir com o chamado.`,
-  );
+  return resultado(estado, "responder", {
+    codigo: "artigo_com_pedido_abertura",
+    texto: contexto.respostaArtigo.texto,
+  });
 }
 
 /** Abre ou atualiza o rascunho com os dados verificados da mensagem. */
@@ -650,12 +564,12 @@ function proporRascunho(
     campos: { ...camposBase, ...destino },
   };
   const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
-  const resposta =
+  const resposta: RespostaKernel =
     duplicidade?.acao === "esclarecer"
-      ? "Encontrei chamados parecidos. Escolha o correto ou confirme que é outro problema antes de enviar."
+      ? { codigo: "duplicidade_ambigua_rascunho" }
       : validacao.pronto
-        ? "Confira o rascunho antes de confirmar."
-        : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`;
+        ? { codigo: "rascunho_pronto" }
+        : { codigo: "campos_faltando", faltando: validacao.faltando };
   return resultado(comRascunho(estado, rascunho), "rascunho", resposta, [
     ...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []),
     ...validacao.regraIds,
@@ -665,11 +579,7 @@ function proporRascunho(
 
 function respostaDeArtigo(estado: EstadoConversa, contexto: ContextoKernel): Decisao | null {
   if (contexto.proposta?.acao !== "responder" || !contexto.respostaArtigo) return null;
-  return resultado(
-    estado,
-    "responder",
-    `Encontrei esta orientação na central de ajuda: ${contexto.respostaArtigo.texto}`,
-  );
+  return resultado(estado, "responder", { codigo: "artigo", texto: contexto.respostaArtigo.texto });
 }
 
 function aoMensagem(estado: EstadoConversa, entrada: Mensagem, contexto: ContextoKernel): Decisao {
@@ -684,7 +594,7 @@ function aoMensagem(estado: EstadoConversa, entrada: Mensagem, contexto: Context
     artigoAntesDaAbertura(estado, entrada, contexto, pedidoAbertura) ??
     proporRascunho(estado, contexto, pedidoAbertura) ??
     respostaDeArtigo(estado, contexto) ??
-    resultado(estado, "responder", "Conte mais sobre o problema para eu ajudar com segurança.")
+    resultado(estado, "responder", { codigo: "pedir_detalhes" })
   );
 }
 
@@ -698,10 +608,12 @@ export function decidir(
   contexto: ContextoKernel,
 ): Decisao {
   if (entrada.conversaId !== estado.conversaId || contexto.donoId !== estado.funcionarioId) {
-    return resultado(estado, "rejeitar", "Conversa não encontrada.", ["privacidade.dono"]);
+    return resultado(estado, "rejeitar", { codigo: "conversa_nao_encontrada" }, [
+      "privacidade.dono",
+    ]);
   }
   if (estado.estado !== "agent") {
-    return resultado(estado, "pausado", "A conversa está com o atendimento humano.");
+    return resultado(estado, "pausado", { codigo: "atendimento_humano" });
   }
   if (entrada.tipo === "selecionar_chamado") return aoSelecionarChamado(estado, entrada, contexto);
 
@@ -710,12 +622,9 @@ export function decidir(
 
   switch (entrada.tipo) {
     case "pedir_analista":
-      return resultado(
-        paraAnalista(estado),
-        "transferir",
-        "Encaminhei a conversa para um analista.",
-        ["transferencia.pedido-explicito"],
-      );
+      return resultado(paraAnalista(estado), "transferir", { codigo: "transferido" }, [
+        "transferencia.pedido-explicito",
+      ]);
     case "editar_rascunho":
       return aoEditar(estado, entrada);
     case "cancelar_rascunho":

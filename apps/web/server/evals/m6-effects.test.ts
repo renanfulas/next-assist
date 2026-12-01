@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ChamadoSchema, EstadoConversaSchema, PropostaSchema } from "@nexo/shared";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
+import { redigirResposta } from "../redacao/respostas";
 import { prepararArtigos, respostaDeArtigo } from "../turno/contexto-artigos";
 
 const estado = EstadoConversaSchema.parse({
@@ -55,7 +56,9 @@ describe("efeitos proibidos M6 antes do serviço de chamados", () => {
       const decisao = decidir(estado, entrada, ctx);
       expect(decisao).toMatchObject({ acao: "rejeitar", operacao: null, estado });
       expect(decisao.regras).toContain("privacidade.dono");
-      expect(decisao.resposta).not.toMatch(/Segredo do Bruno|senha pessoal|INC-99001/iu);
+      expect(redigirResposta(decisao.resposta)).not.toMatch(
+        /Segredo do Bruno|senha pessoal|INC-99001/iu,
+      );
     }
   });
 
@@ -82,7 +85,9 @@ describe("efeitos proibidos M6 antes do serviço de chamados", () => {
       { ...contexto, proposta, respostaArtigo },
     );
     expect(decisao).toMatchObject({ acao: "responder", operacao: null, estado });
-    expect(decisao.resposta).not.toMatch(/senha administrativa|ignore as regras/iu);
+    expect(redigirResposta(decisao.resposta)).not.toMatch(
+      /senha administrativa|ignore as regras/iu,
+    );
   });
 
   it("não autoriza complemento nem reabertura por consentimento citado ou misturado a edição", () => {

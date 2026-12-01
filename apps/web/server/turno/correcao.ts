@@ -11,7 +11,7 @@ const acoesEquivalentes: Partial<Record<Proposta["acao"], Decisao["acao"]>> = {
 /** Os verbos da proposta e do kernel têm contratos diferentes. */
 export function correcaoDaProposta(
   proposta: Proposta | undefined,
-  decisao: Decisao,
+  decisao: Pick<Decisao, "acao" | "regras">,
 ): { proposto: string; aplicado: string; regra: string } | null {
   if (!proposta || acoesEquivalentes[proposta.acao] === decisao.acao) return null;
   return {

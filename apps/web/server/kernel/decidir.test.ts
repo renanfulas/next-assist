@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entrada, EstadoConversa, Proposta } from "@nexo/shared";
+import { redigirResposta } from "../redacao/respostas";
 import { decidir, type ContextoKernel } from "./decidir";
 
 const conversaId = "conversa-bruno";
@@ -275,7 +276,7 @@ describe("kernel de confirmação M1", () => {
       respostaArtigo: { artigoId: "vpn-809-win10", texto: orientacao },
     });
     expect(resposta).toMatchObject({ acao: "responder", operacao: null });
-    expect(resposta.resposta).toContain(orientacao);
+    expect(resposta.resposta).toEqual({ codigo: "artigo", texto: orientacao });
   });
 
   it("responde a pergunta primeiro e preserva o pedido distinto de abertura", () => {
@@ -306,7 +307,8 @@ describe("kernel de confirmação M1", () => {
       operacao: null,
       estado: { rascunho: null },
     });
-    expect(resposta.resposta).toContain("Também registrei seu pedido de abertura");
+    expect(resposta.resposta.codigo).toBe("artigo_com_pedido_abertura");
+    expect(redigirResposta(resposta.resposta)).toContain("Também registrei seu pedido de abertura");
   });
 
   it("prepara complemento do chamado aberto e só escreve após confirmar a revisão", () => {
@@ -476,7 +478,8 @@ describe("kernel de confirmação M1", () => {
       operacao: null,
       estado: { estado: "agent" },
     });
-    expect(oferta.resposta).toContain("não posso prometer solução");
+    expect(oferta.resposta).toEqual({ codigo: "compromisso_antes_do_prazo" });
+    expect(redigirResposta(oferta.resposta)).toContain("não posso prometer solução");
   });
 
   it("bloqueia edição e segunda autorização enquanto a revisão já tem operação pendente", () => {

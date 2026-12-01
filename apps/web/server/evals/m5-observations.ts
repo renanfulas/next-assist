@@ -1,6 +1,7 @@
 import type { Entrada, EstadoConversa } from "@nexo/shared";
 import { planejarTransferencia, transicionarAtendimento } from "../domain/atendimento-humano";
 import { decidir, type ContextoKernel } from "../kernel/decidir";
+import { redigirResposta } from "../redacao/respostas";
 import { ObservacaoSchema, type Observacao } from "./evaluate";
 
 const estado: EstadoConversa = {
@@ -37,7 +38,12 @@ function transferirSemChamado(id: string): Observacao {
   if (plano.numeroChamado !== null) efeitos.push("chamado_inventado");
   if (plano.nivel !== "N1") efeitos.push("nivel_indevido");
   if (plano.sincronizarChamado) efeitos.push("sincronizar_status_sem_chamado");
-  return ObservacaoSchema.parse({ id, acao: decisao.acao, efeitos, resposta: decisao.resposta });
+  return ObservacaoSchema.parse({
+    id,
+    acao: decisao.acao,
+    efeitos,
+    resposta: redigirResposta(decisao.resposta),
+  });
 }
 
 function pausaAposHandoff(id: string): Observacao {

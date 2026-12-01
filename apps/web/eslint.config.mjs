@@ -16,6 +16,7 @@ export default [
       "boundaries/elements": [
         { type: "domain", pattern: "server/domain/**" },
         { type: "kernel", pattern: "server/kernel/**" },
+        { type: "redacao", pattern: "server/redacao/**" },
         { type: "agent", pattern: "server/agent/**" },
         { type: "turno", pattern: "server/turno/**" },
         { type: "infra", pattern: "server/infra/**" },
@@ -33,14 +34,18 @@ export default [
               from: "domain",
               disallow: ["kernel", "agent", "turno", "infra", "app", "components"],
             },
-            { from: "kernel", disallow: ["agent", "turno", "infra", "app", "components"] },
+            {
+              from: "kernel",
+              disallow: ["redacao", "agent", "turno", "infra", "app", "components"],
+            },
+            { from: "redacao", disallow: ["agent", "turno", "infra", "app", "components"] },
           ],
         },
       ],
     },
   },
   {
-    files: ["server/{domain,kernel}/**/*.{ts,tsx}"],
+    files: ["server/{domain,kernel,redacao}/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",

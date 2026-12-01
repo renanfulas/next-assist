@@ -12,7 +12,7 @@ const proposta = {
 const decisao = {
   acao: "rascunho",
   regras: [],
-  resposta: "Confira",
+  resposta: { codigo: "rascunho_pronto" },
   operacao: null,
   estado: {
     conversaId: "c",

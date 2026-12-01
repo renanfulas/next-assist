@@ -5,9 +5,7 @@ import {
   OperacaoSchema,
   RegistroDeDecisaoSchema,
   PrioridadeSchema,
-  type Entrada,
   type EstadoConversa,
-  type Operacao,
 } from "@nexo/shared";
 import { z } from "zod";
 import { interpretar, VERSAO_PROMPT } from "../agent/interpretar";
@@ -19,7 +17,8 @@ import { contrafactuaisPrioridade } from "../domain/contrafactuais";
 import { avaliarDuplicidade } from "../domain/duplicidade";
 import { validarRascunho } from "../domain/rascunho";
 import { classificarPrioridade, type Impacto, type Urgencia } from "../domain/prioridade";
-import { decidir } from "../kernel/decidir";
+import { decidir, type Decisao } from "../kernel/decidir";
+import { redigirResposta, type Resposta, type RespostaTurno } from "../redacao/respostas";
 import { lerOpcaoDeAfetados } from "../kernel/opcoes-rapidas";
 import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao } from "../infra/tickets";
@@ -157,9 +156,9 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const consulta = await consultarChamados(anterior.funcionarioId, agora, exigeRevalidacao);
   const chamados = consulta.chamados;
   let interpretacao: Awaited<ReturnType<typeof interpretar>> | null = null;
-  let falha: string | null = null;
+  let falha: RespostaTurno | null = null;
   const msChamados = Math.round(performance.now() - inicioChamados);
-  if (consulta.origem === "indisponivel") falha = "Consulta de chamados indisponível.";
+  if (consulta.origem === "indisponivel") falha = { codigo: "consulta_indisponivel" };
   await registrarProgresso(
     conversaId,
     anterior.versao,
@@ -179,7 +178,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
         equipamentos,
       );
     } catch {
-      falha = "O assistente não conseguiu interpretar a mensagem.";
+      falha = { codigo: "interpretacao_indisponivel" };
     }
     await registrarProgresso(
       conversaId,
@@ -257,7 +256,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho")
   );
   const operacaoId = randomUUID();
-  const decisao = canDecide
+  const decisao: Omit<Decisao, "resposta"> & { resposta: Resposta } = canDecide
     ? decidir(anterior, turno.entrada, {
         donoId: anterior.funcionarioId,
         agora,
@@ -278,7 +277,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     : {
         estado: anterior,
         acao: "rejeitar" as const,
-        resposta: falha ?? "Contexto indisponível.",
+        resposta: falha ?? { codigo: "contexto_indisponivel" },
         regras: [],
         operacao: null,
       };
@@ -335,7 +334,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const estadoFinal = descartado
       ? EstadoConversaSchema.parse(atual.rows[0]?.estado)
       : { ...decisao.estado, versao: Math.max(decisao.estado.versao, anterior.versao + 1) };
-    let resposta = decisao.resposta;
+    let resposta: Resposta = decisao.resposta;
     let operacaoRegistrada = decisao.operacao;
     let respostaJaPublicada = false;
     if (!descartado) {
@@ -456,7 +455,11 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
         if (existente.status === "pendente") operacaoParaEnviar = existente.id;
         if (existente.status === "aplicada") {
           const recibo = z.object({ numeroChamado: z.string() }).safeParse(existente.recibo);
-          if (recibo.success) resposta = `Chamado ${recibo.data.numeroChamado} já confirmado.`;
+          if (recibo.success)
+            resposta = {
+              codigo: "chamado_ja_confirmado",
+              numeroChamado: recibo.data.numeroChamado,
+            };
         }
       }
       if (plano?.sincronizarChamado && foco) {
@@ -598,7 +601,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
         conversaId,
         estadoFinal.versao,
         "RespostaPublicada",
-        { texto: resposta },
+        { texto: redigirResposta(resposta) },
         { papel: "assistente" },
       );
     await client.query("UPDATE turnos SET status='concluido' WHERE id=$1", [turnoId]);
@@ -663,8 +666,8 @@ export async function recuperarOperacao(id: string): Promise<void> {
             {
               texto:
                 recibo.resultado === "superada"
-                  ? "Sincronização anterior superada; o status mais recente foi preservado."
-                  : "Status do chamado sincronizado com o atendimento.",
+                  ? redigirResposta({ codigo: "status_superado" })
+                  : redigirResposta({ codigo: "status_sincronizado" }),
               recibo,
             },
             { papel: "sistema" },
@@ -675,7 +678,12 @@ export async function recuperarOperacao(id: string): Promise<void> {
             row.conversa_id,
             versao,
             "RespostaPublicada",
-            { texto: `Chamado ${recibo.numeroChamado} confirmado pelo serviço de chamados.` },
+            {
+              texto: redigirResposta({
+                codigo: "chamado_confirmado",
+                numeroChamado: recibo.numeroChamado,
+              }),
+            },
             { papel: "assistente" },
           );
         }
@@ -721,8 +729,7 @@ export async function recuperarOperacao(id: string): Promise<void> {
             versaoAtual,
             "RespostaPublicada",
             {
-              texto:
-                "O serviço de chamados recusou o envio. Revise o rascunho antes de tentar novamente.",
+              texto: redigirResposta({ codigo: "envio_recusado" }),
             },
             { papel: "assistente" },
           );
