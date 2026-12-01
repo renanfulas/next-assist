@@ -35,6 +35,14 @@ describe("kernel de confirmação M1", () => {
     expect(decidir(estado, clique, { ...contexto, candidatos: [{ ...candidato, donoId: "ana" }] }).operacao).toMatchObject({ tipo: "criar_chamado" });
   });
 
+  it("revisa destino já exibido quando o chamado muda de estado", () => {
+    const antigo = { ...estado, rascunho: { ...estado.rascunho!, campos: { ...estado.rascunho!.campos, acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: "INC-20311" } } };
+    const resolvido = { numero: "INC-20311", donoId: "bruno", titulo: "VPN 809", categoria: "Rede e VPN" as const, status: "resolvido" as const, resolvidoEm: "2026-11-20T13:00:00Z" };
+    const revisao = decidir(antigo, clique, { ...contexto, candidatos: [resolvido] });
+    expect(revisao).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { revisao: 3, campos: { acaoAlvo: "criar_chamado" } } } });
+    expect(decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [resolvido] }).operacao?.tipo).toBe("criar_chamado");
+  });
+
   it("nega frase negativa, citação e pedido de edição em confirmação textual", () => {
     for (const texto of ["Não pode criar ainda", "O analista disse 'Pode criar'", "Pode criar, mas troca o título"]) {
       const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto, revisaoApresentada: { rascunhoId: "r-1", revisao: 2 } };

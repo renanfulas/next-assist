@@ -71,11 +71,12 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
   const duplicidade = avaliarDuplicidade({ donoId: contexto.donoId, titulo: validacao.chamado.titulo, categoria: validacao.chamado.categoria, chamados: contexto.candidatos, agora: contexto.agora, ...(alvo.success ? { numeroSelecionado: alvo.data } : {}) });
   if (duplicidade.acao === "esclarecer") return resultado(estado, "rejeitar", "Há chamados parecidos. Escolha o chamado correto ou confirme que é outro problema.", duplicidade.regraIds);
   const tipo = duplicidade.acao === "atualizar" ? "atualizar_chamado" : duplicidade.acao === "reabrir" ? "reabrir_chamado" : "criar_chamado";
-  if (!destinoEsperado.success && (duplicidade.acao === "atualizar" || duplicidade.acao === "reabrir")) {
-    const revisado = { ...rascunho, revisao: rascunho.revisao + 1, campos: { ...rascunho.campos, acaoAlvo: tipo, numeroChamadoAlvo: duplicidade.numeroChamado } };
-    return resultado({ ...estado, versao: estado.versao + 1, rascunho: revisado }, "rascunho", `Encontrei o chamado ${duplicidade.numeroChamado} para este problema. Revise a ${tipo === "reabrir_chamado" ? "reabertura" : "atualização"} antes de confirmar.`, duplicidade.regraIds);
+  if ((!destinoEsperado.success && tipo !== "criar_chamado") || (destinoEsperado.success && destinoEsperado.data !== tipo)) {
+    const numeroChamadoAlvo = duplicidade.acao === "atualizar" || duplicidade.acao === "reabrir" ? duplicidade.numeroChamado : null;
+    const revisado = { ...rascunho, revisao: rascunho.revisao + 1, campos: { ...rascunho.campos, acaoAlvo: tipo, numeroChamadoAlvo } };
+    const destinoLegivel = tipo === "reabrir_chamado" ? "reabertura" : tipo === "atualizar_chamado" ? "atualização" : "criação de novo chamado";
+    return resultado({ ...estado, versao: estado.versao + 1, rascunho: revisado }, "rascunho", `O destino deste pedido mudou. Revise a ${destinoLegivel} antes de confirmar.`, duplicidade.regraIds);
   }
-  if (destinoEsperado.success && destinoEsperado.data !== tipo) return resultado(estado, "rejeitar", "O estado do chamado mudou. Revise o rascunho antes de confirmar.", duplicidade.regraIds);
   if (tipo === "reabrir_chamado" && contexto.statusPendente) return resultado(estado, "rejeitar", "A sincronização anterior do chamado ainda está pendente. Aguarde antes de reabrir.", duplicidade.regraIds);
   const payload = duplicidade.acao === "criar" ? { ...validacao.chamado, donoId: contexto.donoId }
     : duplicidade.acao === "reabrir" ? { numeroChamado: duplicidade.numeroChamado, motivo: validacao.chamado.descricao }
