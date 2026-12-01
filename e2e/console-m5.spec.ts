@@ -140,13 +140,11 @@ test("sessões por papel coexistem e duas tentativas da mesma versão geram um 2
     expect(DetalheSchema.parse(await detalheA.json()).conversa.versao).toBe(versaoInicial);
     expect(DetalheSchema.parse(await detalheB.json()).conversa.versao).toBe(versaoInicial);
 
-    const [respostaA, respostaB] = await Promise.all(
-      [a.request, b.request].map((request) =>
-        request.post(`/api/console/conversas/${conversaId}`, {
-          data: { tipo: "assumir", versaoEsperada: versaoInicial },
-        }),
-      ),
-    );
+    const assumir = (request: typeof a.request) =>
+      request.post(`/api/console/conversas/${conversaId}`, {
+        data: { tipo: "assumir", versaoEsperada: versaoInicial },
+      });
+    const [respostaA, respostaB] = await Promise.all([assumir(a.request), assumir(b.request)]);
     expect([respostaA.status(), respostaB.status()].sort()).toEqual([200, 409]);
     const vencedorId = respostaA.status() === 200 ? analistaAId : analistaBId;
     const vencedor: BrowserContext = respostaA.status() === 200 ? a : b;

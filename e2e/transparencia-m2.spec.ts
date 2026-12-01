@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { RegistroDeDecisaoSchema, type CamposRascunho } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type CamposRascunho, type Proposta } from "@nexo/shared";
 import pg from "pg";
 import { decidir } from "../apps/web/server/kernel/decidir";
 import { VERSAO_REGRAS } from "../apps/web/server/domain/regras";
@@ -37,7 +37,7 @@ const entrada = {
   clienteId: randomUUID(),
   texto: "Abra um chamado: minha VPN no Windows 11 não conecta",
 };
-const proposta = {
+const proposta: Proposta = {
   entendeu: {
     intencao: "abrir chamado",
     resumo: "VPN indisponível no Windows 11",
@@ -54,7 +54,7 @@ const proposta = {
     { oQue: "Artigo de VPN para Windows 10", motivo: "O computador informado usa Windows 11." },
   ],
   sinais: { confianca: 0.79, motivo: "Pedido explícito" },
-  acao: "responder" as const,
+  acao: "responder",
 };
 const camposPropostos: CamposRascunho = {
   tipo: "INC",

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { RegistroDeDecisaoSchema, type EstadoConversa } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type EstadoConversa, type Rascunho } from "@nexo/shared";
 import pg from "pg";
 import { opcoesDeAfetados } from "../apps/web/server/kernel/opcoes-rapidas";
 
@@ -15,7 +15,7 @@ const suffix = randomUUID();
 const dono = `m3-${suffix}`;
 const conversaId = `m3-conversa-${suffix}`;
 const email = `m3-${suffix}@nexo.local`;
-const rascunho = {
+const rascunho: Rascunho = {
   id: `m3-rascunho-${suffix}`,
   revisao: 1,
   campos: {
