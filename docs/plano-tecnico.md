@@ -241,7 +241,7 @@ e termina **demonstrável**. Domínio, kernel e transparência crescem a cada fa
 
 O [plano multiagentes](plano-multiagentes.md) distribui as entregas de cada marco. O responsável pelo M0 fica designado como integrador desde o início. Após M0 em `main`, as quatro trilhas entregam por cenário e o integrador fecha um marco por vez.
 
-### Estado durante a integração da sprint M5
+### Estado após a sprint M5
 
 M0 e M1 estão integrados. A [sprint M2](sprints/m2-transparencia.md) implementou leitura do equipamento autenticado, aplicabilidade determinística do artigo VPN 809, bloqueio de rascunho sem pedido, etiquetas ao vivo, Registro de Decisão detalhado, painel e replay restritos ao dono, segurança heurística e contrafactuais. A avaliação real do prompt atual passou em 10/10 mensagens sintéticas, incluindo 7/7 críticas, com uma chamada por caso. Isso demonstra os casos medidos, sem provar estabilidade estatística ou cumprir a meta global de M6. O indicador heurístico ainda não aciona a política de baixa confiança; isso exige os cenários de M6.
 
@@ -251,7 +251,7 @@ O [M4](sprints/m4-consulta.md) liga o chamado vencido de Ana ao seletor, preserv
 
 O [M5](sprints/m5-atendimento-humano.md) implementa console de analista com filtro, busca, histórico e Raio-X. Cookies por papel permitem manter chat e console abertos; a autenticação permanece de demonstração. Os comandos trazem `versaoEsperada`; versão defasada retorna 409 com a conversa atual, e ação sem atribuição vigente é negada. O pedido humano sem chamado entra em N1 sem escrever no legado. Vencido ou Crítica usa N2. O agent pausa desde a fila e só retoma após devolução com nota.
 
-Se houver chamado em foco, transferência e tomada criam operação `sincronizar_status` na mesma transação da mudança local; encerramento só sincroniza `resolvido` quando o analista escolhe essa opção. O legado aplica apenas sequência maior por vínculo e conserva recibo de operação `superada`. A entrega local retoma pendências em leituras, stream ou turno posterior; o M5 ainda não tem trabalhador automático. O aceite final do marco depende do terceiro E2E em duas abas, falha e retomada da sincronização, entrega invertida 2–1–1, testes, evals e CI verdes. M6 segue com as regras restantes e a meta global de avaliação real.
+Se houver chamado em foco, transferência e tomada criam operação `sincronizar_status` na mesma transação da mudança local; encerramento só sincroniza `resolvido` quando o analista escolhe essa opção. O legado aplica apenas sequência maior por vínculo e conserva recibo de operação `superada`. A entrega local retoma pendências em leituras, stream ou turno posterior; o M5 ainda não tem trabalhador automático. Os E2E cobrem a disputa entre analistas e a entrega invertida 2→1→1 com o serviço real; testes de banco cobrem falha e retomada. M6 segue com as regras restantes e a meta global de avaliação real.
 
 ### Regras de trabalho
 

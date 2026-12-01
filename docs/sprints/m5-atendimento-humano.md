@@ -24,6 +24,6 @@ Transferência e comando do analista gravam evento e, quando aplicável, operaç
 
 ## Verificação e limites
 
-Na integração, `pnpm typecheck` e `pnpm lint` passaram; `pnpm test` passou com 180 testes. O conjunto de navegador observado passou em 9/9 casos (8 anteriores e o console), e o teste de PostgreSQL da web para pendência/retomada passou em 2/2. O gate final de CI após documentação e merge ainda precisa ser confirmado.
+Na integração, `pnpm typecheck`, `pnpm lint`, o build de produção e isolamento dos bancos passaram; `pnpm test` passou com 186 testes. O conjunto de navegador observado passou em 10/10 casos (8 anteriores, console e ordem de status com serviço real), e o teste de PostgreSQL da web para pendência/retomada passou em 2/2. O gate de CI do PR e do `main` é verificado na etapa de merge.
 
 O login continua de demonstração, sem autenticação real. O console visualiza chamados e pode solicitar resolução ao encerrar, mas não edita seus campos. A sincronização por sequência vale para o status do vínculo; não ordena complementos de texto. Não há múltiplas instâncias, fila externa, presença ou digitação em tempo real. A meta global de pelo menos 90% na avaliação real e as regras restantes pertencem ao M6.
