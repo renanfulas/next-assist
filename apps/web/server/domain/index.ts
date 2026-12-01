@@ -1,4 +1,5 @@
 export * from "./calendario";
+export * from "./consentimento";
 export * from "./contrafactuais";
 export * from "./duplicidade";
 export * from "./escopo";

@@ -13,13 +13,14 @@ import { respostaDeArtigo } from "./contexto-artigos";
 import { extrairCompromisso } from "./contexto-compromisso";
 import { correcaoDaProposta } from "./correcao";
 import type { ContextoTurno } from "./etapa-contexto";
-import type { Interpretado } from "./etapa-interpretar";
+import type { Falha, Interpretado } from "./etapa-interpretar";
 
 /** A decisão do kernel, ou a recusa do orquestrador quando falta contexto para decidir. */
 export type DecisaoTurno = Omit<Decisao, "resposta"> & { resposta: Resposta };
 
 export type TurnoDecidido = {
   decisao: DecisaoTurno;
+  falha: Falha | null;
   proposta: Proposta | undefined;
   extracao: ExtracaoProposta | null;
   prioridade: Prioridade | null;
@@ -40,7 +41,11 @@ export type TurnoDecidido = {
 /** Etapa 3: o código prepara o contexto do kernel e o kernel decide. Sem banco nem rede. */
 export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado): TurnoDecidido {
   const { entrada, anterior, agora, consulta, operacaoDoRascunho } = contexto;
-  const { interpretacao, falha } = interpretado;
+  const { interpretacao } = interpretado;
+  // A falha do modelo prevalece sobre a da consulta, como na ordem em que acontecem.
+  const falha: Falha | null =
+    interpretado.falha ??
+    (consulta.origem === "indisponivel" ? { codigo: "consulta_indisponivel" } : null);
   const chamados = consulta.chamados;
   const proposta = interpretacao?.proposta;
   const mensagem = entrada.tipo === "mensagem" ? entrada : null;
@@ -168,6 +173,7 @@ export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado
 
   return {
     decisao,
+    falha,
     proposta,
     extracao,
     prioridade,

@@ -8,13 +8,16 @@ export type Falha = Extract<
   { codigo: "consulta_indisponivel" | "interpretacao_indisponivel" }
 >;
 
-export type Interpretado = { interpretacao: Interpretacao | null; falha: Falha | null };
+/** `falha` aqui é só a do modelo; a da consulta é avaliada na decisão, após a revalidação. */
+export type Interpretado = {
+  interpretacao: Interpretacao | null;
+  falha: Extract<Falha, { codigo: "interpretacao_indisponivel" }> | null;
+};
 
 /** Etapa 2: o modelo interpreta a mensagem e propõe. Só mensagens com o agent ativo. */
 export async function interpretarTurno(contexto: ContextoTurno): Promise<Interpretado> {
   const { entrada, anterior, consulta } = contexto;
-  let falha: Falha | null =
-    consulta.origem === "indisponivel" ? { codigo: "consulta_indisponivel" } : null;
+  let falha: Interpretado["falha"] = null;
   if (entrada.tipo !== "mensagem" || anterior.estado !== "agent") {
     return { interpretacao: null, falha };
   }

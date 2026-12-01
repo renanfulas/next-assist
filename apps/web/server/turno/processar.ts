@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getLockPool, getWebPool } from "../infra/db";
-import { montarContexto } from "./etapa-contexto";
+import { montarContexto, revalidarChamados } from "./etapa-contexto";
 import { decidirTurno } from "./etapa-decidir";
 import { recuperarOperacao, recuperarStatusDaConversa } from "./etapa-efeito";
 import { gravarTurno } from "./etapa-gravar";
@@ -13,9 +13,14 @@ export { recuperarOperacao } from "./etapa-efeito";
  * a decisão é gravada com o Registro de Decisão e o orquestrador executa o efeito autorizado.
  */
 async function processarUm(conversaId: string, turnoId: string): Promise<void> {
-  const contexto = await montarContexto(conversaId, turnoId);
-  if (!contexto) return;
-  const interpretado = await interpretarTurno(contexto);
+  const lido = await montarContexto(conversaId, turnoId);
+  if (!lido) return;
+  const interpretado = await interpretarTurno(lido);
+  // Confirmação por texto também exige leitura atual do legado antes de decidir.
+  const contexto =
+    interpretado.interpretacao?.proposta.acao === "confirmar_rascunho"
+      ? await revalidarChamados(lido)
+      : lido;
   const decidido = decidirTurno(contexto, interpretado);
   const operacaoParaEnviar = await gravarTurno(contexto, interpretado, decidido);
   if (operacaoParaEnviar) await recuperarOperacao(operacaoParaEnviar);

@@ -206,7 +206,8 @@ function montarRegistro(
   efeitos: Efeitos | null,
 ): RegistroDeDecisao {
   const { consulta, artigos, equipamentos, descartesDoCodigo, ms, agora } = contexto;
-  const { interpretacao, falha } = interpretado;
+  const { interpretacao } = interpretado;
+  const { falha } = decidido;
   const { decisao, proposta, extracao, kernel } = decidido;
   const operacaoRegistrada = efeitos?.operacaoRegistrada ?? null;
   return RegistroDeDecisaoSchema.parse({

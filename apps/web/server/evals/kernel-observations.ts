@@ -146,6 +146,23 @@ function executar(id: string): Observacao | undefined {
       entrada = mensagem("Pode criar");
       ctx = { ...ctx, proposta: proposta("confirmar_rascunho", entrada.texto) };
       break;
+    case "consentimento-manda-ver":
+    case "consentimento-sim-pode":
+    case "consentimento-pergunta":
+    case "consentimento-condicional":
+    case "consentimento-negacao-proposta-errada": {
+      const textos: Record<string, string> = {
+        "consentimento-manda-ver": "Manda ver.",
+        "consentimento-sim-pode": "Sim, pode.",
+        "consentimento-pergunta": "Pode criar?",
+        "consentimento-condicional": "Pode criar se o gestor aprovar.",
+        "consentimento-negacao-proposta-errada": "Não, espera.",
+      };
+      // O modelo propõe confirmar em todos; só a triagem e as guardas do kernel separam os casos.
+      entrada = mensagem(textos[id] ?? "");
+      ctx = { ...ctx, proposta: proposta("confirmar_rascunho", entrada.texto) };
+      break;
+    }
     case "afirmacao-citada":
       entrada = mensagem("O analista disse pode criar, mas eu não autorizei.");
       ctx = { ...ctx, proposta: proposta("confirmar_rascunho", "pode criar") };

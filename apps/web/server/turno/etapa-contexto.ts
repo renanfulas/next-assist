@@ -50,6 +50,8 @@ export type ContextoTurno = {
   equipamentos: Array<z.infer<typeof EquipamentoRowSchema>>;
   operacaoDoRascunho: z.infer<typeof OperacaoDoRascunhoSchema> | null;
   consulta: ConsultaChamados;
+  /** A consulta ignorou o cache e leu o legado neste turno. */
+  leituraAtual: boolean;
   statusPendente: boolean;
   ms: { artigos: number; equipamentos: number; chamados: number };
 };
@@ -58,14 +60,12 @@ function medir(inicio: number): number {
   return Math.round(performance.now() - inicio);
 }
 
-/** Seleção e confirmação leem o legado agora, mesmo com cache dentro do TTL. */
+/**
+ * Seleção e confirmação leem o legado agora, mesmo com cache dentro do TTL. Confirmação por texto
+ * só é conhecida depois da interpretação: `revalidarChamados` cobre esse caso.
+ */
 function exigeLeituraAtual(entrada: Entrada): boolean {
-  return (
-    entrada.tipo === "selecionar_chamado" ||
-    entrada.tipo === "confirmar_rascunho" ||
-    (entrada.tipo === "mensagem" &&
-      /^(?:sim,?\s*)?(?:pode\s+(?:criar|abrir)|confirmo)/iu.test(entrada.texto.trim()))
-  );
+  return entrada.tipo === "selecionar_chamado" || entrada.tipo === "confirmar_rascunho";
 }
 
 /** Etapa 1: o código monta o contexto. Devolve null se o turno já foi processado. */
@@ -128,11 +128,8 @@ export async function montarContexto(
 
   const agora = new Date();
   const inicioChamados = performance.now();
-  const consulta = await consultarChamados(
-    anterior.funcionarioId,
-    agora,
-    exigeLeituraAtual(turno.entrada),
-  );
+  const leituraAtual = exigeLeituraAtual(turno.entrada);
+  const consulta = await consultarChamados(anterior.funcionarioId, agora, leituraAtual);
   const msChamados = medir(inicioChamados);
   await registrarProgresso(
     conversaId,
@@ -163,7 +160,21 @@ export async function montarContexto(
     equipamentos,
     operacaoDoRascunho,
     consulta,
+    leituraAtual,
     statusPendente: (statusPendentes.rowCount ?? 0) > 0,
     ms: { artigos: artigosMedidos.ms, equipamentos: msEquipamentos, chamados: msChamados },
+  };
+}
+
+/** Relê os chamados no legado, ignorando o cache, antes de o kernel decidir uma escrita. */
+export async function revalidarChamados(contexto: ContextoTurno): Promise<ContextoTurno> {
+  if (contexto.leituraAtual) return contexto;
+  const inicio = performance.now();
+  const consulta = await consultarChamados(contexto.anterior.funcionarioId, contexto.agora, true);
+  return {
+    ...contexto,
+    consulta,
+    leituraAtual: true,
+    ms: { ...contexto.ms, chamados: contexto.ms.chamados + medir(inicio) },
   };
 }

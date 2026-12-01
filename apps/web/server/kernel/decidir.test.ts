@@ -161,6 +161,48 @@ describe("kernel de confirmação M1", () => {
     ).toBeNull();
   });
 
+  it("aceita variações de autorização classificadas pelo modelo com evidência literal", () => {
+    for (const texto of ["Manda ver.", "Sim, pode.", "Ok, pode seguir", "Confirmo"]) {
+      const entrada: Entrada = {
+        tipo: "mensagem",
+        conversaId,
+        clienteId,
+        texto,
+        revisaoApresentada: { rascunhoId: "r-1", revisao: 2 },
+      };
+      const comEvidencia: Proposta = {
+        ...proposta,
+        consentimento: {
+          rascunhoId: "r-1",
+          revisao: 2,
+          evidencia: { mensagemId: clienteId, autor: "funcionario", trecho: texto },
+        },
+      };
+      const decisao = decidir(estado, entrada, { ...contexto, proposta: comEvidencia });
+      expect(decisao.operacao?.tipo, texto).toBe("criar_chamado");
+      expect(decisao.regras).toContain("consentimento.texto");
+    }
+  });
+
+  it("barra pergunta, condição e adiamento mesmo quando o modelo propõe confirmar", () => {
+    for (const texto of ["Pode criar?", "Pode criar se o gestor aprovar", "Pode criar depois"]) {
+      const entrada: Entrada = {
+        tipo: "mensagem",
+        conversaId,
+        clienteId,
+        texto,
+        revisaoApresentada: { rascunhoId: "r-1", revisao: 2 },
+      };
+      const decisao = decidir(estado, entrada, { ...contexto, proposta });
+      expect(decisao.operacao, texto).toBeNull();
+      expect(decisao).toMatchObject({
+        acao: "rejeitar",
+        resposta: { codigo: "confirmacao_textual_recusada" },
+        regras: ["consentimento.texto"],
+      });
+    }
+  });
+
   it("pausa o agent em atendimento humano e transfere sem chamado", () => {
     expect(
       decidir({ ...estado, estado: "aguardando_analista" }, clique, contexto).operacao,

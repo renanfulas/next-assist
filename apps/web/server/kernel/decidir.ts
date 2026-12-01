@@ -18,6 +18,7 @@ import { classificarPrioridade, type Prioridade } from "../domain/prioridade";
 import { validarRascunho } from "../domain/rascunho";
 import { POLITICA, type RegraId } from "../domain/regras";
 import { avaliarBaixaConfianca } from "../domain/seguranca";
+import { triarConsentimentoPorTexto } from "../domain/consentimento";
 import { avaliarCompromisso, avaliarVencimento } from "../domain/vencimento";
 import { lerOpcaoDeAfetados } from "./opcoes-rapidas";
 import type { RespostaKernel } from "./respostas";
@@ -84,12 +85,10 @@ function tipoDaOperacao(duplicidade: AvaliacaoDuplicidade): TipoOperacaoRascunho
 // Consentimento por texto
 // ---------------------------------------------------------------------------
 
-function textoConfirma(texto: string): boolean {
-  return /^(?:sim,?\s*)?(?:pode\s+(?:criar|abrir)|confirmo(?:\s+(?:a abertura|o chamado))?)\s*[.!]?$/iu.test(
-    texto.trim(),
-  );
-}
-
+/**
+ * A intenção de confirmar vem do modelo, com evidência literal da mensagem atual. O kernel exige
+ * autor, mensagem e revisão exibida, e a triagem do domínio barra o que nunca é autorização.
+ */
 function consentimentoTexto(
   entrada: Mensagem,
   proposta: Proposta,
@@ -108,7 +107,7 @@ function consentimentoTexto(
     consentimento.evidencia.autor === "funcionario" &&
     consentimento.evidencia.mensagemId === entrada.clienteId &&
     entrada.texto.includes(consentimento.evidencia.trecho) &&
-    textoConfirma(entrada.texto)
+    !triarConsentimentoPorTexto(entrada.texto).bloqueado
   );
 }
 
@@ -504,8 +503,13 @@ function sobreRascunhoExistente(
     return resultado(estado, "responder", { codigo: "chamado_anterior_enviado" });
   }
   if (contexto.proposta?.acao === "confirmar_rascunho") {
-    if (consentimentoTexto(entrada, contexto.proposta, estado)) return confirmar(estado, contexto);
-    return resultado(estado, "rejeitar", { codigo: "confirmacao_textual_recusada" });
+    if (!consentimentoTexto(entrada, contexto.proposta, estado)) {
+      return resultado(estado, "rejeitar", { codigo: "confirmacao_textual_recusada" }, [
+        "consentimento.texto",
+      ]);
+    }
+    const decisao = confirmar(estado, contexto);
+    return { ...decisao, regras: ["consentimento.texto", ...decisao.regras] };
   }
   if (contexto.proposta?.acao === "cancelar_rascunho") {
     return resultado(estado, "rejeitar", { codigo: "rascunho_mantido" });

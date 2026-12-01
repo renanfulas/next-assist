@@ -63,6 +63,11 @@ export const REGRAS = {
     texto:
       "Pedido explícito para complementar ou reabrir um chamado inicia um rascunho do chamado em foco; a escrita ainda exige confirmação da revisão exibida.",
   },
+  "consentimento.texto": {
+    nome: "Confirmação por texto",
+    texto:
+      "Uma mensagem só confirma o rascunho quando o modelo identifica autorização direta, com trecho literal da mensagem atual do funcionário, para a revisão exibida; negação, adiamento, condição, pedido de edição, pergunta ou citação nunca autorizam.",
+  },
   "prioridade.critica": {
     nome: "Prioridade crítica",
     texto: `Algo parado para uma equipe ou para a empresa recebe prioridade Crítica e primeira resposta em ${descreverPrazo(prazoResposta.critica)}.`,
