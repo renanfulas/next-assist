@@ -1,4 +1,4 @@
-import type { Entrada, EstadoConversa, Operacao, Proposta } from "@nexo/shared";
+import type { Chamado, Entrada, EstadoConversa, Operacao, Proposta } from "@nexo/shared";
 import { z } from "zod";
 import { avaliarDuplicidade } from "../domain/duplicidade";
 import { validarRascunho } from "../domain/rascunho";
@@ -9,6 +9,7 @@ import type { RegraId } from "../domain/regras";
 import { detectarPedidoHumano } from "../domain/pedido-humano";
 import { detectarPedidoAbertura } from "../domain/pedido-abertura";
 import { lerOpcaoDeAfetados } from "./opcoes-rapidas";
+import { avaliarVencimento } from "../domain/vencimento";
 
 const zUrgencia = z.enum(["parado", "compromisso_hoje", "com_alternativa", "sem_urgencia"]);
 
@@ -21,6 +22,8 @@ export type ContextoKernel = {
   proposta?: Proposta;
   camposPropostos?: Record<string, unknown>;
   operacaoDoRascunho?: { status: "pendente" | "aplicada" | "recusada"; revisao: number } | null;
+  chamadoSelecionado?: Chamado | null;
+  consultaAtual?: boolean;
 };
 
 export type Decisao = {
@@ -66,6 +69,16 @@ function confirmar(estado: EstadoConversa, contexto: ContextoKernel): Decisao {
 export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: ContextoKernel): Decisao {
   if (entrada.conversaId !== estado.conversaId || contexto.donoId !== estado.funcionarioId) return resultado(estado, "rejeitar", "Conversa não encontrada.", ["privacidade.dono"]);
   if (estado.estado !== "agent") return resultado(estado, "pausado", "A conversa está com o atendimento humano.");
+  if (entrada.tipo === "selecionar_chamado") {
+    const chamado = contexto.chamadoSelecionado;
+    if (!chamado || chamado.numero !== entrada.numeroChamado || chamado.donoId !== contexto.donoId) return resultado(estado, "rejeitar", "Este chamado não está disponível para sua conta.", ["privacidade.dono"]);
+    if (!contexto.consultaAtual) return resultado(estado, "rejeitar", "Mostrei dados anteriores. Aguarde a confirmação do serviço antes de encaminhar este chamado.", ["privacidade.dono"]);
+    const vencimento = avaliarVencimento({ chamado, agora: contexto.agora, calendario: { feriados: [] } });
+    if (vencimento.vencido) {
+      return resultado({ ...estado, estado: "aguardando_analista", versao: estado.versao + 1 }, "transferir", `O prazo original do chamado ${chamado.numero} venceu. Encaminhei sua conversa ao Suporte N2.`, ["privacidade.dono", ...vencimento.regraIds]);
+    }
+    return resultado(estado, "responder", `Selecionei o chamado ${chamado.numero}. O prazo original permanece registrado no cartão.`, ["privacidade.dono"]);
+  }
   const operacaoDoRascunho = contexto.operacaoDoRascunho;
   if (operacaoDoRascunho?.status === "pendente" || operacaoDoRascunho?.status === "aplicada") {
     if (entrada.tipo === "confirmar_rascunho") return resultado(estado, "pausado", "Esta revisão já foi enviada.");

@@ -1,17 +1,30 @@
 import { EstadoConversaSchema, PrioridadeSchema, ReciboSchema, RegistroDeDecisaoSchema, type EstadoConversa } from "@nexo/shared";
 import { z } from "zod";
-import type { ChatSnapshot, DraftView, ChatMessage, DecisionView } from "../../components/chat-types";
+import type { ChatSnapshot, DraftView, ChatMessage, DecisionView, TicketSummaryView, TicketDetailView } from "../../components/chat-types";
 import { calcularPrazo } from "../domain/calendario";
 import { validarRascunho } from "../domain/rascunho";
 import { descreverRegra, REGRAS, type RegraId } from "../domain/regras";
 import { getWebPool } from "../infra/db";
 import type { UsuarioSessao } from "../infra/sessoes";
 import { opcoesDeAfetados } from "../kernel/opcoes-rapidas";
+import { consultarChamados } from "../infra/cache-chamados";
+import { avaliarVencimento } from "../domain/vencimento";
 
 const EventoRowSchema = z.object({ id: z.coerce.number().int(), versao: z.number().int(), tipo: z.string(), dados: z.unknown() });
 const OperacaoRowSchema = z.object({ status: z.string(), recibo: z.unknown().nullable() });
 const EvidenciasSchema = z.object({ verificados: z.array(z.object({ campo: z.string(), mensagemId: z.string(), trecho: z.string() })), rejeitados: z.array(z.object({ campo: z.string(), motivo: z.string() })) });
 const ProgressoSchema = z.object({ turnoId: z.string(), etapa: z.string(), resumo: z.string() });
+const MetaConversaSchema = z.object({ chamado_foco: z.string().nullable(), transferencia: z.object({ nivel: z.enum(["N1", "N2"]), motivo: z.string(), numeroChamado: z.string().nullable(), transferidoEm: z.string().datetime(), previsaoEm: z.string().datetime().nullable() }).nullable() });
+
+function dataLocal(valor: string): string {
+  return new Date(valor).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+}
+
+function resumoChamado(chamado: { numero: string; titulo: string; status: string; abertoEm: string }, vencido: boolean): TicketSummaryView {
+  const status = chamado.status === "resolvido" ? "Resolvido" : vencido ? "Vencido" : chamado.status === "em_andamento" ? "Em andamento" : chamado.status === "aguardando_analista" ? "Aguardando analista" : "Aberto";
+  const statusCor: TicketSummaryView["statusCor"] = chamado.status === "resolvido" ? "verde" : vencido ? "amarelo" : chamado.status === "em_andamento" ? "azul" : "cinza";
+  return { numero: chamado.numero, titulo: chamado.titulo, status, statusCor, dataResumo: dataLocal(chamado.abertoEm) };
+}
 
 export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConversa | null> {
   const result = await getWebPool().query("SELECT estado FROM conversas WHERE funcionario_id=$1", [usuario.id]);
@@ -22,15 +35,35 @@ export async function estadoDoDono(usuario: UsuarioSessao): Promise<EstadoConver
 export async function snapshotDoDono(usuario: UsuarioSessao, sessaoId?: string): Promise<ChatSnapshot & { proximoCursor: number }> {
   const estado = await estadoDoDono(usuario);
   if (!estado) throw new Error("Conversa não encontrada.");
-  const [events, operations, session, pending] = await Promise.all([
+  const [events, operations, session, pending, metaResult, consulta] = await Promise.all([
     getWebPool().query("SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 500", [estado.conversaId]),
     estado.rascunho ? getWebPool().query("SELECT status,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3 LIMIT 1", [estado.conversaId, estado.rascunho.id, estado.rascunho.revisao]) : Promise.resolve({ rows: [] as unknown[] }),
     sessaoId
       ? getWebPool().query("SELECT mensagens FROM sessoes WHERE id=$1 AND usuario_id=$2 AND expira_em>now()", [sessaoId, usuario.id])
       : getWebPool().query("SELECT mensagens FROM sessoes WHERE usuario_id=$1 AND expira_em>now() ORDER BY criada_em DESC LIMIT 1", [usuario.id]),
     getWebPool().query("SELECT id FROM turnos WHERE conversa_id=$1 AND status='pendente' ORDER BY criado_em,id LIMIT 1", [estado.conversaId]),
+    getWebPool().query("SELECT chamado_foco,transferencia FROM conversas WHERE id=$1 AND funcionario_id=$2", [estado.conversaId, usuario.id]),
+    consultarChamados(usuario.id),
   ]);
+  const meta = MetaConversaSchema.parse(metaResult.rows[0]);
+  const agora = new Date();
+  const itens = consulta.chamados.map((chamado) => ({ chamado, vencimento: avaliarVencimento({ chamado, agora, calendario: { feriados: [] } }) }));
+  const lista: TicketSummaryView[] = itens.map(({ chamado, vencimento }) => resumoChamado(chamado, vencimento.vencido));
+  const selecionado = itens.find(({ chamado }) => chamado.numero === meta.chamado_foco);
+  const transferencia = meta.transferencia ? { nivel: meta.transferencia.nivel, motivo: meta.transferencia.motivo, previsaoEm: meta.transferencia.previsaoEm } : null;
+  const resumoSelecionado = selecionado ? resumoChamado(selecionado.chamado, selecionado.vencimento.vencido) : null;
+  const chamadoSelecionado: TicketDetailView | null = selecionado && resumoSelecionado ? {
+    numero: selecionado.chamado.numero, titulo: selecionado.chamado.titulo, status: resumoSelecionado.status, statusCor: resumoSelecionado.statusCor,
+    descricao: selecionado.chamado.descricao, categoria: selecionado.chamado.categoria, prioridade: selecionado.chamado.prioridade,
+    abertoEm: selecionado.chamado.abertoEm, ultimaAtualizacaoEm: selecionado.chamado.atualizadoEm,
+    prazoOriginalEm: selecionado.vencimento.prazoOriginalEm?.toISOString() ?? null,
+    prazoOriginalTexto: selecionado.vencimento.prazoOriginalEm ? dataLocal(selecionado.vencimento.prazoOriginalEm.toISOString()) : "Sem prazo definido",
+    vencido: selecionado.vencimento.vencido, explicacaoAtraso: selecionado.vencimento.vencido ? selecionado.vencimento.explicacao : null,
+    previsaoAtendimentoEm: meta.transferencia?.numeroChamado === selecionado.chamado.numero ? meta.transferencia.previsaoEm : null,
+    encaminhadoN2: meta.transferencia?.nivel === "N2" && meta.transferencia.numeroChamado === selecionado.chamado.numero,
+  } : null;
   const eventRows = events.rows.map((row: unknown) => EventoRowSchema.parse(row)).reverse();
+  const consultaVisivel = Boolean(meta.chamado_foco || eventRows.some((row) => row.tipo === "ConsultaSolicitada"));
   const decisoes = new Map<number, DecisionView>();
   const perguntas = new Map<number, NonNullable<ChatMessage["respostasRapidas"]>>();
   for (const row of eventRows) {
@@ -104,5 +137,5 @@ export async function snapshotDoDono(usuario: UsuarioSessao, sessaoId?: string):
   }
   const cursor = eventRows.at(-1)?.id ?? 0;
   const usadas = z.object({ mensagens: z.number().int() }).safeParse(session.rows[0]);
-  return { conversaId: estado.conversaId, funcionario: { nome: usuario.nome, email: usuario.email, iniciais: usuario.nome.split(" ").map((parte) => parte[0]).slice(0, 2).join("").toUpperCase() }, mensagens, rascunho, contagem: { usadas: usadas.success ? usadas.data.mensagens : 0, limite: 30 }, assistenteOnline: estado.estado === "agent", progressoAtual: [...progressoPorEtapa.values()], proximoCursor: cursor };
+  return { conversaId: estado.conversaId, funcionario: { nome: usuario.nome, email: usuario.email, iniciais: usuario.nome.split(" ").map((parte) => parte[0]).slice(0, 2).join("").toUpperCase() }, mensagens, rascunho, contagem: { usadas: usadas.success ? usadas.data.mensagens : 0, limite: 30 }, assistenteOnline: estado.estado === "agent", progressoAtual: [...progressoPorEtapa.values()], proximoCursor: cursor, ...(consultaVisivel ? { consulta: { estado: consulta.origem === "indisponivel" ? "erro" as const : "pronto" as const, chamados: lista, atualizadoEm: consulta.consultadoEm, origem: consulta.origem === "indisponivel" ? null : consulta.origem, ...(consulta.origem === "cache" ? { mensagem: "Dados anteriores; o serviço de chamados está indisponível." } : {}) } } : {}), chamadoSelecionado, transferencia };
 }
