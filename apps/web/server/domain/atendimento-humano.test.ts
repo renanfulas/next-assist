@@ -18,6 +18,24 @@ describe("planejamento do atendimento humano", () => {
     expect(planejarTransferencia({ regraIds: ["transferencia.vencido"], prioridade: "media", numeroChamado: "INC-1" })).toMatchObject({ nivel: "N2", sincronizarChamado: true });
     expect(planejarTransferencia({ regraIds: ["transferencia.pedido-explicito"], prioridade: "critica", numeroChamado: "INC-2" })).toMatchObject({ nivel: "N2", motivo: "Prioridade crítica" });
   });
+
+  it("explica baixa confiança e compromisso, mantendo N1 sem Crítica ou vencimento", () => {
+    expect(planejarTransferencia({ regraIds: ["transferencia.baixa-confianca"], prioridade: "media", numeroChamado: null })).toEqual({
+      nivel: "N1", motivo: "Decisão sem segurança suficiente", numeroChamado: null, sincronizarChamado: false,
+    });
+    expect(planejarTransferencia({ regraIds: ["transferencia.compromisso"], prioridade: "alta", numeroChamado: "INC-3" })).toEqual({
+      nivel: "N1", motivo: "Compromisso antes da resposta prevista", numeroChamado: "INC-3", sincronizarChamado: true,
+    });
+  });
+
+  it("prioriza vencimento e Crítica no motivo e no nível quando coexistem regras", () => {
+    expect(planejarTransferencia({ regraIds: ["transferencia.compromisso", "transferencia.vencido"], prioridade: "alta", numeroChamado: "INC-4" })).toMatchObject({
+      nivel: "N2", motivo: "Chamado vencido",
+    });
+    expect(planejarTransferencia({ regraIds: ["transferencia.baixa-confianca"], prioridade: "critica", numeroChamado: null })).toMatchObject({
+      nivel: "N2", motivo: "Prioridade crítica",
+    });
+  });
 });
 
 describe("transições do analista", () => {

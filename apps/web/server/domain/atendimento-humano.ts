@@ -24,7 +24,9 @@ export function planejarTransferencia({
   const motivo = vencido ? "Chamado vencido"
     : critica ? "Prioridade crítica"
       : regraIds.includes("transferencia.pedido-explicito") ? "Pedido de atendimento humano"
-        : "Encaminhamento para atendimento humano";
+        : regraIds.includes("transferencia.baixa-confianca") ? "Decisão sem segurança suficiente"
+          : regraIds.includes("transferencia.compromisso") ? "Compromisso antes da resposta prevista"
+            : "Encaminhamento para atendimento humano";
   return { nivel, motivo, numeroChamado, sincronizarChamado: numeroChamado !== null };
 }
 
