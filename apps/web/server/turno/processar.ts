@@ -17,7 +17,7 @@ import { consultarChamados, invalidarCacheChamados } from "../infra/cache-chamad
 import { preverAtendimento } from "../domain/vencimento";
 import { planejarTransferencia } from "../domain/atendimento-humano";
 import { notificarConversa } from "./sinais";
-import { prepararArtigos } from "./contexto-artigos";
+import { prepararArtigos, respostaDeArtigo } from "./contexto-artigos";
 import { correcaoDaProposta } from "./correcao";
 
 const TurnoRowSchema = z.object({ id: z.string(), entrada: EntradaSchema, status: z.string() });
@@ -85,11 +85,13 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
   const classificacao = impacto && urgencia ? classificarPrioridade(impacto, urgencia) : null;
   const camposPropostos = extracao && Object.keys(extracao.campos).length > 0 ? { ...extracao.campos, impacto, urgencia, prioridade: classificacao?.prioridade ?? null, criadoEm: rascunhoBase?.campos.criadoEm ?? agora.toISOString() } : undefined;
   const prioridade = classificacao?.prioridade ?? (rascunhoBase ? prioridadeDoRascunho(anterior) : null);
-  const numeroSelecionado = turno.entrada.tipo === "selecionar_chamado" ? turno.entrada.numeroChamado : null;
-  const chamadoSelecionado = numeroSelecionado ? chamados.find((chamado) => chamado.numero === numeroSelecionado) ?? null : null;
+  const focoAtual = z.string().nullable().parse(conversaResult.rows[0]?.chamado_foco ?? null);
+  const numeroContexto = turno.entrada.tipo === "selecionar_chamado" ? turno.entrada.numeroChamado : focoAtual;
+  const chamadoSelecionado = numeroContexto ? chamados.find((chamado) => chamado.numero === numeroContexto) ?? null : null;
+  const respostaArtigo = turno.entrada.tipo === "mensagem" ? respostaDeArtigo(artigos, turno.entrada.texto) : null;
   const canDecide = !((consulta.origem !== "atual" || falha) && (turno.entrada.tipo === "confirmar_rascunho" || proposta?.acao === "confirmar_rascunho"));
   const operacaoId = randomUUID();
-  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados, operacaoId, operacaoDoRascunho, chamadoSelecionado, consultaAtual: consulta.origem === "atual", ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
+  const decisao = canDecide ? decidir(anterior, turno.entrada, { donoId: anterior.funcionarioId, agora, prioridade, candidatos: chamados, operacaoId, operacaoDoRascunho, chamadoSelecionado, respostaArtigo, consultaAtual: consulta.origem === "atual", ...(proposta ? { proposta } : {}), ...(camposPropostos ? { camposPropostos } : {}) }) : { estado: anterior, acao: "rejeitar" as const, resposta: falha ?? "Contexto indisponível.", regras: [], operacao: null };
   if (falha && !interpretacao && turno.entrada.tipo === "mensagem") { decisao.acao = "rejeitar"; decisao.resposta = falha; decisao.operacao = null; decisao.estado = anterior; }
   const correcao = correcaoDaProposta(proposta, decisao);
   const rascunhoDecidido = decisao.estado.rascunho;
@@ -164,7 +166,7 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
     const registro = RegistroDeDecisaoSchema.parse({
       turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: interpretacao ? VERSAO_PROMPT : null, modelo: interpretacao?.modelo ?? null,
       estadoAnterior: anterior, entradaEfetiva: turno.entrada, agora: agora.toISOString(), calendario: { fuso: "America/Sao_Paulo", feriados: [] },
-      contextoUsado: { artigos, equipamentos, chamados, consultaFalhou: consulta.origem === "indisponivel", consultaOrigem: consulta.origem, consultaEm: consulta.consultadoEm, chamadoSelecionado, transferencia: transferenciaRegistrada, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
+      contextoUsado: { artigos, equipamentos, chamados, consultaFalhou: consulta.origem === "indisponivel", consultaOrigem: consulta.origem, consultaEm: consulta.consultadoEm, chamadoSelecionado, transferencia: transferenciaRegistrada, propostaObservada: proposta ?? null, evidencias: extracao ?? null, operacaoDoRascunho, kernel: { operacaoId: operacaoRegistrada?.operacaoId ?? operacaoId, prioridade, camposPropostos: camposPropostos ?? null, respostaArtigo, estadoResultante: estadoFinal } }, desfecho: descartado ? "descartado" : falha ? "falha" : decisao.acao === "rejeitar" ? "rejeitado" : "decidido",
       entendeu: proposta?.entendeu ?? null, consultou: [
         { etapa: "central_de_ajuda", resumo: `${artigos.length} artigos consultados`, ms: artigosMedidos.ms },
         { etapa: "equipamentos", resumo: `${equipamentos.length} equipamentos do funcionário`, ms: msEquipamentos },

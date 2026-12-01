@@ -24,6 +24,7 @@ export type ContextoKernel = {
   operacaoDoRascunho?: { status: "pendente" | "aplicada" | "recusada"; revisao: number } | null;
   chamadoSelecionado?: Chamado | null;
   consultaAtual?: boolean;
+  respostaArtigo?: { artigoId: string; texto: string } | null;
 };
 
 export type Decisao = {
@@ -144,6 +145,9 @@ export function decidir(estado: EstadoConversa, entrada: Entrada, contexto: Cont
       const proximo = { ...estado, versao: estado.versao + 1, rascunho };
       const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
       return resultado(proximo, "rascunho", validacao.pronto ? "Confira o rascunho antes de confirmar." : `Preciso esclarecer: ${validacao.faltando.join(", ")}.`, [...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []), ...validacao.regraIds]);
+    }
+    if (contexto.proposta?.acao === "responder" && contexto.respostaArtigo) {
+      return resultado(estado, "responder", `Encontrei esta orientação na central de ajuda: ${contexto.respostaArtigo.texto}`);
     }
     return resultado(estado, "responder", "Conte mais sobre o problema para eu ajudar com segurança.");
   }

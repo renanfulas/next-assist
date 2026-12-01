@@ -77,6 +77,17 @@ describe("kernel de confirmação M1", () => {
     expect(resultado).toMatchObject({ acao: "responder", operacao: null, estado: { rascunho: null } });
   });
 
+  it("responde dúvida com o texto de um artigo selecionado pelo código sem criar chamado", () => {
+    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809 no Windows 10. O que faço?" };
+    const orientacao = "Reinstale o cliente VPN pelo portal de softwares e reinicie o computador.";
+    const resposta = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto, proposta: { ...proposta, acao: "responder" },
+      respostaArtigo: { artigoId: "vpn-809-win10", texto: orientacao },
+    });
+    expect(resposta).toMatchObject({ acao: "responder", operacao: null });
+    expect(resposta.resposta).toContain(orientacao);
+  });
+
   it("bloqueia edição e segunda autorização enquanto a revisão já tem operação pendente", () => {
     const emEnvio: ContextoKernel = { ...contexto, operacaoDoRascunho: { status: "pendente", revisao: 2 } };
     const edicao: Entrada = { tipo: "editar_rascunho", conversaId, clienteId, rascunhoId: "r-1", revisaoEsperada: 2, campos: { titulo: "VPN mudou" } };

@@ -7,6 +7,7 @@ const ContextoReplaySchema = z.object({
   operacaoId: z.uuid(),
   prioridade: z.enum(["critica", "alta", "media", "baixa"]).nullable(),
   camposPropostos: z.record(z.string(), z.unknown()).nullable(),
+  respostaArtigo: z.object({ artigoId: z.string(), texto: z.string() }).nullable().optional(),
   estadoResultante: EstadoConversaSchema,
 });
 const CandidatoSchema = z.object({ numero: z.string(), donoId: z.string(), titulo: z.string(), categoria: z.string(), status: z.string(), resolvidoEm: z.string().nullable() });
@@ -45,6 +46,7 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
     consultaAtual: registro.contextoUsado.consultaOrigem === "atual",
     ...(proposta.data ? { proposta: proposta.data } : {}),
     ...(contexto.data.camposPropostos ? { camposPropostos: contexto.data.camposPropostos } : {}),
+    ...(contexto.data.respostaArtigo ? { respostaArtigo: contexto.data.respostaArtigo } : {}),
   };
   const decisao = decidir(registro.estadoAnterior, registro.entradaEfetiva, parametros);
   const numeroChamado = decisao.acao === "transferir" ? transferencia.data?.numeroChamado : null;
