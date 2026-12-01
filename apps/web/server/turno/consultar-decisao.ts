@@ -13,3 +13,14 @@ export async function buscarRegistroDoDono(funcionarioId: string, turnoId: strin
   const registro = RegistroDeDecisaoSchema.safeParse(result.rows[0]?.registro);
   return registro.success ? registro.data : null;
 }
+
+/** O chamador autentica o papel de analista antes de consultar o histórico da fila. */
+export async function buscarRegistroDoAnalista(turnoId: string): Promise<RegistroDeDecisao | null> {
+  const result = await getWebPool().query(`
+    SELECT dados->'registro' AS registro FROM eventos
+    WHERE tipo='DecisaoRegistrada' AND dados->'registro'->>'turnoId'=$1
+    ORDER BY id DESC LIMIT 1
+  `, [turnoId]);
+  const registro = RegistroDeDecisaoSchema.safeParse(result.rows[0]?.registro);
+  return registro.success ? registro.data : null;
+}

@@ -32,6 +32,7 @@ test.afterAll(async () => {
   await web.query("DELETE FROM sessoes WHERE usuario_id=$1", [dono]);
   await web.query("DELETE FROM usuarios WHERE id=$1", [dono]);
   await tickets.query("DELETE FROM atualizacoes WHERE numero=$1", [numero]);
+  await tickets.query("DELETE FROM sincronizacoes_status WHERE numero=$1", [numero]);
   await tickets.query("DELETE FROM chamados WHERE numero=$1", [numero]);
   await web.end();
   await tickets.end();
@@ -65,7 +66,9 @@ test("Ana seleciona chamado vencido, vê N2 e o agent permanece pausado após re
   await expect.poll(async () => Number((await web.query("SELECT count(*)::int AS total FROM turnos WHERE conversa_id=$1 AND status='concluido'", [conversa])).rows[0]?.total)).toBe(2);
   const after = await web.query("SELECT count(*)::int AS total FROM eventos WHERE conversa_id=$1 AND tipo='RespostaPublicada'", [conversa]);
   expect(after.rows[0]?.total).toBe(before.rows[0]?.total);
-  expect((await web.query("SELECT count(*)::int AS total FROM operacoes WHERE conversa_id=$1", [conversa])).rows[0]?.total).toBe(0);
+  const operacoes = await web.query("SELECT tipo,status,sequencia FROM operacoes WHERE conversa_id=$1", [conversa]);
+  expect(operacoes.rows).toMatchObject([{ tipo: "sincronizar_status", status: "aplicada", sequencia: expect.any(Number) }]);
+  expect((await tickets.query("SELECT status FROM chamados WHERE numero=$1", [numero])).rows[0]?.status).toBe("aguardando_analista");
   await page.reload();
   await expect(page.getByRole("status").filter({ hasText: "Atendimento encaminhado à equipe N2" })).toBeVisible();
 });

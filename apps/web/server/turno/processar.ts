@@ -15,6 +15,7 @@ import { getLockPool, getWebPool } from "../infra/db";
 import { ErroDefinitivo, executarOperacao } from "../infra/tickets";
 import { consultarChamados, invalidarCacheChamados } from "../infra/cache-chamados";
 import { preverAtendimento } from "../domain/vencimento";
+import { planejarTransferencia } from "../domain/atendimento-humano";
 import { notificarConversa } from "./sinais";
 import { prepararArtigos } from "./contexto-artigos";
 import { correcaoDaProposta } from "./correcao";
@@ -22,7 +23,7 @@ import { correcaoDaProposta } from "./correcao";
 const TurnoRowSchema = z.object({ id: z.string(), entrada: EntradaSchema, status: z.string() });
 const ArtigoRowSchema = z.object({ id: z.string(), titulo: z.string(), corpo: z.string(), aplica_a: z.unknown() });
 const EquipamentoRowSchema = z.object({ id: z.string(), tipo: z.string(), modelo: z.string(), sistema: z.string() });
-const OperacaoRowSchema = z.object({ id: z.string().uuid(), conversa_id: z.string(), turno_id: z.string().nullable(), tipo: OperacaoSchema.shape.tipo, dono_id: z.string(), payload: z.record(z.string(), z.unknown()), status: z.string(), rascunho_id: z.string().nullable(), revisao: z.number().int().nullable(), recibo: z.unknown().nullable() });
+const OperacaoRowSchema = z.object({ id: z.string().uuid(), conversa_id: z.string(), turno_id: z.string().nullable(), tipo: OperacaoSchema.shape.tipo, dono_id: z.string(), payload: z.record(z.string(), z.unknown()), status: z.string(), rascunho_id: z.string().nullable(), revisao: z.number().int().nullable(), sequencia: z.number().int().nullable(), recibo: z.unknown().nullable() });
 
 async function evento(client: { query: (sql: string, values: unknown[]) => Promise<unknown> }, conversaId: string, versao: number, tipo: string, dados: Record<string, unknown>, ator: Record<string, unknown>): Promise<void> {
   await client.query("INSERT INTO eventos(conversa_id,versao,tipo,dados,ator) VALUES ($1,$2,$3,$4,$5)", [conversaId, versao, tipo, dados, ator]);
@@ -115,9 +116,10 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
       const focoAnterior = z.string().nullable().parse(conversaResult.rows[0]?.chamado_foco ?? null);
       const foco = turno.entrada.tipo === "selecionar_chamado" && chamadoSelecionado && decisao.acao !== "rejeitar" ? chamadoSelecionado.numero : focoAnterior;
       const chamadoFoco = chamados.find((item) => item.numero === foco);
-      const transferencia = decisao.acao === "transferir" ? {
-        nivel: decisao.regras.includes("transferencia.vencido") ? "N2" : "N1",
-        motivo: decisao.regras.includes("transferencia.vencido") ? "Chamado vencido" : "Pedido de atendimento humano",
+      const plano = decisao.acao === "transferir" ? planejarTransferencia({ regraIds: decisao.regras, prioridade: chamadoFoco?.prioridade ?? prioridade, numeroChamado: foco }) : null;
+      const transferencia = plano ? {
+        nivel: plano.nivel,
+        motivo: plano.motivo,
         numeroChamado: foco,
         transferidoEm: agora.toISOString(),
         previsaoEm: chamadoFoco ? preverAtendimento({ prioridade: chamadoFoco.prioridade, transferidoEm: agora, calendario: { feriados: [] } })?.toISOString() ?? null : null,
@@ -136,14 +138,27 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
         const op = decisao.operacao;
         const inserted = await client.query("INSERT INTO operacoes(id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao) VALUES($1,$2,$3,$4,$5,$6,'pendente',$7,$8) ON CONFLICT(conversa_id,rascunho_id,revisao) DO NOTHING RETURNING id", [op.operacaoId, conversaId, turnoId, op.tipo, op.donoId, op.payload, op.rascunhoId, op.revisao]);
         respostaJaPublicada = inserted.rowCount === 0;
-        const existing = await client.query("SELECT id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3", [conversaId, op.rascunhoId, op.revisao]);
+        const existing = await client.query("SELECT id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao,sequencia,recibo FROM operacoes WHERE conversa_id=$1 AND rascunho_id=$2 AND revisao=$3", [conversaId, op.rascunhoId, op.revisao]);
         const existente = OperacaoRowSchema.parse(existing.rows[0]);
-        operacaoRegistrada = OperacaoSchema.parse({ operacaoId: existente.id, conversaId: existente.conversa_id, rascunhoId: existente.rascunho_id, revisao: existente.revisao, sequencia: null, tipo: existente.tipo, donoId: existente.dono_id, payload: existente.payload });
+        operacaoRegistrada = OperacaoSchema.parse({ operacaoId: existente.id, conversaId: existente.conversa_id, rascunhoId: existente.rascunho_id, revisao: existente.revisao, sequencia: existente.sequencia, tipo: existente.tipo, donoId: existente.dono_id, payload: existente.payload });
         if (existente.status === "pendente") operacaoParaEnviar = existente.id;
         if (existente.status === "aplicada") {
           const recibo = z.object({ numeroChamado: z.string() }).safeParse(existente.recibo);
           if (recibo.success) resposta = `Chamado ${recibo.data.numeroChamado} já confirmado.`;
         }
+      }
+      if (plano?.sincronizarChamado && foco) {
+        const statusOp = OperacaoSchema.parse({
+          operacaoId, conversaId, rascunhoId: null, revisao: null, sequencia: estadoFinal.versao,
+          tipo: "sincronizar_status", donoId: anterior.funcionarioId,
+          payload: { conversaId, numeroChamado: foco, sequencia: estadoFinal.versao, statusDesejado: "aguardando_analista" },
+        });
+        await client.query(
+          "INSERT INTO operacoes(id,conversa_id,turno_id,tipo,dono_id,payload,status,sequencia) VALUES($1,$2,$3,'sincronizar_status',$4,$5,'pendente',$6) ON CONFLICT (conversa_id,sequencia) WHERE sequencia IS NOT NULL DO NOTHING",
+          [statusOp.operacaoId, conversaId, turnoId, statusOp.donoId, statusOp.payload, statusOp.sequencia],
+        );
+        operacaoRegistrada = statusOp;
+        operacaoParaEnviar = statusOp.operacaoId;
       }
     }
     const registro = RegistroDeDecisaoSchema.parse({
@@ -172,10 +187,10 @@ async function processarUm(conversaId: string, turnoId: string): Promise<void> {
 
 export async function recuperarOperacao(id: string): Promise<void> {
   const pool = getWebPool();
-  const result = await pool.query("SELECT id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao,recibo FROM operacoes WHERE id=$1", [id]);
+  const result = await pool.query("SELECT id,conversa_id,turno_id,tipo,dono_id,payload,status,rascunho_id,revisao,sequencia,recibo FROM operacoes WHERE id=$1", [id]);
   const row = OperacaoRowSchema.parse(result.rows[0]);
   if (row.status !== "pendente") return;
-  const operacao = OperacaoSchema.parse({ operacaoId: row.id, conversaId: row.conversa_id, rascunhoId: row.rascunho_id, revisao: row.revisao, sequencia: null, tipo: row.tipo, donoId: row.dono_id, payload: row.payload });
+  const operacao = OperacaoSchema.parse({ operacaoId: row.id, conversaId: row.conversa_id, rascunhoId: row.rascunho_id, revisao: row.revisao, sequencia: row.sequencia, tipo: row.tipo, donoId: row.dono_id, payload: row.payload });
   try {
     const recibo = await executarOperacao(operacao);
     const client = await pool.connect();
@@ -183,9 +198,15 @@ export async function recuperarOperacao(id: string): Promise<void> {
       await client.query("BEGIN");
       const changed = await client.query("UPDATE operacoes SET status='aplicada',recibo=$2 WHERE id=$1 AND status='pendente' RETURNING conversa_id", [id, recibo]);
       if (changed.rowCount) {
-        const versao = await client.query("SELECT versao FROM conversas WHERE id=$1", [row.conversa_id]);
-        await evento(client, row.conversa_id, z.number().parse(versao.rows[0]?.versao), "ReciboRecebido", { recibo }, { papel: "sistema" });
-        await evento(client, row.conversa_id, z.number().parse(versao.rows[0]?.versao), "RespostaPublicada", { texto: `Chamado ${recibo.numeroChamado} confirmado pelo serviço de chamados.` }, { papel: "assistente" });
+        const conversa = await client.query("SELECT versao,estado FROM conversas WHERE id=$1", [row.conversa_id]);
+        const versao = z.number().parse(conversa.rows[0]?.versao);
+        const estadoAtual = EstadoConversaSchema.parse(conversa.rows[0]?.estado);
+        await evento(client, row.conversa_id, versao, "ReciboRecebido", { recibo }, { papel: "sistema" });
+        if (row.tipo === "sincronizar_status") {
+          await evento(client, row.conversa_id, versao, "StatusChamadoSincronizado", { texto: recibo.resultado === "superada" ? "Sincronização anterior superada; o status mais recente foi preservado." : "Status do chamado sincronizado com o atendimento.", recibo }, { papel: "sistema" });
+        } else if (estadoAtual.estado === "agent") {
+          await evento(client, row.conversa_id, versao, "RespostaPublicada", { texto: `Chamado ${recibo.numeroChamado} confirmado pelo serviço de chamados.` }, { papel: "assistente" });
+        }
       }
       await client.query("COMMIT");
       if (changed.rowCount) { await invalidarCacheChamados(row.dono_id); notificarConversa(row.conversa_id); }
@@ -198,16 +219,26 @@ export async function recuperarOperacao(id: string): Promise<void> {
       await client.query("BEGIN");
       const changed = await client.query("UPDATE operacoes SET status='recusada' WHERE id=$1 AND status='pendente' RETURNING conversa_id", [id]);
       if (changed.rowCount) {
-        const versao = await client.query("SELECT versao FROM conversas WHERE id=$1", [row.conversa_id]);
-        const versaoAtual = z.number().parse(versao.rows[0]?.versao);
+        const conversa = await client.query("SELECT versao,estado FROM conversas WHERE id=$1", [row.conversa_id]);
+        const versaoAtual = z.number().parse(conversa.rows[0]?.versao);
+        const estadoAtual = EstadoConversaSchema.parse(conversa.rows[0]?.estado);
         await evento(client, row.conversa_id, versaoAtual, "OperacaoRecusada", { operacaoId: id, motivo: error.message }, { papel: "sistema" });
-        await evento(client, row.conversa_id, versaoAtual, "RespostaPublicada", { texto: "O serviço de chamados recusou o envio. Revise o rascunho antes de tentar novamente." }, { papel: "assistente" });
+        if (row.tipo !== "sincronizar_status" && estadoAtual.estado === "agent") await evento(client, row.conversa_id, versaoAtual, "RespostaPublicada", { texto: "O serviço de chamados recusou o envio. Revise o rascunho antes de tentar novamente." }, { papel: "assistente" });
       }
       await client.query("COMMIT");
       if (changed.rowCount) notificarConversa(row.conversa_id);
     } catch (failure) { await client.query("ROLLBACK"); throw failure; }
     finally { client.release(); }
   }
+}
+
+/** Leitura ativa do console e SSE retomam sincronizações sem depender de novo turno. */
+export async function recuperarSincronizacoesPendentes(conversaId?: string): Promise<void> {
+  const result = await getWebPool().query(
+    "SELECT id FROM operacoes WHERE tipo='sincronizar_status' AND status='pendente' AND ($1::text IS NULL OR conversa_id=$1) ORDER BY conversa_id,sequencia,id LIMIT 4",
+    [conversaId ?? null],
+  );
+  await Promise.allSettled(result.rows.map((row: unknown) => recuperarOperacao(z.object({ id: z.string().uuid() }).parse(row).id)));
 }
 
 export async function processarConversa(conversaId: string): Promise<void> {
