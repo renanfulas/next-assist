@@ -1,7 +1,8 @@
 import { Agent } from "@mastra/core/agent";
 import { PropostaSchema, type Chamado, type EstadoConversa, type Proposta } from "@nexo/shared";
+import { z } from "zod";
 
-export const VERSAO_PROMPT = "m6-interprete-v6";
+export const VERSAO_PROMPT = "m6-interprete-v7";
 export const VERSAO_CONTEXTO_INTERPRETE = "m2-equipamentos-v1";
 const model = process.env.ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001";
 export const MODELO_INTERPRETE = model;
@@ -31,14 +32,28 @@ const agent = new Agent({
   instructions: INSTRUCOES_PROMPT,
 });
 
+// O provedor às vezes preenche campos opcionais com valores vazios. Isso só é
+// descartável quando não há confirmação; nessa ação o contrato continua rígido.
+const PropostaGeradaSchema = PropostaSchema.extend({
+  consentimento: z.object({
+    rascunhoId: z.string(), revisao: z.number(),
+    evidencia: z.object({ mensagemId: z.string(), autor: z.string(), trecho: z.string() }),
+  }).optional(),
+});
+
+export function validarPropostaGerada(valor: unknown): Proposta {
+  const gerada = PropostaGeradaSchema.parse(valor);
+  return PropostaSchema.parse(gerada.acao === "confirmar_rascunho" ? gerada : { ...gerada, consentimento: undefined });
+}
+
 export type Interpretacao = { proposta: Proposta; modelo: string; tokensEntrada: number; tokensSaida: number; duracaoMs: number };
 
 export async function interpretar(entrada: { clienteId: string; texto: string }, estado: EstadoConversa, artigos: readonly { id: string; titulo: string; corpo: string; aplicaA: unknown; aplicabilidade?: "compativel" | "incompativel" | "indefinida"; motivoAplicabilidade?: string }[], chamados: readonly Chamado[], equipamentos: readonly { id: string; tipo: string; modelo: string; sistema: string }[] = []): Promise<Interpretacao> {
   const started = performance.now();
   const context = { artigos, equipamentos, chamados, rascunho: estado.rascunho, mensagem: { mensagemId: entrada.clienteId, autor: "funcionario", texto: entrada.texto } };
-  const response = await agent.generate(JSON.stringify(context), { structuredOutput: { schema: PropostaSchema }, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } });
+  const response = await agent.generate(JSON.stringify(context), { structuredOutput: { schema: PropostaGeradaSchema }, modelSettings: { maxOutputTokens: MAX_OUTPUT_TOKENS } });
   return {
-    proposta: PropostaSchema.parse(response.object),
+    proposta: validarPropostaGerada(response.object),
     modelo: model,
     tokensEntrada: response.usage?.inputTokens ?? 0,
     tokensSaida: response.usage?.outputTokens ?? 0,
