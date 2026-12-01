@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { ChatEntry, ChatSnapshot, DraftView, EvidenceView } from "@/components/chat-types";
+import type { ChatEntry, ChatSnapshot, DraftView, EvidenceView, TicketConsultationView, TicketDetailView } from "@/components/chat-types";
 import { entradaDeConfirmacao } from "@/components/chat-types";
 import { DecisionDetails } from "@/components/decision-details";
 import { TextoComEvidencias } from "@/components/evidence-highlight";
@@ -73,6 +73,49 @@ function DraftCard({ draft, state, onConfirm, onCancel, onEdit, busy }: {
   </section>;
 }
 
+function dataVisivel(valor: string | null): string | null {
+  if (!valor) return null;
+  const instante = new Date(valor);
+  if (Number.isNaN(instante.getTime())) return valor;
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(instante);
+}
+
+function TicketSelector({ consulta, selecionado, busy, onSelect }: {
+  consulta: TicketConsultationView;
+  selecionado: string | null;
+  busy: boolean;
+  onSelect: (numero: string) => void;
+}) {
+  const atualizado = dataVisivel(consulta.atualizadoEm);
+  return <section className="ticket-consultation" aria-label="Seus chamados">
+    <div className="ticket-consultation-head"><strong>Seus chamados</strong><span>{consulta.estado === "carregando" ? "Consultando…" : consulta.chamados.length === 1 ? "1 chamado" : `${consulta.chamados.length} chamados`}</span></div>
+    {consulta.origem === "cache" && <p className="ticket-cache-note" role="status">Dados salvos de {atualizado ?? "uma consulta anterior"}. O status pode ter mudado.</p>}
+    {consulta.estado === "erro" && <p className="ticket-query-error" role="alert">{consulta.mensagem ?? "Não foi possível consultar seus chamados agora."}</p>}
+    {consulta.estado === "carregando" && <div className="ticket-query-loading" role="status"><span className="spinner" aria-hidden="true" />Carregando chamados…</div>}
+    {consulta.estado !== "carregando" && consulta.chamados.length === 0 && <p className="ticket-query-empty">{consulta.estado === "erro" ? "Não há dados salvos para mostrar." : "Você não tem chamados para consultar."}</p>}
+    {consulta.chamados.length > 0 && <div className="ticket-options" role="group" aria-label="Escolha um chamado para consultar">{consulta.chamados.map((chamado) => <button type="button" className={`ticket-option ${selecionado === chamado.numero ? "ticket-option-selected" : ""}`} key={chamado.numero} aria-pressed={selecionado === chamado.numero} onClick={() => onSelect(chamado.numero)} disabled={busy || consulta.estado === "carregando"}>
+      <span className="ticket-option-radio" aria-hidden="true" />
+      <span className="ticket-option-number">{chamado.numero}</span><strong>{chamado.titulo}</strong>
+      <span className={`ticket-status ticket-status-${chamado.statusCor}`}><i />{chamado.status}</span>
+      <time>{chamado.dataResumo}</time>
+    </button>)}</div>}
+    {consulta.origem === "atual" && atualizado && <p className="ticket-consultation-time">Consulta atualizada em {atualizado}</p>}
+  </section>;
+}
+
+function TicketDetail({ chamado }: { chamado: TicketDetailView }) {
+  return <section className="ticket-detail" aria-label={`Detalhes do chamado ${chamado.numero}`}>
+    <div className="ticket-detail-overline"><span>Chamado <b>·</b> {chamado.numero}</span><span className={`ticket-status ticket-status-${chamado.statusCor}`}><i />{chamado.status}</span></div>
+    <h2>{chamado.titulo}</h2>
+    <p>{chamado.descricao}</p>
+    <div className="ticket-detail-facts"><div><span>Categoria</span><strong>{chamado.categoria}</strong></div><div><span>Prioridade</span><strong>{chamado.prioridade}</strong></div><div><span>Aberto em</span><strong>{dataVisivel(chamado.abertoEm) ?? chamado.abertoEm}</strong></div><div><span>Última atualização</span><strong>{dataVisivel(chamado.ultimaAtualizacaoEm) ?? chamado.ultimaAtualizacaoEm}</strong></div></div>
+    <div className={`ticket-deadline ${chamado.vencido ? "ticket-deadline-overdue" : ""}`}><span>Prazo original</span><strong>{chamado.prazoOriginalTexto}</strong>{chamado.vencido && <span className="ticket-overdue-tag">Vencido</span>}</div>
+    {chamado.explicacaoAtraso && <p className="ticket-explanation">{chamado.explicacaoAtraso}</p>}
+    {chamado.encaminhadoN2 && <p className="ticket-n2-inline">Encaminhado à equipe N2</p>}
+    {chamado.previsaoAtendimentoEm && <p className="ticket-forecast">Nova previsão de atendimento: <strong>{dataVisivel(chamado.previsaoAtendimentoEm) ?? chamado.previsaoAtendimentoEm}</strong></p>}
+  </section>;
+}
+
 export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoPrevia = false }: Props) {
   const [texto, setTexto] = useState("");
   const [busy, setBusy] = useState(false);
@@ -84,6 +127,8 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
   const [descricaoEditada, setDescricaoEditada] = useState(snapshot.rascunho?.descricao ?? "");
   const mensagemRef = useRef<HTMLInputElement>(null);
   const draft = snapshot.rascunho;
+  const consulta = snapshot.consulta;
+  const chamadoSelecionado = snapshot.chamadoSelecionado;
   const estadoDraft = draft?.estado === "aguardando_confirmacao" && confirmando === `${draft.id}:${draft.revisao}` ? "verificando" : draft?.estado;
   const limiteAtingido = snapshot.contagem.usadas >= snapshot.contagem.limite;
   const ultimaPerguntaId = snapshot.mensagens.reduce((id, mensagem) => mensagem.respostasRapidas?.length ? mensagem.id : id, "");
@@ -144,6 +189,10 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
     void enviar({ tipo: "resposta_rapida", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), opcaoId }).then((aceita) => { if (!aceita) setRespostaPendente(null); });
   }
 
+  function escolherChamado(numero: string) {
+    void enviar({ tipo: "selecionar_chamado", conversaId: snapshot.conversaId, clienteId: crypto.randomUUID(), numeroChamado: numero });
+  }
+
   function enviarMensagem(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const mensagem = texto.trim();
@@ -173,13 +222,16 @@ export function AttendanceChat({ snapshot, onEntry, onRetryLoad, onLogout, modoP
         <div className="chat-column">
           {snapshot.erro && <div className="error-banner" role="alert"><span>{snapshot.erro}</span><button type="button" onClick={onRetryLoad}>Tentar novamente</button></div>}
           {erroLocal && <div className="error-banner" role="alert"><span>{erroLocal}</span><button type="button" onClick={() => setErroLocal(null)}>Fechar</button></div>}
-          {snapshot.carregando ? <div className="loading-view" role="status"><span className="spinner" />Carregando conversa…</div> : snapshot.mensagens.length === 0 && !draft && !snapshot.erro ? <div className="empty-view"><span className="empty-icon"><Icon nome="chat" size={24} /></span><h1>Como posso ajudar?</h1><p>Descreva seu problema de TI ou pergunte sobre um chamado.</p><div className="empty-suggestions"><button type="button" onClick={() => { setTexto("Meu computador está com um problema"); mensagemRef.current?.focus(); }} disabled={limiteAtingido}>Relatar um problema</button><button type="button" onClick={() => { setTexto("Quero consultar meus chamados"); mensagemRef.current?.focus(); }} disabled={limiteAtingido}>Consultar meus chamados</button></div></div> : <div className="message-list">
+          {snapshot.carregando ? <div className="loading-view" role="status"><span className="spinner" />Carregando conversa…</div> : snapshot.mensagens.length === 0 && !draft && !consulta && !chamadoSelecionado && !snapshot.transferencia && !snapshot.erro ? <div className="empty-view"><span className="empty-icon"><Icon nome="chat" size={24} /></span><h1>Como posso ajudar?</h1><p>Descreva seu problema de TI ou pergunte sobre um chamado.</p><div className="empty-suggestions"><button type="button" onClick={() => { setTexto("Meu computador está com um problema"); mensagemRef.current?.focus(); }} disabled={limiteAtingido}>Relatar um problema</button><button type="button" onClick={() => { setTexto("Quero consultar meus chamados"); mensagemRef.current?.focus(); }} disabled={limiteAtingido}>Consultar meus chamados</button></div></div> : <div className="message-list">
             {snapshot.mensagens.map((mensagem) => <div className={`message-row ${mensagem.autor === "funcionario" ? "message-user" : "message-assistant"}`} key={mensagem.id}>
               {mensagem.autor === "assistente" && <div className="message-head"><strong>Nexo Assist</strong>{mensagem.progresso?.map((item) => <Metadata key={item}><Icon nome="check" size={11} />{item}</Metadata>)}</div>}
               <div className="message-bubble"><p>{mensagem.autor === "funcionario" && mensagem.clienteId && evidencias.has(mensagem.clienteId) ? <TextoComEvidencias texto={mensagem.texto} evidencias={evidencias.get(mensagem.clienteId) ?? []} /> : mensagem.texto}</p>{mensagem.pergunta && <strong className="message-question">{mensagem.pergunta}</strong>}{mensagem.respostasRapidas && <div className="quick-replies" aria-label={mensagem.pergunta ?? "Opções de resposta"}>{mensagem.respostasRapidas.map((opcao) => <button type="button" key={opcao.id} className={mensagem.respostaSelecionada === opcao.id ? "selected" : ""} onClick={() => escolherResposta(mensagem.id, opcao.id)} disabled={busy || mensagem.id !== ultimaPerguntaId || respostaPendente === mensagem.id || Boolean(mensagem.respostaSelecionada) || (opcao.id.startsWith("afetados:") && !opcao.id.startsWith(`afetados:${draft?.id}:${draft?.revisao}:`))}>{opcao.texto}</button>)}</div>}</div>
               {mensagem.autor === "assistente" && mensagem.decisao && <DecisionDetails decisao={mensagem.decisao} />}
             </div>)}
             {snapshot.progressoAtual && snapshot.progressoAtual.length > 0 && <div className="message-progress-live" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" /><div><strong>Nexo Assist</strong><span>{snapshot.progressoAtual.at(-1)}</span></div></div>}
+            {consulta && <TicketSelector consulta={consulta} selecionado={chamadoSelecionado?.numero ?? null} busy={busy} onSelect={escolherChamado} />}
+            {chamadoSelecionado && <TicketDetail chamado={chamadoSelecionado} />}
+            {snapshot.transferencia && <div className="transfer-notice" role="status"><strong>Atendimento encaminhado à equipe {snapshot.transferencia.nivel}</strong><p>{snapshot.transferencia.motivo}</p>{snapshot.transferencia.previsaoEm && <p>Previsão de atendimento: {dataVisivel(snapshot.transferencia.previsaoEm) ?? snapshot.transferencia.previsaoEm}</p>}<small>O assistente aguarda a equipe assumir ou devolver este atendimento.</small></div>}
             {draft && !aguardandoAfetados && <DraftCard draft={draft} state={estadoDraft ?? draft.estado} onConfirm={confirmar} onCancel={cancelar} onEdit={abrirEdicao} busy={busy} />}
           </div>}
           {editando && draft && <form className="edit-panel" onSubmit={editar}><h2>Editar rascunho</h2><label>Título<input value={tituloEditado} onChange={(e) => setTituloEditado(e.target.value)} required /></label><label>Descrição<textarea value={descricaoEditada} onChange={(e) => setDescricaoEditada(e.target.value)} required /></label><div><button type="submit" className="primary-button" disabled={busy}>Salvar alteração</button><button type="button" className="text-button" onClick={() => setEditando(false)}>Voltar</button></div><p>A nova revisão precisa ser confirmada antes do envio.</p></form>}
