@@ -61,8 +61,10 @@ async function main() {
   if (modo !== "gravado" && modo !== "real") throw new Error("Use --mode=gravado ou --mode=real.");
   const grupoTexto = process.argv.find((arg) => arg.startsWith("--group="))?.split("=")[1];
   const grupo = grupoTexto ? GrupoM6Schema.parse(grupoTexto) : null;
+  const casoId = process.argv.find((arg) => arg.startsWith("--id="))?.slice("--id=".length) ?? null;
   const { corpus, sha256 } = await lerCorpusM6();
-  const casos = grupo ? corpus.cenarios.filter((caso) => caso.grupo === grupo) : corpus.cenarios;
+  const casos = corpus.cenarios.filter((caso) => (!grupo || caso.grupo === grupo) && (!casoId || caso.id === casoId));
+  if (casos.length === 0) throw new Error(`Nenhum cenário M6 corresponde aos filtros: ${grupo ?? "todos"}, ${casoId ?? "todos"}.`);
   let artefato = await lerM6(sha256, modo === "real");
   const m2 = await gravadosM2(corpus.cenarios);
   const resultados = new Map<string, ResultadoM6>(m2.map((row) => [row.id, row]));
@@ -98,7 +100,7 @@ async function main() {
   }
   const relatorioCompleto = relatorioM6(corpus.cenarios, [...resultados.values()]);
   const relatorio = grupo ? { ...relatorioCompleto, grupos: relatorioCompleto.grupos.filter((item) => item.grupo === grupo) } : relatorioCompleto;
-  console.log(JSON.stringify({ modo, grupo, relatorio }));
+  console.log(JSON.stringify({ modo, grupo, casoId, relatorio }));
   if (process.argv.includes("--strict") || process.argv.includes("--gate=release")) {
     const violacoes = violacoesReleaseM6(corpus.cenarios, [...resultados.values()]);
     console.log(JSON.stringify({ gate: violacoes.length ? "reprovado" : "aprovado", violacoes }));

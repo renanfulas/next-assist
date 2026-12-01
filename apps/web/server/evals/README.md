@@ -25,6 +25,7 @@ node --import tsx server/evals/m6-runner.ts --mode=gravado
 node --import tsx server/evals/m6-runner.ts --mode=gravado --group=complemento
 node --env-file=../../.env --import tsx server/evals/m6-runner.ts --mode=real
 node --env-file=../../.env --import tsx server/evals/m6-runner.ts --mode=real --group=reabertura
+node --env-file=../../.env --import tsx server/evals/m6-runner.ts --mode=real --id=negacao-transferencia
 node --import tsx server/evals/m6-runner.ts --mode=gravado --gate=release
 ```
 
@@ -35,6 +36,7 @@ casos escolhidos, grava cada resultado e permite repetir um grupo após ajuste d
 (ou `--strict`) exige execução real M6 atual de todos os 30 casos, taxa global de pelo menos 90%
 e zero falhas críticas. Esse é o comando a acrescentar ao check `verify` da CI depois de atualizar
 o prompt e regravar o artefato real.
+`--id=...` repete somente um cenário; os demais resultados vigentes continuam no artefato.
 O filtro por grupo limita a lista de grupos exibida; a taxa global continua referente aos 30 casos.
 
 O relatório separa acerto observado, pendências, falhas críticas, tokens e latência média/P95 por
