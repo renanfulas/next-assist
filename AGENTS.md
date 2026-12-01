@@ -33,8 +33,10 @@ depois da decisão do kernel. O orquestrador executa o efeito autorizado. Uma co
 
 ## Commits
 
-- Mensagens em português, no imperativo, um passo com sentido por commit
-  ("Calcula prazo em horas úteis", "Converte proposta duplicada em atualização").
+- Mensagens em português, com o verbo na 3ª pessoa do presente, como quem completa "este commit…",
+  e um passo com sentido por commit ("Calcula prazo em horas úteis", "Converte proposta duplicada
+  em atualização"). Não use "Implemente", "Crie" ou "Atualize"; os commits antigos nessa forma
+  ficam como estão, sem reescrever o histórico publicado.
 - Sem "wip", "fix" solto ou mudanças sem relação no mesmo commit.
 - Uma branch por trilha ou marco (`m1/esqueleto`, `trilha/dominio`); `main` sempre roda.
 - Atualize o README e `docs/decisoes.md` na mesma branch quando a mudança afetar o que eles dizem.
