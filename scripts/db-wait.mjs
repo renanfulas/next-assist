@@ -1,5 +1,8 @@
 import pg from "pg";
 
+try { process.loadEnvFile(".env"); }
+catch (error) { if (error?.code !== "ENOENT") throw error; }
+
 const urls = [
   process.env.WEB_DATABASE_URL,
   process.env.TICKETS_DATABASE_URL,
