@@ -49,6 +49,7 @@ jobs:
           SQL
       - run: pnpm db:migrate
       - run: pnpm db:isolation
+      - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

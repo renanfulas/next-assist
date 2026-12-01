@@ -10,8 +10,16 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const sessaoId = idSessao(request, "funcionario");
   const usuario = await lerSessao(sessaoId);
-  if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
-  if (usuario.papel !== "funcionario") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Stream indisponível." } }, { status: 403 });
+  if (!usuario)
+    return NextResponse.json(
+      { erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } },
+      { status: 401 },
+    );
+  if (usuario.papel !== "funcionario")
+    return NextResponse.json(
+      { erro: { codigo: "ACESSO_NEGADO", mensagem: "Stream indisponível." } },
+      { status: 403 },
+    );
   const initial = await snapshotDoDono(usuario, sessaoId);
   const encoder = new TextEncoder();
   let stopped = false;
@@ -36,16 +44,50 @@ export async function GET(request: NextRequest) {
           if (sentInitial && snapshot.proximoCursor <= lastCursor) return;
           lastCursor = snapshot.proximoCursor;
           sentInitial = true;
-          controller.enqueue(encoder.encode(`id: ${lastCursor}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`));
-        } catch { if (!stopped) controller.enqueue(encoder.encode(": indisponível\n\n")); }
-        finally { sending = false; }
+          controller.enqueue(
+            encoder.encode(
+              `id: ${lastCursor}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`,
+            ),
+          );
+        } catch {
+          if (!stopped) controller.enqueue(encoder.encode(": indisponível\n\n"));
+        } finally {
+          sending = false;
+        }
       };
-      unsubscribe = ouvirConversa(initial.conversaId, () => { void send(); });
+      unsubscribe = ouvirConversa(initial.conversaId, () => {
+        void send();
+      });
       await send();
-      poll = setInterval(() => { void send(); }, 1000);
-      request.signal.addEventListener("abort", () => { stopped = true; unsubscribe(); if (poll) clearInterval(poll); try { controller.close(); } catch { /* já fechado */ } }, { once: true });
+      poll = setInterval(() => {
+        void send();
+      }, 1000);
+      request.signal.addEventListener(
+        "abort",
+        () => {
+          stopped = true;
+          unsubscribe();
+          if (poll) clearInterval(poll);
+          try {
+            controller.close();
+          } catch {
+            /* já fechado */
+          }
+        },
+        { once: true },
+      );
     },
-    cancel() { stopped = true; unsubscribe(); if (poll) clearInterval(poll); },
+    cancel() {
+      stopped = true;
+      unsubscribe();
+      if (poll) clearInterval(poll);
+    },
   });
-  return new Response(stream, { headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" } });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
 }

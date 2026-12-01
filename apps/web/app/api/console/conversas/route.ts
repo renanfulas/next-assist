@@ -9,11 +9,30 @@ export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
   const usuario = await lerSessao(idSessao(request, "analista"));
-  if (!usuario) return NextResponse.json({ erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } }, { status: 401 });
-  if (usuario.papel !== "analista") return NextResponse.json({ erro: { codigo: "ACESSO_NEGADO", mensagem: "Acesso restrito a analistas." } }, { status: 403 });
-  const filtro = z.enum(["todas", "fila", "minhas", "agent"]).safeParse(request.nextUrl.searchParams.get("filtro") ?? "todas");
-  const busca = z.string().max(120).safeParse(request.nextUrl.searchParams.get("busca") ?? "");
-  if (!filtro.success || !busca.success) return NextResponse.json({ erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise os filtros." } }, { status: 400 });
+  if (!usuario)
+    return NextResponse.json(
+      { erro: { codigo: "SESSAO_INVALIDA", mensagem: "Entre novamente." } },
+      { status: 401 },
+    );
+  if (usuario.papel !== "analista")
+    return NextResponse.json(
+      { erro: { codigo: "ACESSO_NEGADO", mensagem: "Acesso restrito a analistas." } },
+      { status: 403 },
+    );
+  const filtro = z
+    .enum(["todas", "fila", "minhas", "agent"])
+    .safeParse(request.nextUrl.searchParams.get("filtro") ?? "todas");
+  const busca = z
+    .string()
+    .max(120)
+    .safeParse(request.nextUrl.searchParams.get("busca") ?? "");
+  if (!filtro.success || !busca.success)
+    return NextResponse.json(
+      { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise os filtros." } },
+      { status: 400 },
+    );
   await recuperarSincronizacoesPendentes();
-  return NextResponse.json(await listarConversasConsole(usuario, filtro.data, busca.data), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(await listarConversasConsole(usuario, filtro.data, busca.data), {
+    headers: { "Cache-Control": "no-store" },
+  });
 }

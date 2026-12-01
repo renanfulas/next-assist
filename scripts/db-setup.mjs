@@ -15,7 +15,19 @@ await command(["compose", "up", "-d", "postgres"]);
 
 const deadline = Date.now() + 60_000;
 while (Date.now() < deadline) {
-  const result = spawn(compose, ["compose", "exec", "-T", "postgres", "pg_isready", "-U", process.env.POSTGRES_USER ?? "nexo_admin"], { stdio: "ignore", shell: false });
+  const result = spawn(
+    compose,
+    [
+      "compose",
+      "exec",
+      "-T",
+      "postgres",
+      "pg_isready",
+      "-U",
+      process.env.POSTGRES_USER ?? "nexo_admin",
+    ],
+    { stdio: "ignore", shell: false },
+  );
   const exitCode = await new Promise((resolve) => result.once("close", resolve));
   if (exitCode === 0) {
     console.log("PostgreSQL pronto. Os bancos de aplicação são inicializados no primeiro start.");

@@ -22,10 +22,15 @@ export type SituacaoPrazoChamado = {
   regraIds: RegraId[];
 };
 
-type ChamadoComPrazo = Pick<Chamado, "prioridade" | "status" | "abertoEm" | "atualizadoEm" | "prazoRespostaEm">;
+type ChamadoComPrazo = Pick<
+  Chamado,
+  "prioridade" | "status" | "abertoEm" | "atualizadoEm" | "prazoRespostaEm"
+>;
 
 const formatador = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short",
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "short",
 });
 
 function exigirInstante(instante: Date): void {
@@ -34,15 +39,33 @@ function exigirInstante(instante: Date): void {
 
 /** Uma atualização interna não reinicia a janela da primeira resposta. */
 export function avaliarPrazoChamado(dados: DadosPrazoChamado): SituacaoPrazoChamado {
-  const { prioridade, abertoEm, prazoOriginalEm, primeiraRespostaEm, ultimaAtualizacaoEm, agora, calendario } = dados;
-  for (const instante of [abertoEm, prazoOriginalEm, primeiraRespostaEm, ultimaAtualizacaoEm, agora]) {
+  const {
+    prioridade,
+    abertoEm,
+    prazoOriginalEm,
+    primeiraRespostaEm,
+    ultimaAtualizacaoEm,
+    agora,
+    calendario,
+  } = dados;
+  for (const instante of [
+    abertoEm,
+    prazoOriginalEm,
+    primeiraRespostaEm,
+    ultimaAtualizacaoEm,
+    agora,
+  ]) {
     if (instante) exigirInstante(instante);
   }
   const original = prazoOriginalEm ?? calcularPrazo(prioridade, abertoEm, calendario).venceEm;
   const baseAtual = primeiraRespostaEm
-    ? ultimaAtualizacaoEm && ultimaAtualizacaoEm > primeiraRespostaEm ? ultimaAtualizacaoEm : primeiraRespostaEm
+    ? ultimaAtualizacaoEm && ultimaAtualizacaoEm > primeiraRespostaEm
+      ? ultimaAtualizacaoEm
+      : primeiraRespostaEm
     : abertoEm;
-  const prazoAtual = primeiraRespostaEm ? calcularPrazo(prioridade, baseAtual, calendario).venceEm : original;
+  const prazoAtual = primeiraRespostaEm
+    ? calcularPrazo(prioridade, baseAtual, calendario).venceEm
+    : original;
   const vencido = agora >= prazoAtual;
   return {
     prazoOriginalEm: new Date(original.getTime()),
@@ -67,7 +90,9 @@ export function calcularPrevisaoTransferencia(
 
 /** A API atual do legado não distingue uma resposta humana de atualização interna. */
 export function avaliarVencimento({
-  chamado, agora, calendario,
+  chamado,
+  agora,
+  calendario,
 }: {
   chamado: ChamadoComPrazo;
   agora: Date;
@@ -97,7 +122,9 @@ export function avaliarVencimento({
 }
 
 export function preverAtendimento({
-  prioridade, transferidoEm, calendario,
+  prioridade,
+  transferidoEm,
+  calendario,
 }: {
   prioridade: Prioridade | null;
   transferidoEm: Date;
@@ -113,13 +140,18 @@ export function compromissoAntecedePrazo(compromissoEm: Date, prazoEm: Date): bo
 }
 
 /** Oferece ajuda humana para um compromisso futuro que antecede a resposta prevista. */
-export function avaliarCompromisso({ compromissoEm, prazoPrevistoEm, agora }: {
+export function avaliarCompromisso({
+  compromissoEm,
+  prazoPrevistoEm,
+  agora,
+}: {
   compromissoEm: Date | null;
   prazoPrevistoEm: Date | null;
   agora: Date;
 }): { oferecerTransferencia: boolean; regraIds: RegraId[]; motivo: string | null } {
   exigirInstante(agora);
-  if (!compromissoEm || !prazoPrevistoEm) return { oferecerTransferencia: false, regraIds: [], motivo: null };
+  if (!compromissoEm || !prazoPrevistoEm)
+    return { oferecerTransferencia: false, regraIds: [], motivo: null };
   exigirInstante(compromissoEm);
   exigirInstante(prazoPrevistoEm);
   if (compromissoEm <= agora || !compromissoAntecedePrazo(compromissoEm, prazoPrevistoEm)) {
@@ -128,6 +160,7 @@ export function avaliarCompromisso({ compromissoEm, prazoPrevistoEm, agora }: {
   return {
     oferecerTransferencia: true,
     regraIds: ["transferencia.compromisso"],
-    motivo: "O compromisso informado acontece antes da resposta prevista; oferecer atendimento humano.",
+    motivo:
+      "O compromisso informado acontece antes da resposta prevista; oferecer atendimento humano.",
   };
 }

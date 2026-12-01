@@ -17,13 +17,16 @@
     "db:wait": "node scripts/db-wait.mjs",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,css}\""
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "@types/pg": "^8.23.1",
     "concurrently": "^9.2.1",
     "pg": "^8.23.1",
+    "prettier": "3.6.2",
     "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }

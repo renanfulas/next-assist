@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import type { AtualizarChamadoRequest, Chamado, CriarChamadoRequest, ReabrirChamadoRequest, Recibo, SincronizarStatusRequest } from "@nexo/shared";
+import type {
+  AtualizarChamadoRequest,
+  Chamado,
+  CriarChamadoRequest,
+  ReabrirChamadoRequest,
+  Recibo,
+  SincronizarStatusRequest,
+} from "@nexo/shared";
 import { EscritaChamadoRespostaSchema } from "@nexo/shared";
 
 type EscritaChamadoResposta = { recibo: Recibo; chamado: Chamado };
@@ -41,7 +48,13 @@ export class ChamadoNaoEncontrado extends Error {
 }
 
 export class ReaberturaRecusada extends Error {
-  constructor(public readonly codigo: "CHAMADO_NAO_RESOLVIDO" | "PRAZO_REABERTURA_ENCERRADO" | "DATA_RESOLUCAO_INVALIDA", mensagem: string) {
+  constructor(
+    public readonly codigo:
+      | "CHAMADO_NAO_RESOLVIDO"
+      | "PRAZO_REABERTURA_ENCERRADO"
+      | "DATA_RESOLUCAO_INVALIDA",
+    mensagem: string,
+  ) {
     super(mensagem);
   }
 }
@@ -64,7 +77,8 @@ function toChamado(row: ChamadoRow): Chamado {
   };
 }
 
-const ticketColumns = "numero, tipo, dono_id, titulo, descricao, categoria, prioridade, afetados, status, aberto_em, atualizado_em, resolvido_em, prazo_resposta_em";
+const ticketColumns =
+  "numero, tipo, dono_id, titulo, descricao, categoria, prioridade, afetados, status, aberto_em, atualizado_em, resolvido_em, prazo_resposta_em";
 
 export async function verificarBanco(pool: Pool): Promise<void> {
   await pool.query("SELECT prazo_resposta_em FROM chamados LIMIT 0");
@@ -80,7 +94,11 @@ export async function listarChamados(pool: Pool, donoId: string): Promise<Chamad
   return result.rows.map(toChamado);
 }
 
-export async function obterChamado(pool: Pool, numero: string, donoId: string): Promise<Chamado | null> {
+export async function obterChamado(
+  pool: Pool,
+  numero: string,
+  donoId: string,
+): Promise<Chamado | null> {
   const result = await pool.query<ChamadoRow>(
     `SELECT ${ticketColumns} FROM chamados WHERE numero = $1 AND dono_id = $2`,
     [numero, donoId],
@@ -94,14 +112,26 @@ async function inserirChamado(client: PoolClient, request: CriarChamadoRequest):
     `INSERT INTO chamados (numero, tipo, dono_id, titulo, descricao, categoria, prioridade, afetados, status, aberto_em, atualizado_em, prazo_resposta_em)
      VALUES ($1 || '-' || lpad(nextval('chamados_numero_seq')::text, 5, '0'), $1, $2, $3, $4, $5, $6, $7, 'aberto', now(), now(), NULL)
      RETURNING ${ticketColumns}`,
-    [request.tipo, request.donoId, request.titulo, request.descricao, request.categoria, request.prioridade, request.afetados],
+    [
+      request.tipo,
+      request.donoId,
+      request.titulo,
+      request.descricao,
+      request.categoria,
+      request.prioridade,
+      request.afetados,
+    ],
   );
   const row = result.rows[0];
   if (!row) throw new Error("PostgreSQL não retornou o chamado criado.");
   return toChamado(row);
 }
 
-export async function criarChamadoIdempotente(pool: Pool, chave: string, request: CriarChamadoRequest): Promise<{ resposta: EscritaChamadoResposta; nova: boolean }> {
+export async function criarChamadoIdempotente(
+  pool: Pool,
+  chave: string,
+  request: CriarChamadoRequest,
+): Promise<{ resposta: EscritaChamadoResposta; nova: boolean }> {
   const hash = createHash("sha256").update(JSON.stringify(request)).digest("hex");
   const client = await pool.connect();
   try {
@@ -114,7 +144,11 @@ export async function criarChamadoIdempotente(pool: Pool, chave: string, request
     );
     const existing = previous.rows[0];
     if (existing) {
-      if (existing.dono_id !== request.donoId || existing.tipo !== "criar_chamado" || existing.hash_requisicao !== hash) {
+      if (
+        existing.dono_id !== request.donoId ||
+        existing.tipo !== "criar_chamado" ||
+        existing.hash_requisicao !== hash
+      ) {
         throw new ChaveEmConflito();
       }
       const resposta = EscritaChamadoRespostaSchema.parse(existing.resposta);
@@ -149,12 +183,17 @@ export async function atualizarChamadoIdempotente(
   donoId: string,
   request: AtualizarChamadoRequest,
 ): Promise<EscritaChamadoResposta> {
-  const hash = createHash("sha256").update(JSON.stringify({ numero, texto: request.texto })).digest("hex");
+  const hash = createHash("sha256")
+    .update(JSON.stringify({ numero, texto: request.texto }))
+    .digest("hex");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [chave]);
-    const owned = await client.query("SELECT 1 FROM chamados WHERE numero = $1 AND dono_id = $2", [numero, donoId]);
+    const owned = await client.query("SELECT 1 FROM chamados WHERE numero = $1 AND dono_id = $2", [
+      numero,
+      donoId,
+    ]);
     if (owned.rowCount === 0) throw new ChamadoNaoEncontrado();
     const previous = await client.query<IdempotenciaRow>(
       "SELECT dono_id, tipo, hash_requisicao, resposta FROM idempotencia WHERE chave = $1 FOR UPDATE",
@@ -162,7 +201,11 @@ export async function atualizarChamadoIdempotente(
     );
     const existing = previous.rows[0];
     if (existing) {
-      if (existing.dono_id !== donoId || existing.tipo !== "atualizar_chamado" || existing.hash_requisicao !== hash) {
+      if (
+        existing.dono_id !== donoId ||
+        existing.tipo !== "atualizar_chamado" ||
+        existing.hash_requisicao !== hash
+      ) {
         throw new ChaveEmConflito();
       }
       const resposta = EscritaChamadoRespostaSchema.parse(existing.resposta);
@@ -178,10 +221,11 @@ export async function atualizarChamadoIdempotente(
     );
     const row = updated.rows[0];
     if (!row) throw new ChamadoNaoEncontrado();
-    await client.query(
-      "INSERT INTO atualizacoes(numero, autor, texto) VALUES ($1, $2, $3)",
-      [numero, donoId, request.texto],
-    );
+    await client.query("INSERT INTO atualizacoes(numero, autor, texto) VALUES ($1, $2, $3)", [
+      numero,
+      donoId,
+      request.texto,
+    ]);
     const chamado = toChamado(row);
     const resposta: EscritaChamadoResposta = {
       recibo: { operacaoId: chave, resultado: "aplicada", numeroChamado: numero },
@@ -210,7 +254,9 @@ export async function reabrirChamadoIdempotente(
   donoId: string,
   request: ReabrirChamadoRequest,
 ): Promise<EscritaChamadoResposta> {
-  const hash = createHash("sha256").update(JSON.stringify({ numero, motivo: request.motivo })).digest("hex");
+  const hash = createHash("sha256")
+    .update(JSON.stringify({ numero, motivo: request.motivo }))
+    .digest("hex");
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -227,13 +273,21 @@ export async function reabrirChamadoIdempotente(
     );
     const existing = previous.rows[0];
     if (existing) {
-      if (existing.dono_id !== donoId || existing.tipo !== "reabrir_chamado" || existing.hash_requisicao !== hash) throw new ChaveEmConflito();
+      if (
+        existing.dono_id !== donoId ||
+        existing.tipo !== "reabrir_chamado" ||
+        existing.hash_requisicao !== hash
+      )
+        throw new ChaveEmConflito();
       const resposta = EscritaChamadoRespostaSchema.parse(existing.resposta);
       await client.query("COMMIT");
       return resposta;
     }
     if (row.status !== "resolvido" || !row.resolvido_em) {
-      throw new ReaberturaRecusada("CHAMADO_NAO_RESOLVIDO", "Somente chamados resolvidos podem ser reabertos.");
+      throw new ReaberturaRecusada(
+        "CHAMADO_NAO_RESOLVIDO",
+        "Somente chamados resolvidos podem ser reabertos.",
+      );
     }
     // Mede o prazo depois da espera pelo bloqueio; now() manteria o início da transação.
     const janela = await client.query<{ dentro_da_janela: boolean; data_futura: boolean }>(
@@ -243,10 +297,16 @@ export async function reabrirChamadoIdempotente(
       [row.resolvido_em],
     );
     if (janela.rows[0]?.data_futura) {
-      throw new ReaberturaRecusada("DATA_RESOLUCAO_INVALIDA", "A data de resolução do chamado é inválida.");
+      throw new ReaberturaRecusada(
+        "DATA_RESOLUCAO_INVALIDA",
+        "A data de resolução do chamado é inválida.",
+      );
     }
     if (!janela.rows[0]?.dentro_da_janela) {
-      throw new ReaberturaRecusada("PRAZO_REABERTURA_ENCERRADO", "O prazo de sete dias para reabrir este chamado terminou.");
+      throw new ReaberturaRecusada(
+        "PRAZO_REABERTURA_ENCERRADO",
+        "O prazo de sete dias para reabrir este chamado terminou.",
+      );
     }
     const updated = await client.query<ChamadoRow>(
       `UPDATE chamados SET status='aberto',resolvido_em=NULL,atualizado_em=now()
@@ -255,7 +315,11 @@ export async function reabrirChamadoIdempotente(
     );
     const reopened = updated.rows[0];
     if (!reopened) throw new ChamadoNaoEncontrado();
-    await client.query("INSERT INTO atualizacoes(numero,autor,texto) VALUES($1,$2,$3)", [numero, donoId, request.motivo]);
+    await client.query("INSERT INTO atualizacoes(numero,autor,texto) VALUES($1,$2,$3)", [
+      numero,
+      donoId,
+      request.motivo,
+    ]);
     const resposta = EscritaChamadoRespostaSchema.parse({
       recibo: { operacaoId: chave, resultado: "aplicada", numeroChamado: numero },
       chamado: toChamado(reopened),
@@ -298,7 +362,12 @@ export async function sincronizarStatusIdempotente(
     );
     const existing = previous.rows[0];
     if (existing) {
-      if (existing.dono_id !== donoId || existing.tipo !== "sincronizar_status" || existing.hash_requisicao !== hash) throw new ChaveEmConflito();
+      if (
+        existing.dono_id !== donoId ||
+        existing.tipo !== "sincronizar_status" ||
+        existing.hash_requisicao !== hash
+      )
+        throw new ChaveEmConflito();
       const resposta = EscritaChamadoRespostaSchema.parse(existing.resposta);
       await client.query("COMMIT");
       return resposta;
@@ -327,7 +396,11 @@ export async function sincronizarStatusIdempotente(
       chamado = toChamado(owned.rows[0]);
     }
     const resposta = EscritaChamadoRespostaSchema.parse({
-      recibo: { operacaoId: chave, resultado: aplicar ? "aplicada" : "superada", numeroChamado: request.numeroChamado },
+      recibo: {
+        operacaoId: chave,
+        resultado: aplicar ? "aplicada" : "superada",
+        numeroChamado: request.numeroChamado,
+      },
       chamado,
     });
     await client.query(

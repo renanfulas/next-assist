@@ -7,7 +7,8 @@ try {
 }
 
 const { WEB_DATABASE_URL, TICKETS_DATABASE_URL } = process.env;
-if (!WEB_DATABASE_URL || !TICKETS_DATABASE_URL) throw new Error("Conexões dos dois serviços ausentes.");
+if (!WEB_DATABASE_URL || !TICKETS_DATABASE_URL)
+  throw new Error("Conexões dos dois serviços ausentes.");
 const alternatePort = process.argv[2];
 
 function url(base, database) {

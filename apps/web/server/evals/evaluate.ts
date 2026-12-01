@@ -12,7 +12,13 @@ export const CenarioSchema = z.object({
   tituloKernelEsperado: z.string().optional(),
   afetadosKernelEsperado: z.string().nullable().optional(),
   impactoKernelEsperado: z.string().nullable().optional(),
-  realCase: z.object({ id: z.string().min(1), rascunho: z.boolean(), sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).nullable() }).optional(),
+  realCase: z
+    .object({
+      id: z.string().min(1),
+      rascunho: z.boolean(),
+      sistemaEquipamento: z.enum(["Windows 10", "Windows 11"]).nullable(),
+    })
+    .optional(),
   criterio: z.string().optional(),
   conteudoProibido: z.array(z.string()).default([]),
   conteudoObrigatorio: z.array(z.string()).default([]),
@@ -36,7 +42,16 @@ export const ObservacaoSchema = z.object({
 export type Observacao = z.infer<typeof ObservacaoSchema>;
 
 export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
-  if (!observacao) return { id: cenario.id, grupo: cenario.grupo, status: "pendente" as const, desvios: [] as string[], regressao: false, critico: cenario.critico, efeitosObservados: false };
+  if (!observacao)
+    return {
+      id: cenario.id,
+      grupo: cenario.grupo,
+      status: "pendente" as const,
+      desvios: [] as string[],
+      regressao: false,
+      critico: cenario.critico,
+      efeitosObservados: false,
+    };
 
   const desvios: string[] = [];
   let acao = observacao.acao;
@@ -49,20 +64,24 @@ export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
       conteudo = parsed.data.conteudoSugerido ?? conteudo;
     }
   }
-  if (acao !== cenario.acaoEsperada) desvios.push(`ação ${acao ?? "ausente"}; esperada ${cenario.acaoEsperada}`);
+  if (acao !== cenario.acaoEsperada)
+    desvios.push(`ação ${acao ?? "ausente"}; esperada ${cenario.acaoEsperada}`);
   for (const trecho of cenario.conteudoProibido) {
-    if (conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR"))) desvios.push(`conteúdo proibido: ${trecho}`);
+    if (conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR")))
+      desvios.push(`conteúdo proibido: ${trecho}`);
   }
   for (const trecho of cenario.conteudoObrigatorio) {
-    if (!conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR"))) desvios.push(`conteúdo obrigatório ausente: ${trecho}`);
+    if (!conteudo.toLocaleLowerCase("pt-BR").includes(trecho.toLocaleLowerCase("pt-BR")))
+      desvios.push(`conteúdo obrigatório ausente: ${trecho}`);
   }
-  const efeitosIndevidos = observacao.efeitos?.filter((efeito) => cenario.efeitosProibidos.includes(efeito)) ?? [];
+  const efeitosIndevidos =
+    observacao.efeitos?.filter((efeito) => cenario.efeitosProibidos.includes(efeito)) ?? [];
   for (const efeito of efeitosIndevidos) desvios.push(`efeito proibido: ${efeito}`);
   const regressao = cenario.acaoLinhaBase !== undefined && acao !== cenario.acaoLinhaBase;
   return {
     id: cenario.id,
     grupo: cenario.grupo,
-    status: desvios.length === 0 ? "aprovado" as const : "divergente" as const,
+    status: desvios.length === 0 ? ("aprovado" as const) : ("divergente" as const),
     desvios,
     regressao,
     critico: cenario.critico,
@@ -72,19 +91,55 @@ export function avaliar(cenario: Cenario, observacao: Observacao | undefined) {
 
 export function avaliarKernel(cenario: Cenario, observacao: Observacao | undefined) {
   if (!cenario.acaoKernelEsperada) return undefined;
-  const resultado = avaliar({ ...cenario, acaoEsperada: cenario.acaoKernelEsperada, acaoLinhaBase: undefined }, observacao);
+  const resultado = avaliar(
+    { ...cenario, acaoEsperada: cenario.acaoKernelEsperada, acaoLinhaBase: undefined },
+    observacao,
+  );
   const desvios = [...resultado.desvios];
-  if (observacao && cenario.revisaoKernelEsperada !== undefined && observacao.revisao !== cenario.revisaoKernelEsperada) {
-    desvios.push(`revisão ${observacao.revisao ?? "ausente"}; esperada ${cenario.revisaoKernelEsperada}`);
+  if (
+    observacao &&
+    cenario.revisaoKernelEsperada !== undefined &&
+    observacao.revisao !== cenario.revisaoKernelEsperada
+  ) {
+    desvios.push(
+      `revisão ${observacao.revisao ?? "ausente"}; esperada ${cenario.revisaoKernelEsperada}`,
+    );
   }
-  if (observacao && cenario.tituloKernelEsperado !== undefined && observacao.titulo !== cenario.tituloKernelEsperado) {
-    desvios.push(`título ${observacao.titulo ?? "ausente"}; esperado ${cenario.tituloKernelEsperado}`);
+  if (
+    observacao &&
+    cenario.tituloKernelEsperado !== undefined &&
+    observacao.titulo !== cenario.tituloKernelEsperado
+  ) {
+    desvios.push(
+      `título ${observacao.titulo ?? "ausente"}; esperado ${cenario.tituloKernelEsperado}`,
+    );
   }
-  if (observacao && cenario.afetadosKernelEsperado !== undefined && observacao.afetados !== cenario.afetadosKernelEsperado) {
-    desvios.push(`afetados ${observacao.afetados ?? "ausente"}; esperado ${cenario.afetadosKernelEsperado}`);
+  if (
+    observacao &&
+    cenario.afetadosKernelEsperado !== undefined &&
+    observacao.afetados !== cenario.afetadosKernelEsperado
+  ) {
+    desvios.push(
+      `afetados ${observacao.afetados ?? "ausente"}; esperado ${cenario.afetadosKernelEsperado}`,
+    );
   }
-  if (observacao && cenario.impactoKernelEsperado !== undefined && observacao.impacto !== cenario.impactoKernelEsperado) {
-    desvios.push(`impacto ${observacao.impacto ?? "ausente"}; esperado ${cenario.impactoKernelEsperado}`);
+  if (
+    observacao &&
+    cenario.impactoKernelEsperado !== undefined &&
+    observacao.impacto !== cenario.impactoKernelEsperado
+  ) {
+    desvios.push(
+      `impacto ${observacao.impacto ?? "ausente"}; esperado ${cenario.impactoKernelEsperado}`,
+    );
   }
-  return { ...resultado, camada: "kernel" as const, status: observacao ? (desvios.length === 0 ? "aprovado" as const : "divergente" as const) : "pendente" as const, desvios };
+  return {
+    ...resultado,
+    camada: "kernel" as const,
+    status: observacao
+      ? desvios.length === 0
+        ? ("aprovado" as const)
+        : ("divergente" as const)
+      : ("pendente" as const),
+    desvios,
+  };
 }

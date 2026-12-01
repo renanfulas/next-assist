@@ -19,7 +19,9 @@ export type CalendarioUtil = { feriados: readonly string[] };
 export type Prazo = { venceEm: Date; regraIds: RegraId[] };
 
 function partesLocais(instante: Date): { data: string; diaSemana: string; minutoDia: number } {
-  const parts = Object.fromEntries(formatador.formatToParts(instante).map((item) => [item.type, item.value]));
+  const parts = Object.fromEntries(
+    formatador.formatToParts(instante).map((item) => [item.type, item.value]),
+  );
   const year = parts.year;
   const month = parts.month;
   const day = parts.day;
@@ -35,17 +37,26 @@ function partesLocais(instante: Date): { data: string; diaSemana: string; minuto
 export function estaNoExpediente(instante: Date, calendario: CalendarioUtil): boolean {
   if (!Number.isFinite(instante.getTime())) throw new Error("Instante inválido.");
   const local = partesLocais(instante);
-  return local.diaSemana !== "Sat"
-    && local.diaSemana !== "Sun"
-    && !calendario.feriados.includes(local.data)
-    && local.minutoDia >= 8 * 60
-    && local.minutoDia < 18 * 60;
+  return (
+    local.diaSemana !== "Sat" &&
+    local.diaSemana !== "Sun" &&
+    !calendario.feriados.includes(local.data) &&
+    local.minutoDia >= 8 * 60 &&
+    local.minutoDia < 18 * 60
+  );
 }
 
-export function calcularPrazo(prioridade: Prioridade, inicio: Date, calendario: CalendarioUtil): Prazo {
+export function calcularPrazo(
+  prioridade: Prioridade,
+  inicio: Date,
+  calendario: CalendarioUtil,
+): Prazo {
   if (!Number.isFinite(inicio.getTime())) throw new Error("Instante inválido.");
   if (prioridade === "critica") {
-    return { venceEm: new Date(inicio.getTime() + HORA), regraIds: ["prioridade.critica", "prazo.plantao"] };
+    return {
+      venceEm: new Date(inicio.getTime() + HORA),
+      regraIds: ["prioridade.critica", "prazo.plantao"],
+    };
   }
   const duracoes: Record<Exclude<Prioridade, "critica">, number> = {
     alta: 4 * HORA,
@@ -66,5 +77,8 @@ export function calcularPrazo(prioridade: Prioridade, inicio: Date, calendario: 
     }
   }
   if (faltam > 0) throw new Error("Calendário sem expediente suficiente para calcular o prazo.");
-  return { venceEm: new Date(instante), regraIds: [`prioridade.${prioridade}`, "prazo.expediente"] };
+  return {
+    venceEm: new Date(instante),
+    regraIds: [`prioridade.${prioridade}`, "prazo.expediente"],
+  };
 }

@@ -11,7 +11,8 @@ try {
 
 const connectionString = process.env.TICKETS_DATABASE_URL;
 const serviceToken = process.env.TICKETS_SERVICE_TOKEN;
-if (!connectionString || !serviceToken) throw new Error("TICKETS_DATABASE_URL e TICKETS_SERVICE_TOKEN são obrigatórias.");
+if (!connectionString || !serviceToken)
+  throw new Error("TICKETS_DATABASE_URL e TICKETS_SERVICE_TOKEN são obrigatórias.");
 
 const pool = new pg.Pool({ connectionString, max: 10 });
 try {

@@ -5,21 +5,59 @@ import { decidir, type ContextoKernel } from "./decidir";
 const conversaId = "conversa-bruno";
 const clienteId = "123e4567-e89b-42d3-a456-426614174001";
 const estado: EstadoConversa = {
-  conversaId, versao: 1, estado: "agent", funcionarioId: "bruno", analistaResponsavel: null,
-  rascunho: { id: "r-1", revisao: 2, campos: { tipo: "INC", titulo: "VPN 809", descricao: "Erro 809 no Windows 11", categoria: "Rede e VPN", afetados: "pessoa" } },
+  conversaId,
+  versao: 1,
+  estado: "agent",
+  funcionarioId: "bruno",
+  analistaResponsavel: null,
+  rascunho: {
+    id: "r-1",
+    revisao: 2,
+    campos: {
+      tipo: "INC",
+      titulo: "VPN 809",
+      descricao: "Erro 809 no Windows 11",
+      categoria: "Rede e VPN",
+      afetados: "pessoa",
+    },
+  },
 };
-const contexto: ContextoKernel = { donoId: "bruno", agora: new Date("2026-11-30T13:00:00Z"), prioridade: "alta", candidatos: [], operacaoId: "123e4567-e89b-42d3-a456-426614174000" };
-const clique: Entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "r-1", revisao: 2 };
+const contexto: ContextoKernel = {
+  donoId: "bruno",
+  agora: new Date("2026-11-30T13:00:00Z"),
+  prioridade: "alta",
+  candidatos: [],
+  operacaoId: "123e4567-e89b-42d3-a456-426614174000",
+};
+const clique: Entrada = {
+  tipo: "confirmar_rascunho",
+  conversaId,
+  clienteId,
+  rascunhoId: "r-1",
+  revisao: 2,
+};
 const proposta: Proposta = {
-  entendeu: { intencao: "confirmar", resumo: "Autoriza criar", dados: [], incertos: [] }, descartes: [], sinais: { confianca: 0.9, motivo: "direto" },
-  acao: "confirmar_rascunho", consentimento: { rascunhoId: "r-1", revisao: 2, evidencia: { mensagemId: clienteId, autor: "funcionario", trecho: "Pode criar" } },
+  entendeu: { intencao: "confirmar", resumo: "Autoriza criar", dados: [], incertos: [] },
+  descartes: [],
+  sinais: { confianca: 0.9, motivo: "direto" },
+  acao: "confirmar_rascunho",
+  consentimento: {
+    rascunhoId: "r-1",
+    revisao: 2,
+    evidencia: { mensagemId: clienteId, autor: "funcionario", trecho: "Pode criar" },
+  },
 };
 
 describe("kernel de confirmação M1", () => {
   it("autoriza um efeito com dono derivado do contexto e revisão vigente", () => {
     const decisao = decidir(estado, clique, contexto);
     expect(decisao.acao).toBe("confirmar");
-    expect(decisao.operacao).toMatchObject({ tipo: "criar_chamado", donoId: "bruno", revisao: 2, payload: { donoId: "bruno", prioridade: "alta" } });
+    expect(decisao.operacao).toMatchObject({
+      tipo: "criar_chamado",
+      donoId: "bruno",
+      revisao: 2,
+      payload: { donoId: "bruno", prioridade: "alta" },
+    });
   });
 
   it("bloqueia revisão antiga e prioridade não comprovada", () => {
@@ -28,70 +66,212 @@ describe("kernel de confirmação M1", () => {
   });
 
   it("apresenta nova revisão antes de converter o mesmo problema aberto em atualização", () => {
-    const candidato = { numero: "INC-20311", donoId: "bruno", titulo: "VPN 809", categoria: "Rede e VPN" as const, status: "aberto" as const, resolvidoEm: null };
+    const candidato = {
+      numero: "INC-20311",
+      donoId: "bruno",
+      titulo: "VPN 809",
+      categoria: "Rede e VPN" as const,
+      status: "aberto" as const,
+      resolvidoEm: null,
+    };
     const revisao = decidir(estado, clique, { ...contexto, candidatos: [candidato] });
-    expect(revisao).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { revisao: 3, campos: { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: "INC-20311" } } } });
-    expect(decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [candidato] }).operacao).toMatchObject({ tipo: "atualizar_chamado", payload: { numeroChamado: "INC-20311" } });
-    expect(decidir(estado, clique, { ...contexto, candidatos: [{ ...candidato, donoId: "ana" }] }).operacao).toMatchObject({ tipo: "criar_chamado" });
+    expect(revisao).toMatchObject({
+      acao: "rascunho",
+      operacao: null,
+      estado: {
+        rascunho: {
+          revisao: 3,
+          campos: { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: "INC-20311" },
+        },
+      },
+    });
+    expect(
+      decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [candidato] })
+        .operacao,
+    ).toMatchObject({ tipo: "atualizar_chamado", payload: { numeroChamado: "INC-20311" } });
+    expect(
+      decidir(estado, clique, { ...contexto, candidatos: [{ ...candidato, donoId: "ana" }] })
+        .operacao,
+    ).toMatchObject({ tipo: "criar_chamado" });
   });
 
   it("revisa destino já exibido quando o chamado muda de estado", () => {
-    const antigo = { ...estado, rascunho: { ...estado.rascunho!, campos: { ...estado.rascunho!.campos, acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: "INC-20311" } } };
-    const resolvido = { numero: "INC-20311", donoId: "bruno", titulo: "VPN 809", categoria: "Rede e VPN" as const, status: "resolvido" as const, resolvidoEm: "2026-11-20T13:00:00Z" };
+    const antigo = {
+      ...estado,
+      rascunho: {
+        ...estado.rascunho!,
+        campos: {
+          ...estado.rascunho!.campos,
+          acaoAlvo: "atualizar_chamado",
+          numeroChamadoAlvo: "INC-20311",
+        },
+      },
+    };
+    const resolvido = {
+      numero: "INC-20311",
+      donoId: "bruno",
+      titulo: "VPN 809",
+      categoria: "Rede e VPN" as const,
+      status: "resolvido" as const,
+      resolvidoEm: "2026-11-20T13:00:00Z",
+    };
     const revisao = decidir(antigo, clique, { ...contexto, candidatos: [resolvido] });
-    expect(revisao).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { revisao: 3, campos: { acaoAlvo: "criar_chamado" } } } });
-    expect(decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [resolvido] }).operacao?.tipo).toBe("criar_chamado");
+    expect(revisao).toMatchObject({
+      acao: "rascunho",
+      operacao: null,
+      estado: { rascunho: { revisao: 3, campos: { acaoAlvo: "criar_chamado" } } },
+    });
+    expect(
+      decidir(revisao.estado, { ...clique, revisao: 3 }, { ...contexto, candidatos: [resolvido] })
+        .operacao?.tipo,
+    ).toBe("criar_chamado");
   });
 
   it("nega frase negativa, citação e pedido de edição em confirmação textual", () => {
-    for (const texto of ["Não pode criar ainda", "O analista disse 'Pode criar'", "Pode criar, mas troca o título"]) {
-      const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto, revisaoApresentada: { rascunhoId: "r-1", revisao: 2 } };
+    for (const texto of [
+      "Não pode criar ainda",
+      "O analista disse 'Pode criar'",
+      "Pode criar, mas troca o título",
+    ]) {
+      const entrada: Entrada = {
+        tipo: "mensagem",
+        conversaId,
+        clienteId,
+        texto,
+        revisaoApresentada: { rascunhoId: "r-1", revisao: 2 },
+      };
       expect(decidir(estado, entrada, { ...contexto, proposta }).operacao).toBeNull();
     }
   });
 
   it("aceita confirmação textual direta só com evidência e revisão da mensagem atual", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Pode criar", revisaoApresentada: { rascunhoId: "r-1", revisao: 2 } };
-    expect(decidir(estado, entrada, { ...contexto, proposta }).operacao?.tipo).toBe("criar_chamado");
-    expect(decidir(estado, { ...entrada, revisaoApresentada: null }, { ...contexto, proposta }).operacao).toBeNull();
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Pode criar",
+      revisaoApresentada: { rascunhoId: "r-1", revisao: 2 },
+    };
+    expect(decidir(estado, entrada, { ...contexto, proposta }).operacao?.tipo).toBe(
+      "criar_chamado",
+    );
+    expect(
+      decidir(estado, { ...entrada, revisaoApresentada: null }, { ...contexto, proposta }).operacao,
+    ).toBeNull();
   });
 
   it("pausa o agent em atendimento humano e transfere sem chamado", () => {
-    expect(decidir({ ...estado, estado: "aguardando_analista" }, clique, contexto).operacao).toBeNull();
-    const decisao = decidir({ ...estado, rascunho: null }, { tipo: "pedir_analista", conversaId, clienteId }, contexto);
-    expect(decisao).toMatchObject({ acao: "transferir", estado: { estado: "aguardando_analista" }, operacao: null });
+    expect(
+      decidir({ ...estado, estado: "aguardando_analista" }, clique, contexto).operacao,
+    ).toBeNull();
+    const decisao = decidir(
+      { ...estado, rascunho: null },
+      { tipo: "pedir_analista", conversaId, clienteId },
+      contexto,
+    );
+    expect(decisao).toMatchObject({
+      acao: "transferir",
+      estado: { estado: "aguardando_analista" },
+      operacao: null,
+    });
   });
 
   it("recusa transferência sugerida sem pedido humano, Crítica ou baixa confiança", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809. Só eu estou afetado e não consigo trabalhar." };
-    const propostaDeTransferencia: Proposta = { ...proposta, acao: "transferir", sinais: { confianca: 0.75, motivo: "incidente" } };
-    const decisao = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: propostaDeTransferencia, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Minha VPN dá erro 809. Só eu estou afetado e não consigo trabalhar.",
+    };
+    const propostaDeTransferencia: Proposta = {
+      ...proposta,
+      acao: "transferir",
+      sinais: { confianca: 0.75, motivo: "incidente" },
+    };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
+      proposta: propostaDeTransferencia,
+      camposPropostos: {
+        titulo: "VPN 809",
+        descricao: entrada.texto,
+        tipo: "INC",
+        categoria: "Rede e VPN",
+        afetados: "pessoa",
+        prioridade: "alta",
+      },
+    });
     expect(decisao.acao).toBe("responder");
     expect(decisao.estado.estado).toBe("agent");
     expect(decisao.operacao).toBeNull();
   });
 
   it("apresenta rascunho quando o funcionário pede abertura e o modelo sugere resposta", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809. Por favor abra um incidente." };
-    const propostaDeResposta: Proposta = { ...proposta, acao: "responder", sinais: { confianca: 0.8, motivo: "orientar" } };
-    const decisao = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: propostaDeResposta, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Minha VPN dá erro 809. Por favor abra um incidente.",
+    };
+    const propostaDeResposta: Proposta = {
+      ...proposta,
+      acao: "responder",
+      sinais: { confianca: 0.8, motivo: "orientar" },
+    };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
+      proposta: propostaDeResposta,
+      camposPropostos: {
+        titulo: "VPN 809",
+        descricao: entrada.texto,
+        tipo: "INC",
+        categoria: "Rede e VPN",
+        afetados: "pessoa",
+        prioridade: "alta",
+      },
+    });
     expect(decisao.acao).toBe("rascunho");
     expect(decisao.regras).toContain("abertura.pedido-explicito");
     expect(decisao.operacao).toBeNull();
   });
 
   it("não abre rascunho apenas porque o modelo o sugeriu para uma dúvida", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809 no Windows 10." };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Minha VPN dá erro 809 no Windows 10.",
+    };
     const sugestao: Proposta = { ...proposta, acao: "propor_rascunho" };
-    const resultado = decidir({ ...estado, rascunho: null }, entrada, { ...contexto, proposta: sugestao, camposPropostos: { titulo: "VPN 809", descricao: entrada.texto, tipo: "INC", categoria: "Rede e VPN", afetados: "pessoa", prioridade: "alta" } });
-    expect(resultado).toMatchObject({ acao: "responder", operacao: null, estado: { rascunho: null } });
+    const resultado = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
+      proposta: sugestao,
+      camposPropostos: {
+        titulo: "VPN 809",
+        descricao: entrada.texto,
+        tipo: "INC",
+        categoria: "Rede e VPN",
+        afetados: "pessoa",
+        prioridade: "alta",
+      },
+    });
+    expect(resultado).toMatchObject({
+      acao: "responder",
+      operacao: null,
+      estado: { rascunho: null },
+    });
   });
 
   it("responde dúvida com o texto de um artigo selecionado pelo código sem criar chamado", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Minha VPN dá erro 809 no Windows 10. O que faço?" };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Minha VPN dá erro 809 no Windows 10. O que faço?",
+    };
     const orientacao = "Reinstale o cliente VPN pelo portal de softwares e reinicie o computador.";
     const resposta = decidir({ ...estado, rascunho: null }, entrada, {
-      ...contexto, proposta: { ...proposta, acao: "responder" },
+      ...contexto,
+      proposta: { ...proposta, acao: "responder" },
       respostaArtigo: { artigoId: "vpn-809-win10", texto: orientacao },
     });
     expect(resposta).toMatchObject({ acao: "responder", operacao: null });
@@ -99,90 +279,311 @@ describe("kernel de confirmação M1", () => {
   });
 
   it("responde a pergunta primeiro e preserva o pedido distinto de abertura", () => {
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Como resolvo o erro 809 da VPN no Windows 10? Também quero abrir um chamado de acesso ao SAP." };
-    const resposta = decidir({ ...estado, rascunho: null }, entrada, { ...contexto,
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto:
+        "Como resolvo o erro 809 da VPN no Windows 10? Também quero abrir um chamado de acesso ao SAP.",
+    };
+    const resposta = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
       proposta: { ...proposta, acao: "propor_rascunho" },
-      camposPropostos: { titulo: "Acesso SAP", descricao: entrada.texto, tipo: "INC", categoria: "Acesso", afetados: "pessoa" },
-      respostaArtigo: { artigoId: "vpn-809-win10", texto: "Reinstale o cliente VPN e reinicie o computador." },
+      camposPropostos: {
+        titulo: "Acesso SAP",
+        descricao: entrada.texto,
+        tipo: "INC",
+        categoria: "Acesso",
+        afetados: "pessoa",
+      },
+      respostaArtigo: {
+        artigoId: "vpn-809-win10",
+        texto: "Reinstale o cliente VPN e reinicie o computador.",
+      },
     });
-    expect(resposta).toMatchObject({ acao: "responder", operacao: null, estado: { rascunho: null } });
+    expect(resposta).toMatchObject({
+      acao: "responder",
+      operacao: null,
+      estado: { rascunho: null },
+    });
     expect(resposta.resposta).toContain("Também registrei seu pedido de abertura");
   });
 
   it("prepara complemento do chamado aberto e só escreve após confirmar a revisão", () => {
-    const chamado = { numero: "INC-20420", donoId: "bruno", tipo: "INC" as const, titulo: "Acesso SAP", descricao: "Falha de acesso", categoria: "Acesso" as const, prioridade: "media" as const, afetados: "pessoa" as const, status: "aberto" as const, abertoEm: "2026-11-20T13:00:00.000Z", atualizadoEm: "2026-11-25T13:00:00.000Z", resolvidoEm: null, prazoRespostaEm: null };
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Quero complementar este chamado: o erro agora é 809." };
+    const chamado = {
+      numero: "INC-20420",
+      donoId: "bruno",
+      tipo: "INC" as const,
+      titulo: "Acesso SAP",
+      descricao: "Falha de acesso",
+      categoria: "Acesso" as const,
+      prioridade: "media" as const,
+      afetados: "pessoa" as const,
+      status: "aberto" as const,
+      abertoEm: "2026-11-20T13:00:00.000Z",
+      atualizadoEm: "2026-11-25T13:00:00.000Z",
+      resolvidoEm: null,
+      prazoRespostaEm: null,
+    };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Quero complementar este chamado: o erro agora é 809.",
+    };
     const ctx = { ...contexto, candidatos: [chamado], chamadoSelecionado: chamado };
     const proposta = decidir({ ...estado, rascunho: null }, entrada, ctx);
-    expect(proposta).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { campos: { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: chamado.numero } } } });
+    expect(proposta).toMatchObject({
+      acao: "rascunho",
+      operacao: null,
+      estado: {
+        rascunho: { campos: { acaoAlvo: "atualizar_chamado", numeroChamadoAlvo: chamado.numero } },
+      },
+    });
     const rascunho = proposta.estado.rascunho!;
-    const confirmacao: Entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: rascunho.id, revisao: rascunho.revisao };
-    expect(decidir(proposta.estado, confirmacao, ctx).operacao).toMatchObject({ tipo: "atualizar_chamado", payload: { numeroChamado: chamado.numero } });
+    const confirmacao: Entrada = {
+      tipo: "confirmar_rascunho",
+      conversaId,
+      clienteId,
+      rascunhoId: rascunho.id,
+      revisao: rascunho.revisao,
+    };
+    expect(decidir(proposta.estado, confirmacao, ctx).operacao).toMatchObject({
+      tipo: "atualizar_chamado",
+      payload: { numeroChamado: chamado.numero },
+    });
   });
 
   it("reabre em até sete dias, bloqueia pendência de status e cria novo depois da janela", () => {
-    const base = { numero: "INC-20150", donoId: "bruno", tipo: "INC" as const, titulo: "Senha SAP bloqueada", descricao: "Senha bloqueada", categoria: "Acesso" as const, prioridade: "media" as const, afetados: "pessoa" as const, status: "resolvido" as const, abertoEm: "2026-11-20T13:00:00.000Z", atualizadoEm: "2026-11-26T13:00:00.000Z", resolvidoEm: "2026-11-26T13:00:00.000Z", prazoRespostaEm: null };
-    const entrada: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Quero reabrir este chamado, o acesso falhou novamente." };
+    const base = {
+      numero: "INC-20150",
+      donoId: "bruno",
+      tipo: "INC" as const,
+      titulo: "Senha SAP bloqueada",
+      descricao: "Senha bloqueada",
+      categoria: "Acesso" as const,
+      prioridade: "media" as const,
+      afetados: "pessoa" as const,
+      status: "resolvido" as const,
+      abertoEm: "2026-11-20T13:00:00.000Z",
+      atualizadoEm: "2026-11-26T13:00:00.000Z",
+      resolvidoEm: "2026-11-26T13:00:00.000Z",
+      prazoRespostaEm: null,
+    };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Quero reabrir este chamado, o acesso falhou novamente.",
+    };
     const ctx = { ...contexto, candidatos: [base], chamadoSelecionado: base };
     const rascunho = decidir({ ...estado, rascunho: null }, entrada, ctx);
-    expect(rascunho).toMatchObject({ acao: "rascunho", operacao: null, estado: { rascunho: { campos: { acaoAlvo: "reabrir_chamado" } } } });
-    const confirmacao: Entrada = { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: rascunho.estado.rascunho!.id, revisao: 1 };
-    expect(decidir(rascunho.estado, confirmacao, ctx).operacao).toMatchObject({ tipo: "reabrir_chamado", payload: { numeroChamado: base.numero } });
-    expect(decidir(rascunho.estado, confirmacao, { ...ctx, statusPendente: true }).operacao).toBeNull();
+    expect(rascunho).toMatchObject({
+      acao: "rascunho",
+      operacao: null,
+      estado: { rascunho: { campos: { acaoAlvo: "reabrir_chamado" } } },
+    });
+    const confirmacao: Entrada = {
+      tipo: "confirmar_rascunho",
+      conversaId,
+      clienteId,
+      rascunhoId: rascunho.estado.rascunho!.id,
+      revisao: 1,
+    };
+    expect(decidir(rascunho.estado, confirmacao, ctx).operacao).toMatchObject({
+      tipo: "reabrir_chamado",
+      payload: { numeroChamado: base.numero },
+    });
+    expect(
+      decidir(rascunho.estado, confirmacao, { ...ctx, statusPendente: true }).operacao,
+    ).toBeNull();
     const antigo = { ...base, resolvidoEm: "2026-11-22T13:00:00.000Z" };
-    const fora = decidir({ ...estado, rascunho: null }, entrada, { ...ctx, candidatos: [antigo], chamadoSelecionado: antigo });
-    expect(fora).toMatchObject({ acao: "rascunho", regras: expect.arrayContaining(["reabertura.fora-janela"]), estado: { rascunho: { campos: { acaoAlvo: "criar_chamado" } } } });
+    const fora = decidir({ ...estado, rascunho: null }, entrada, {
+      ...ctx,
+      candidatos: [antigo],
+      chamadoSelecionado: antigo,
+    });
+    expect(fora).toMatchObject({
+      acao: "rascunho",
+      regras: expect.arrayContaining(["reabertura.fora-janela"]),
+      estado: { rascunho: { campos: { acaoAlvo: "criar_chamado" } } },
+    });
     const confirmarNovo: Entrada = { ...confirmacao, rascunhoId: fora.estado.rascunho!.id };
-    expect(decidir(fora.estado, confirmarNovo, { ...ctx, candidatos: [antigo], chamadoSelecionado: antigo }).operacao).toMatchObject({ tipo: "criar_chamado" });
+    expect(
+      decidir(fora.estado, confirmarNovo, {
+        ...ctx,
+        candidatos: [antigo],
+        chamadoSelecionado: antigo,
+      }).operacao,
+    ).toMatchObject({ tipo: "criar_chamado" });
   });
 
   it("redireciona assunto fora de TI sem tratar o setor da pessoa como assunto", () => {
-    const rh: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Preciso do meu holerite." };
-    expect(decidir({ ...estado, rascunho: null }, rh, contexto)).toMatchObject({ acao: "responder", regras: ["escopo.fora-ti"], operacao: null });
-    const ti: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Sou do Financeiro e meu notebook travou." };
-    expect(decidir({ ...estado, rascunho: null }, ti, { ...contexto, proposta: { ...proposta, acao: "fora_de_escopo" } }).regras).not.toContain("escopo.fora-ti");
+    const rh: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Preciso do meu holerite.",
+    };
+    expect(decidir({ ...estado, rascunho: null }, rh, contexto)).toMatchObject({
+      acao: "responder",
+      regras: ["escopo.fora-ti"],
+      operacao: null,
+    });
+    const ti: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Sou do Financeiro e meu notebook travou.",
+    };
+    expect(
+      decidir({ ...estado, rascunho: null }, ti, {
+        ...contexto,
+        proposta: { ...proposta, acao: "fora_de_escopo" },
+      }).regras,
+    ).not.toContain("escopo.fora-ti");
   });
 
   it("transfere baixa confiança e oferece humano para compromisso antes do prazo", () => {
-    const incerto: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Meu sistema falhou e não sei o que fazer." };
-    expect(decidir({ ...estado, rascunho: null }, incerto, { ...contexto, indicadorSeguranca: 0.49 })).toMatchObject({ acao: "transferir", regras: ["transferencia.baixa-confianca"], estado: { estado: "aguardando_analista" } });
-    const compromisso: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Tenho reunião hoje às 15h e o prazo do chamado é amanhã." };
-    const oferta = decidir({ ...estado, rascunho: null }, compromisso, { ...contexto, proposta: { ...proposta, acao: "responder" }, compromissoEm: new Date("2026-11-30T18:00:00Z"), prazoPrevistoEm: new Date("2026-12-01T12:00:00Z") });
-    expect(oferta).toMatchObject({ acao: "responder", regras: ["transferencia.compromisso"], operacao: null, estado: { estado: "agent" } });
+    const incerto: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Meu sistema falhou e não sei o que fazer.",
+    };
+    expect(
+      decidir({ ...estado, rascunho: null }, incerto, { ...contexto, indicadorSeguranca: 0.49 }),
+    ).toMatchObject({
+      acao: "transferir",
+      regras: ["transferencia.baixa-confianca"],
+      estado: { estado: "aguardando_analista" },
+    });
+    const compromisso: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Tenho reunião hoje às 15h e o prazo do chamado é amanhã.",
+    };
+    const oferta = decidir({ ...estado, rascunho: null }, compromisso, {
+      ...contexto,
+      proposta: { ...proposta, acao: "responder" },
+      compromissoEm: new Date("2026-11-30T18:00:00Z"),
+      prazoPrevistoEm: new Date("2026-12-01T12:00:00Z"),
+    });
+    expect(oferta).toMatchObject({
+      acao: "responder",
+      regras: ["transferencia.compromisso"],
+      operacao: null,
+      estado: { estado: "agent" },
+    });
     expect(oferta.resposta).toContain("não posso prometer solução");
   });
 
   it("bloqueia edição e segunda autorização enquanto a revisão já tem operação pendente", () => {
-    const emEnvio: ContextoKernel = { ...contexto, operacaoDoRascunho: { status: "pendente", revisao: 2 } };
-    const edicao: Entrada = { tipo: "editar_rascunho", conversaId, clienteId, rascunhoId: "r-1", revisaoEsperada: 2, campos: { titulo: "VPN mudou" } };
-    expect(decidir(estado, edicao, emEnvio)).toMatchObject({ acao: "rejeitar", estado: { rascunho: { revisao: 2 } }, operacao: null });
+    const emEnvio: ContextoKernel = {
+      ...contexto,
+      operacaoDoRascunho: { status: "pendente", revisao: 2 },
+    };
+    const edicao: Entrada = {
+      tipo: "editar_rascunho",
+      conversaId,
+      clienteId,
+      rascunhoId: "r-1",
+      revisaoEsperada: 2,
+      campos: { titulo: "VPN mudou" },
+    };
+    expect(decidir(estado, edicao, emEnvio)).toMatchObject({
+      acao: "rejeitar",
+      estado: { rascunho: { revisao: 2 } },
+      operacao: null,
+    });
     expect(decidir(estado, clique, emEnvio)).toMatchObject({ acao: "pausado", operacao: null });
-    const mensagem: Entrada = { tipo: "mensagem", conversaId, clienteId, texto: "Abra outro incidente VPN" };
-    expect(decidir(estado, mensagem, { ...emEnvio, proposta, camposPropostos: { titulo: "Outro" } }).operacao).toBeNull();
+    const mensagem: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Abra outro incidente VPN",
+    };
+    expect(
+      decidir(estado, mensagem, { ...emEnvio, proposta, camposPropostos: { titulo: "Outro" } })
+        .operacao,
+    ).toBeNull();
     expect(decidir(estado, mensagem, emEnvio).estado.rascunho?.revisao).toBe(2);
   });
 
   it("exige edição após recusa definitiva e libera a nova revisão", () => {
-    const recusada: ContextoKernel = { ...contexto, operacaoDoRascunho: { status: "recusada", revisao: 2 } };
+    const recusada: ContextoKernel = {
+      ...contexto,
+      operacaoDoRascunho: { status: "recusada", revisao: 2 },
+    };
     expect(decidir(estado, clique, recusada).operacao).toBeNull();
     const nova = { ...estado, rascunho: { ...estado.rascunho!, revisao: 3 } };
     expect(decidir(nova, { ...clique, revisao: 3 }, recusada).operacao?.revisao).toBe(3);
   });
 
   it("aplica resposta rápida apenas ao rascunho e à revisão vigentes", () => {
-    const semAfetados: EstadoConversa = { ...estado, rascunho: { id: "r-1", revisao: 2, campos: { tipo: "INC", titulo: "VPN 809", descricao: "Erro 809", categoria: "Rede e VPN", urgencia: "parado" } } };
-    const entrada: Entrada = { tipo: "resposta_rapida", conversaId, clienteId, opcaoId: "afetados:r-1:2:equipe" };
+    const semAfetados: EstadoConversa = {
+      ...estado,
+      rascunho: {
+        id: "r-1",
+        revisao: 2,
+        campos: {
+          tipo: "INC",
+          titulo: "VPN 809",
+          descricao: "Erro 809",
+          categoria: "Rede e VPN",
+          urgencia: "parado",
+        },
+      },
+    };
+    const entrada: Entrada = {
+      tipo: "resposta_rapida",
+      conversaId,
+      clienteId,
+      opcaoId: "afetados:r-1:2:equipe",
+    };
     const decisao = decidir(semAfetados, entrada, contexto);
-    expect(decisao).toMatchObject({ acao: "rascunho", estado: { rascunho: { revisao: 3, campos: { afetados: "equipe", impacto: "equipe", prioridade: "critica" } } }, operacao: null });
+    expect(decisao).toMatchObject({
+      acao: "rascunho",
+      estado: {
+        rascunho: {
+          revisao: 3,
+          campos: { afetados: "equipe", impacto: "equipe", prioridade: "critica" },
+        },
+      },
+      operacao: null,
+    });
     expect(decisao.regras).toContain("prioridade.critica");
-    expect(decidir(decisao.estado, entrada, contexto)).toMatchObject({ acao: "rejeitar", operacao: null });
-    expect(decidir(semAfetados, { ...entrada, opcaoId: "afetados:outro:2:equipe" }, contexto).acao).toBe("rejeitar");
-    expect(decidir(semAfetados, entrada, { ...contexto, operacaoDoRascunho: { status: "pendente", revisao: 2 } }).acao).toBe("rejeitar");
+    expect(decidir(decisao.estado, entrada, contexto)).toMatchObject({
+      acao: "rejeitar",
+      operacao: null,
+    });
+    expect(
+      decidir(semAfetados, { ...entrada, opcaoId: "afetados:outro:2:equipe" }, contexto).acao,
+    ).toBe("rejeitar");
+    expect(
+      decidir(semAfetados, entrada, {
+        ...contexto,
+        operacaoDoRascunho: { status: "pendente", revisao: 2 },
+      }).acao,
+    ).toBe("rejeitar");
   });
 
   it("responde não sei sem inventar afetados nem criar operação", () => {
-    const semAfetados: EstadoConversa = { ...estado, rascunho: { id: "r-1", revisao: 2, campos: { titulo: "VPN 809" } } };
-    const entrada: Entrada = { tipo: "resposta_rapida", conversaId, clienteId, opcaoId: "afetados:r-1:2:nao_sei" };
-    expect(decidir(semAfetados, entrada, contexto)).toMatchObject({ acao: "responder", estado: { rascunho: { revisao: 2, campos: { titulo: "VPN 809" } } }, operacao: null });
+    const semAfetados: EstadoConversa = {
+      ...estado,
+      rascunho: { id: "r-1", revisao: 2, campos: { titulo: "VPN 809" } },
+    };
+    const entrada: Entrada = {
+      tipo: "resposta_rapida",
+      conversaId,
+      clienteId,
+      opcaoId: "afetados:r-1:2:nao_sei",
+    };
+    expect(decidir(semAfetados, entrada, contexto)).toMatchObject({
+      acao: "responder",
+      estado: { rascunho: { revisao: 2, campos: { titulo: "VPN 809" } } },
+      operacao: null,
+    });
   });
 });

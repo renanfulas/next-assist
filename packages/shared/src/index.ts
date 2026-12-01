@@ -17,7 +17,10 @@ export const EntradaBaseSchema = z.object({
 export const MensagemSchema = EntradaBaseSchema.extend({
   tipo: z.literal("mensagem"),
   texto: z.string().trim().min(1),
-  revisaoApresentada: z.object({ rascunhoId: z.string().min(1), revisao: z.number().int().positive() }).nullable().optional(),
+  revisaoApresentada: z
+    .object({ rascunhoId: z.string().min(1), revisao: z.number().int().positive() })
+    .nullable()
+    .optional(),
 });
 
 export const ConfirmarRascunhoSchema = EntradaBaseSchema.extend({
@@ -94,18 +97,32 @@ export const PropostaSchema = z.object({
   ]),
   conteudoSugerido: z.string().optional(),
   pendencia: z.string().optional(),
-  consentimento: z.object({
-    rascunhoId: z.string().min(1),
-    revisao: z.number().int().positive(),
-    evidencia: EvidenciaSchema,
-  }).optional(),
+  consentimento: z
+    .object({
+      rascunhoId: z.string().min(1),
+      revisao: z.number().int().positive(),
+      evidencia: EvidenciaSchema,
+    })
+    .optional(),
 });
 
 export const ComandoConsoleSchema = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("assumir"), versaoEsperada: z.number().int().nonnegative() }),
-  z.object({ tipo: z.literal("devolver"), versaoEsperada: z.number().int().nonnegative(), nota: z.string() }),
-  z.object({ tipo: z.literal("encerrar"), versaoEsperada: z.number().int().nonnegative(), resolverChamado: z.boolean() }),
-  z.object({ tipo: z.literal("mensagem_analista"), versaoEsperada: z.number().int().nonnegative(), texto: z.string().trim().min(1) }),
+  z.object({
+    tipo: z.literal("devolver"),
+    versaoEsperada: z.number().int().nonnegative(),
+    nota: z.string(),
+  }),
+  z.object({
+    tipo: z.literal("encerrar"),
+    versaoEsperada: z.number().int().nonnegative(),
+    resolverChamado: z.boolean(),
+  }),
+  z.object({
+    tipo: z.literal("mensagem_analista"),
+    versaoEsperada: z.number().int().nonnegative(),
+    texto: z.string().trim().min(1),
+  }),
 ]);
 
 export const OperacaoSchema = z.object({
@@ -139,11 +156,13 @@ export const EstadoConversaSchema = z.object({
   estado: EstadoAtendimentoSchema,
   funcionarioId: z.string().min(1),
   analistaResponsavel: z.string().min(1).nullable(),
-  rascunho: z.object({
-    id: z.string().min(1),
-    revisao: z.number().int().positive(),
-    campos: z.record(z.string(), z.unknown()),
-  }).nullable(),
+  rascunho: z
+    .object({
+      id: z.string().min(1),
+      revisao: z.number().int().positive(),
+      campos: z.record(z.string(), z.unknown()),
+    })
+    .nullable(),
 });
 
 export const RegistroDeDecisaoSchema = z.object({
@@ -159,13 +178,25 @@ export const RegistroDeDecisaoSchema = z.object({
   contextoUsado: z.record(z.string(), z.unknown()),
   desfecho: z.enum(["decidido", "rejeitado", "descartado", "falha"]),
   entendeu: PropostaSchema.shape.entendeu.nullable(),
-  consultou: z.array(z.object({ etapa: z.string(), resumo: z.string(), ms: z.number().nonnegative() })),
+  consultou: z.array(
+    z.object({ etapa: z.string(), resumo: z.string(), ms: z.number().nonnegative() }),
+  ),
   descartes: PropostaSchema.shape.descartes,
   decidiu: z.object({ acao: z.string(), regras: z.array(z.string()) }).nullable(),
   correcoes: z.array(z.object({ proposto: z.string(), aplicado: z.string(), regra: z.string() })),
-  seguranca: z.object({ valor: z.number().min(0).max(1), componentes: z.array(z.object({ rotulo: z.string(), delta: z.number() })) }).nullable(),
+  seguranca: z
+    .object({
+      valor: z.number().min(0).max(1),
+      componentes: z.array(z.object({ rotulo: z.string(), delta: z.number() })),
+    })
+    .nullable(),
   contrafactuais: z.array(z.object({ se: z.string(), entao: z.string() })),
-  custo: z.object({ tokensEntrada: z.number().int().nonnegative(), tokensSaida: z.number().int().nonnegative(), cacheados: z.number().int().nonnegative(), usd: z.number().nonnegative().nullable() }),
+  custo: z.object({
+    tokensEntrada: z.number().int().nonnegative(),
+    tokensSaida: z.number().int().nonnegative(),
+    cacheados: z.number().int().nonnegative(),
+    usd: z.number().nonnegative().nullable(),
+  }),
   latencia: z.record(z.string(), z.number().nonnegative()),
   origem: z.record(z.string(), z.enum(["IA", "Regra"])),
   operacoes: z.array(OperacaoSchema),
@@ -177,7 +208,9 @@ export const ProjecaoConversaSchema = z.object({
   versao: z.number().int().nonnegative(),
   estado: EstadoAtendimentoSchema,
   rascunho: EstadoConversaSchema.shape.rascunho,
-  etiquetas: z.array(z.object({ id: z.string(), texto: z.string(), origem: z.enum(["IA", "Regra"]) })),
+  etiquetas: z.array(
+    z.object({ id: z.string(), texto: z.string(), origem: z.enum(["IA", "Regra"]) }),
+  ),
   eventos: z.array(EventoSchema),
   proximoCursor: z.number().int().nonnegative(),
 });
@@ -216,7 +249,10 @@ export const ReabrirChamadoRequestSchema = z.object({
 
 export const ListaChamadosSchema = z.object({ chamados: z.array(ChamadoSchema) });
 export const ChamadoRespostaSchema = z.object({ chamado: ChamadoSchema });
-export const EscritaChamadoRespostaSchema = z.object({ recibo: ReciboSchema, chamado: ChamadoSchema });
+export const EscritaChamadoRespostaSchema = z.object({
+  recibo: ReciboSchema,
+  chamado: ChamadoSchema,
+});
 
 export const SincronizarStatusRequestSchema = z.object({
   conversaId: z.string().min(1),

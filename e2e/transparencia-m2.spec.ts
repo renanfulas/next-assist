@@ -5,7 +5,11 @@ import pg from "pg";
 import { decidir } from "../apps/web/server/kernel/decidir";
 import { VERSAO_REGRAS } from "../apps/web/server/domain/regras";
 
-try { process.loadEnvFile(".env"); } catch (error) { if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error; }
+try {
+  process.loadEnvFile(".env");
+} catch (error) {
+  if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+}
 
 const db = new pg.Client({ connectionString: process.env.WEB_DATABASE_URL });
 const suffix = randomUUID();
@@ -18,32 +22,121 @@ const email = `m2-${suffix}@nexo.local`;
 const outroEmail = `m2-outro-${suffix}@nexo.local`;
 const agora = "2026-11-30T13:00:00.000Z";
 const operacaoId = randomUUID();
-const estado = { conversaId, versao: 0, estado: "agent" as const, funcionarioId: dono, analistaResponsavel: null, rascunho: null };
-const entrada = { tipo: "mensagem" as const, conversaId, clienteId: randomUUID(), texto: "Abra um chamado: minha VPN no Windows 11 não conecta" };
-const proposta = {
-  entendeu: { intencao: "abrir chamado", resumo: "VPN indisponível no Windows 11", dados: [{ campo: "Problema", valor: "VPN", evidencia: { mensagemId: entrada.clienteId, autor: "funcionario", trecho: "VPN" } }], incertos: [] },
-  descartes: [{ oQue: "Artigo de VPN para Windows 10", motivo: "O computador informado usa Windows 11." }],
-  sinais: { confianca: 0.79, motivo: "Pedido explícito" }, acao: "responder" as const,
+const estado = {
+  conversaId,
+  versao: 0,
+  estado: "agent" as const,
+  funcionarioId: dono,
+  analistaResponsavel: null,
+  rascunho: null,
 };
-const camposPropostos = { tipo: "INC", titulo: "VPN indisponível", descricao: "VPN não conecta no Windows 11", categoria: "Rede e VPN", afetados: "pessoa", criadoEm: agora };
-const decisao = decidir(estado, entrada, { donoId: dono, agora: new Date(agora), prioridade: "alta", candidatos: [], operacaoId, proposta, camposPropostos });
+const entrada = {
+  tipo: "mensagem" as const,
+  conversaId,
+  clienteId: randomUUID(),
+  texto: "Abra um chamado: minha VPN no Windows 11 não conecta",
+};
+const proposta = {
+  entendeu: {
+    intencao: "abrir chamado",
+    resumo: "VPN indisponível no Windows 11",
+    dados: [
+      {
+        campo: "Problema",
+        valor: "VPN",
+        evidencia: { mensagemId: entrada.clienteId, autor: "funcionario", trecho: "VPN" },
+      },
+    ],
+    incertos: [],
+  },
+  descartes: [
+    { oQue: "Artigo de VPN para Windows 10", motivo: "O computador informado usa Windows 11." },
+  ],
+  sinais: { confianca: 0.79, motivo: "Pedido explícito" },
+  acao: "responder" as const,
+};
+const camposPropostos = {
+  tipo: "INC",
+  titulo: "VPN indisponível",
+  descricao: "VPN não conecta no Windows 11",
+  categoria: "Rede e VPN",
+  afetados: "pessoa",
+  criadoEm: agora,
+};
+const decisao = decidir(estado, entrada, {
+  donoId: dono,
+  agora: new Date(agora),
+  prioridade: "alta",
+  candidatos: [],
+  operacaoId,
+  proposta,
+  camposPropostos,
+});
 const estadoFinal = { ...decisao.estado, versao: 1 };
 const registro = RegistroDeDecisaoSchema.parse({
-  turnoId, versaoContrato: "1", versaoRegras: VERSAO_REGRAS, versaoPrompt: "fixture-m2", modelo: "fixture",
-  estadoAnterior: estado, entradaEfetiva: entrada, agora, calendario: { fuso: "America/Sao_Paulo", feriados: [] },
-  contextoUsado: { chamados: [], propostaObservada: proposta, evidencias: { verificados: [{ campo: "Problema", mensagemId: entrada.clienteId, trecho: "VPN" }], rejeitados: [] }, operacaoDoRascunho: null, kernel: { operacaoId, prioridade: "alta", camposPropostos, estadoResultante: estadoFinal } },
-  desfecho: "decidido", entendeu: proposta.entendeu, consultou: [{ etapa: "artigos", resumo: "Artigos consultados", ms: 1 }],
-  descartes: proposta.descartes, decidiu: { acao: decisao.acao, regras: decisao.regras },
-  correcoes: [{ proposto: "responder", aplicado: decisao.acao, regra: "kernel.guardas" }], seguranca: { valor: 0.79, componentes: [] },
-  contrafactuais: [], custo: { tokensEntrada: 0, tokensSaida: 0, cacheados: 0, usd: null }, latencia: { total: 1 },
-  origem: { acao: "Regra" }, operacoes: [], recibos: [],
+  turnoId,
+  versaoContrato: "1",
+  versaoRegras: VERSAO_REGRAS,
+  versaoPrompt: "fixture-m2",
+  modelo: "fixture",
+  estadoAnterior: estado,
+  entradaEfetiva: entrada,
+  agora,
+  calendario: { fuso: "America/Sao_Paulo", feriados: [] },
+  contextoUsado: {
+    chamados: [],
+    propostaObservada: proposta,
+    evidencias: {
+      verificados: [{ campo: "Problema", mensagemId: entrada.clienteId, trecho: "VPN" }],
+      rejeitados: [],
+    },
+    operacaoDoRascunho: null,
+    kernel: { operacaoId, prioridade: "alta", camposPropostos, estadoResultante: estadoFinal },
+  },
+  desfecho: "decidido",
+  entendeu: proposta.entendeu,
+  consultou: [{ etapa: "artigos", resumo: "Artigos consultados", ms: 1 }],
+  descartes: proposta.descartes,
+  decidiu: { acao: decisao.acao, regras: decisao.regras },
+  correcoes: [{ proposto: "responder", aplicado: decisao.acao, regra: "kernel.guardas" }],
+  seguranca: { valor: 0.79, componentes: [] },
+  contrafactuais: [],
+  custo: { tokensEntrada: 0, tokensSaida: 0, cacheados: 0, usd: null },
+  latencia: { total: 1 },
+  origem: { acao: "Regra" },
+  operacoes: [],
+  recibos: [],
 });
 
 test.beforeAll(async () => {
   await db.connect();
-  await db.query("INSERT INTO usuarios(id,nome,email,area,papel) VALUES ($1,'Ana M2',$2,'Teste','funcionario'),($3,'Outra pessoa',$4,'Teste','funcionario')", [dono, email, outro, outroEmail]);
-  await db.query("INSERT INTO conversas(id,funcionario_id,versao,estado) VALUES ($1,$2,1,$3),($4,$5,0,$6)", [conversaId, dono, estadoFinal, conversaOutro, outro, { ...estado, conversaId: conversaOutro, funcionarioId: outro }]);
-  await db.query("INSERT INTO eventos(conversa_id,versao,tipo,dados,ator) VALUES ($1,1,'MensagemRecebida',$2,$3),($1,1,'DecisaoRegistrada',$4,$5),($1,1,'RespostaPublicada',$6,$7)", [conversaId, { texto: entrada.texto, clienteId: entrada.clienteId }, { papel: "funcionario", id: dono }, { registro }, { papel: "sistema" }, { texto: decisao.resposta }, { papel: "assistente" }]);
+  await db.query(
+    "INSERT INTO usuarios(id,nome,email,area,papel) VALUES ($1,'Ana M2',$2,'Teste','funcionario'),($3,'Outra pessoa',$4,'Teste','funcionario')",
+    [dono, email, outro, outroEmail],
+  );
+  await db.query(
+    "INSERT INTO conversas(id,funcionario_id,versao,estado) VALUES ($1,$2,1,$3),($4,$5,0,$6)",
+    [
+      conversaId,
+      dono,
+      estadoFinal,
+      conversaOutro,
+      outro,
+      { ...estado, conversaId: conversaOutro, funcionarioId: outro },
+    ],
+  );
+  await db.query(
+    "INSERT INTO eventos(conversa_id,versao,tipo,dados,ator) VALUES ($1,1,'MensagemRecebida',$2,$3),($1,1,'DecisaoRegistrada',$4,$5),($1,1,'RespostaPublicada',$6,$7)",
+    [
+      conversaId,
+      { texto: entrada.texto, clienteId: entrada.clienteId },
+      { papel: "funcionario", id: dono },
+      { registro },
+      { papel: "sistema" },
+      { texto: decisao.resposta },
+      { papel: "assistente" },
+    ],
+  );
 });
 
 test.afterAll(async () => {
@@ -67,15 +160,25 @@ test("mostra descarte e separa proposta, decisão e replay sem escrita", async (
   await page.getByRole("button", { name: "Por quê?" }).click();
   await expect(page.getByText("Artigo de VPN para Windows 10:")).toBeVisible();
   await expect(page.getByText("O computador informado usa Windows 11.")).toBeVisible();
-  await expect(page.locator(".decision-card p").filter({ hasText: "Proposta do modelo" })).toContainText("responder");
-  await expect(page.locator(".decision-card p").filter({ hasText: "Decisão do kernel" })).toContainText("rascunho");
-  const antes = await db.query("SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes", [conversaId]);
+  await expect(
+    page.locator(".decision-card p").filter({ hasText: "Proposta do modelo" }),
+  ).toContainText("responder");
+  await expect(
+    page.locator(".decision-card p").filter({ hasText: "Decisão do kernel" }),
+  ).toContainText("rascunho");
+  const antes = await db.query(
+    "SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes",
+    [conversaId],
+  );
   const detalhe = await page.request.get(`/api/decisoes/${encodeURIComponent(turnoId)}`);
   expect(detalhe.status()).toBe(200);
   expect((await detalhe.json()).registro.turnoId).toBe(turnoId);
   await page.getByRole("button", { name: "Raio-X" }).click();
   await expect(page.getByText("Decisão reproduzida")).toBeVisible();
-  const depois = await db.query("SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes", [conversaId]);
+  const depois = await db.query(
+    "SELECT (SELECT count(*) FROM eventos WHERE conversa_id=$1)::int AS eventos, (SELECT count(*) FROM operacoes WHERE conversa_id=$1)::int AS operacoes",
+    [conversaId],
+  );
   expect(depois.rows[0]).toEqual(antes.rows[0]);
 });
 

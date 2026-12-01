@@ -9,9 +9,19 @@ vi.mock("./db", () => ({ getWebPool: () => ({ query: mocks.query }) }));
 import { consultarChamados, invalidarCacheChamados } from "./cache-chamados";
 
 const chamado: Chamado = {
-  numero: "INC-1", donoId: "ana", tipo: "INC", titulo: "VPN", descricao: "VPN falha", categoria: "Rede e VPN",
-  prioridade: "alta", afetados: "pessoa", status: "aberto", abertoEm: "2026-11-20T13:00:00.000Z",
-  atualizadoEm: "2026-11-20T13:00:00.000Z", resolvidoEm: null, prazoRespostaEm: "2026-11-20T17:00:00.000Z",
+  numero: "INC-1",
+  donoId: "ana",
+  tipo: "INC",
+  titulo: "VPN",
+  descricao: "VPN falha",
+  categoria: "Rede e VPN",
+  prioridade: "alta",
+  afetados: "pessoa",
+  status: "aberto",
+  abertoEm: "2026-11-20T13:00:00.000Z",
+  atualizadoEm: "2026-11-20T13:00:00.000Z",
+  resolvidoEm: null,
+  prazoRespostaEm: "2026-11-20T17:00:00.000Z",
 };
 const banco = new Map<string, { dados: Chamado[]; consultado_em: Date }>();
 
@@ -23,8 +33,17 @@ describe("cache identificado de chamados", () => {
     mocks.query.mockImplementation(async (sql: string, values: unknown[]) => {
       const dono = String(values[0]);
       if (sql.startsWith("SELECT")) return { rows: banco.has(dono) ? [banco.get(dono)] : [] };
-      if (sql.startsWith("INSERT")) { banco.set(dono, { dados: z.array(ChamadoSchema).parse(JSON.parse(z.string().parse(values[1]))), consultado_em: z.date().parse(values[2]) }); return { rows: [] }; }
-      if (sql.startsWith("DELETE")) { banco.delete(dono); return { rows: [] }; }
+      if (sql.startsWith("INSERT")) {
+        banco.set(dono, {
+          dados: z.array(ChamadoSchema).parse(JSON.parse(z.string().parse(values[1]))),
+          consultado_em: z.date().parse(values[2]),
+        });
+        return { rows: [] };
+      }
+      if (sql.startsWith("DELETE")) {
+        banco.delete(dono);
+        return { rows: [] };
+      }
       throw new Error("Query não simulada.");
     });
   });
@@ -34,7 +53,11 @@ describe("cache identificado de chamados", () => {
     const primeira = await consultarChamados("ana", new Date("2026-11-30T13:00:00Z"));
     const antiga = await consultarChamados("ana", new Date("2026-11-30T13:00:31Z"));
     expect(primeira).toMatchObject({ origem: "atual", consultadoEm: "2026-11-30T13:00:00.000Z" });
-    expect(antiga).toMatchObject({ origem: "cache", consultadoEm: primeira.consultadoEm, chamados: [chamado] });
+    expect(antiga).toMatchObject({
+      origem: "cache",
+      consultadoEm: primeira.consultadoEm,
+      chamados: [chamado],
+    });
   });
 
   it("não empresta o cache de um funcionário a outro", async () => {

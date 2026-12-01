@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+pnpm-lock.yaml
+*.tsbuildinfo
+next-env.d.ts
+# Corpora e artefatos gravados: o gate compara o conteúdo byte a byte.
+apps/web/server/evals/*.yaml
+apps/web/server/evals/m6-real.json
+docs/

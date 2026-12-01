@@ -10,8 +10,14 @@ describe("pedido explícito de complemento ou reabertura", () => {
     ["Quero reabrir o chamado do SAP; o problema voltou.", "reabrir"],
     ["Pode reabrir? O acesso voltou a falhar.", "reabrir"],
   ] as const)("reconhece pedido de %s apenas como início de rascunho", (texto, tipo) => {
-    expect(detectarPedidoAtualizacao(texto)).toEqual({ pedidoExplicito: true, tipo, regraId: "atualizacao.pedido-explicito" });
-    expect(descreverRegra("atualizacao.pedido-explicito").texto).toContain("confirmação da revisão exibida");
+    expect(detectarPedidoAtualizacao(texto)).toEqual({
+      pedidoExplicito: true,
+      tipo,
+      regraId: "atualizacao.pedido-explicito",
+    });
+    expect(descreverRegra("atualizacao.pedido-explicito").texto).toContain(
+      "confirmação da revisão exibida",
+    );
   });
 
   it.each([

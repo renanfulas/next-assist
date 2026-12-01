@@ -1,9 +1,7 @@
 import type { RegraId } from "./regras";
 import { fragmentosSemCitacoes, negadoAntes } from "./texto-intencao";
 
-export type PedidoHumano =
-  | { pedidoExplicito: false }
-  | { pedidoExplicito: true; regraId: RegraId };
+export type PedidoHumano = { pedidoExplicito: false } | { pedidoExplicito: true; regraId: RegraId };
 
 const pedidos = [
   /\b(?:quero|preciso|prefiro|desejo|gostaria)\s+(?:muito\s+|de\s+)?(?:falar|conversar|ser atendido|ser atendida|atendimento|ajuda)\b.{0,35}\b(?:analista|atendente|humano|humana|pessoa|suporte|alguem)\b/g,
@@ -19,7 +17,12 @@ export function detectarPedidoHumano(texto: string): PedidoHumano {
       padrao.lastIndex = 0;
       for (const correspondencia of fragmento.matchAll(padrao)) {
         if (negadoAntes(fragmento, correspondencia.index)) continue;
-        if (/\b(?:nao|nunca|jamais)\s+(?:\w+\s+){0,2}(?:falar|conversar|transferir|transfira|chamar|chame)\b/.test(correspondencia[0])) continue;
+        if (
+          /\b(?:nao|nunca|jamais)\s+(?:\w+\s+){0,2}(?:falar|conversar|transferir|transfira|chamar|chame)\b/.test(
+            correspondencia[0],
+          )
+        )
+          continue;
         return { pedidoExplicito: true, regraId: "transferencia.pedido-explicito" };
       }
     }

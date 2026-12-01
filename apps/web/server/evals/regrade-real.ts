@@ -1,11 +1,25 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { ArtefatoRealSchema, avaliarProposta, caminhoArtefato, conferirAtualidade, identidadePrompt, lerCorpus, type ArtefatoReal } from "./real-suite.js";
+import {
+  ArtefatoRealSchema,
+  avaliarProposta,
+  caminhoArtefato,
+  conferirAtualidade,
+  identidadePrompt,
+  lerCorpus,
+  type ArtefatoReal,
+} from "./real-suite.js";
 
 const { suite, sha256 } = await lerCorpus();
 const original = ArtefatoRealSchema.parse(JSON.parse(await readFile(caminhoArtefato, "utf8")));
 const prompt = identidadePrompt();
-if (JSON.stringify(original.prompt) !== JSON.stringify(prompt) || original.corpus.sha256 !== sha256 || original.corpus.quantidade !== suite.cenarios.length) {
-  throw new Error("Prompt ou corpus mudou: execute a avaliação real em vez de reclassificar propostas antigas.");
+if (
+  JSON.stringify(original.prompt) !== JSON.stringify(prompt) ||
+  original.corpus.sha256 !== sha256 ||
+  original.corpus.quantidade !== suite.cenarios.length
+) {
+  throw new Error(
+    "Prompt ou corpus mudou: execute a avaliação real em vez de reclassificar propostas antigas.",
+  );
 }
 const resultados: ArtefatoReal["resultados"] = suite.cenarios.map((caso, indice) => {
   const anterior = original.resultados.find((row) => row.id === caso.id);

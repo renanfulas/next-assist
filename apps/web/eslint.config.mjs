@@ -24,39 +24,48 @@ export default [
       ],
     },
     rules: {
-      "boundaries/element-types": ["error", {
-        default: "allow",
-        rules: [
-          { from: "domain", disallow: ["kernel", "agent", "turno", "infra", "app", "components"] },
-          { from: "kernel", disallow: ["agent", "turno", "infra", "app", "components"] },
-        ],
-      }],
+      "boundaries/element-types": [
+        "error",
+        {
+          default: "allow",
+          rules: [
+            {
+              from: "domain",
+              disallow: ["kernel", "agent", "turno", "infra", "app", "components"],
+            },
+            { from: "kernel", disallow: ["agent", "turno", "infra", "app", "components"] },
+          ],
+        },
+      ],
     },
   },
   {
     files: ["server/{domain,kernel}/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", {
-        patterns: [
-          "next",
-          "next/**",
-          "@mastra/**",
-          "drizzle-orm",
-          "drizzle-orm/**",
-          "pg",
-          "react",
-          "react/**",
-          "@/server/infra/**",
-          "@/server/turno/**",
-          "@/server/agent/**",
-          "../infra/**",
-          "../../infra/**",
-          "../turno/**",
-          "../../turno/**",
-          "../agent/**",
-          "../../agent/**",
-        ],
-      }],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            "next",
+            "next/**",
+            "@mastra/**",
+            "drizzle-orm",
+            "drizzle-orm/**",
+            "pg",
+            "react",
+            "react/**",
+            "@/server/infra/**",
+            "@/server/turno/**",
+            "@/server/agent/**",
+            "../infra/**",
+            "../../infra/**",
+            "../turno/**",
+            "../../turno/**",
+            "../agent/**",
+            "../../agent/**",
+          ],
+        },
+      ],
     },
   },
 ];
