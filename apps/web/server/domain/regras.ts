@@ -24,12 +24,15 @@ export const POLITICA = {
   limiarSeguranca: 0.5,
   limiteMensagensSessao: 30,
   janelaReaberturaDias: 7,
+  /** Perguntas com campo obrigatório faltando antes de oferecer um analista. */
+  orcamentoPerguntas: 3,
 } as const satisfies {
   prazoResposta: Record<"critica" | "alta" | "media" | "baixa", PrazoResposta>;
   expediente: { fuso: string; abreHora: number; fechaHora: number };
   limiarSeguranca: number;
   limiteMensagensSessao: number;
   janelaReaberturaDias: number;
+  orcamentoPerguntas: number;
 };
 
 function plural(quantidade: number, singular: string, plural: string): string {
@@ -44,7 +47,8 @@ export function descreverPrazo(prazo: PrazoResposta): string {
 }
 
 const decimal = new Intl.NumberFormat("pt-BR");
-const { prazoResposta, expediente, limiarSeguranca, janelaReaberturaDias } = POLITICA;
+const { prazoResposta, expediente, limiarSeguranca, janelaReaberturaDias, orcamentoPerguntas } =
+  POLITICA;
 const janela = plural(janelaReaberturaDias, "dia", "dias");
 
 export const REGRAS = {
@@ -57,6 +61,10 @@ export const REGRAS = {
     nome: "Pedido de abertura",
     texto:
       "Pedido explícito do funcionário para abrir, criar ou registrar um chamado inicia um rascunho; a escrita ainda exige confirmação da revisão exibida.",
+  },
+  "abertura.orcamento-perguntas": {
+    nome: "Orçamento de perguntas",
+    texto: `Depois de ${plural(orcamentoPerguntas, "pergunta", "perguntas")} com campo obrigatório faltando, o rascunho fica salvo sem envio e o funcionário recebe a oferta de falar com um analista; esgotar as perguntas não libera a criação.`,
   },
   "atualizacao.pedido-explicito": {
     nome: "Pedido de atualização",

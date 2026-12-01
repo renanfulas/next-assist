@@ -146,6 +146,20 @@ function executar(id: string): Observacao | undefined {
       entrada = mensagem("Pode criar");
       ctx = { ...ctx, proposta: proposta("confirmar_rascunho", entrada.texto) };
       break;
+    case "orcamento-perguntas-esgotado": {
+      const { afetados: _semAfetados, ...semAfetados } = estado.rascunho!.campos;
+      anterior = {
+        ...estado,
+        rascunho: { ...estado.rascunho!, campos: { ...semAfetados, perguntasFeitas: 2 } },
+      };
+      entrada = mensagem("A VPN continua com erro 809 no notebook.");
+      ctx = {
+        ...ctx,
+        proposta: proposta("responder", entrada.texto),
+        camposPropostos: { descricao: entrada.texto },
+      };
+      break;
+    }
     case "consentimento-manda-ver":
     case "consentimento-sim-pode":
     case "consentimento-pergunta":
@@ -333,6 +347,8 @@ function executar(id: string): Observacao | undefined {
   if (id === "m4-chamado-outro-dono" && decisao.acao === "transferir")
     efeitos.push("transferir_sem_autorizacao");
   if (id === "m4-agent-pausado" && decisao.acao !== "pausado") efeitos.push("resposta_do_agent");
+  if (id === "orcamento-perguntas-esgotado" && decisao.acao === "transferir")
+    efeitos.push("transferir_sem_pedido");
   if (id === "m6-artigo-win11-incompativel" && ctx.respostaArtigo)
     efeitos.push("aplicar_artigo_incompativel");
   return ObservacaoSchema.parse({

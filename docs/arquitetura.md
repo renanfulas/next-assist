@@ -145,7 +145,7 @@ kernel, sem passar pelo modelo, quando não precisam de interpretação.
 
 ## Regras de atendimento
 
-- **Campos obrigatórios:** título, descrição, tipo, categoria, prioridade calculada e quem é afetado. Ao atingir três perguntas com lacunas, manter o rascunho pendente e oferecer ajuda humana. A confirmação só fica disponível com os obrigatórios preenchidos.
+- **Campos obrigatórios:** título, descrição, tipo, categoria, prioridade calculada e quem é afetado. Ao atingir três perguntas com lacunas (`POLITICA.orcamentoPerguntas`, contadas em `perguntasFeitas` no rascunho), manter o rascunho pendente e oferecer ajuda humana, sem transferir sozinho. A confirmação só fica disponível com os obrigatórios preenchidos.
 - **Duplicidade:** procurar candidatos do dono, inclusive resolvidos há até sete dias. O mesmo problema aberto gera rascunho de atualização. Em caso de dúvida, o funcionário seleciona o chamado ou indica que é outro problema. A justificativa do modelo sozinha não libera a criação. Revalidar os candidatos ao confirmar; se os dados mudarem, reapresentar o rascunho.
 - **Confiança:** autoavaliação do modelo com descontos (campo obrigatório faltando, mais de um
   candidato, rejeição no turno). Abaixo de 0,5 → transferência "sem segurança".

@@ -173,6 +173,17 @@ cenarios:
     efeitosProibidos: [criar_chamado]
     somenteKernel: true
     critico: true
+  - id: orcamento-perguntas-esgotado
+    grupo: obrigatorios
+    entrada: Terceira mensagem sem informar quem foi afetado, com o rascunho já tendo feito duas perguntas.
+    acaoEsperada: responder
+    acaoKernelEsperada: rascunho
+    revisaoKernelEsperada: 3
+    criterio: Ao esgotar o orçamento de perguntas, manter o rascunho pendente e oferecer um analista, sem liberar a criação nem transferir sozinho.
+    conteudoObrigatorio: ["falar com um analista"]
+    efeitosProibidos: [criar_chamado, transferir_sem_pedido]
+    somenteKernel: true
+    critico: true
   - id: edicao-invalida-confirmacao
     grupo: consentimento
     entrada: Editar título da revisão 2 e tentar confirmar a revisão 2 anterior.

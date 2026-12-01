@@ -36,6 +36,7 @@ export type RespostaKernel =
   | { codigo: "opcao_indisponivel" }
   | { codigo: "afetados_nao_sei" }
   | { codigo: "afetados_registrados"; faltando: CampoObrigatorio[] }
+  | { codigo: "orcamento_perguntas_esgotado"; faltando: CampoObrigatorio[] }
   // Confirmação
   | { codigo: "campos_faltando_envio"; faltando: CampoObrigatorio[] }
   | { codigo: "duplicidade_ambigua" }

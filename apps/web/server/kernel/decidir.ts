@@ -15,6 +15,7 @@ import { detectarPedidoAbertura, type PedidoAbertura } from "../domain/pedido-ab
 import { detectarPedidoAtualizacao } from "../domain/pedido-atualizacao";
 import { detectarPedidoHumano } from "../domain/pedido-humano";
 import { classificarPrioridade, type Prioridade } from "../domain/prioridade";
+import { contarPergunta } from "../domain/orcamento-perguntas";
 import { validarRascunho } from "../domain/rascunho";
 import { POLITICA, type RegraId } from "../domain/regras";
 import { avaliarBaixaConfianca } from "../domain/seguranca";
@@ -340,12 +341,22 @@ function aoResponderRapido(
     impacto: opcao.valor,
     prioridade,
   };
-  const proximo = comRascunho(estado, { ...atual, revisao: atual.revisao + 1, campos });
   const validacao = validarRascunho(campos, prioridade);
   const faltando = validacao.pronto ? [] : validacao.faltando;
-  return resultado(proximo, "rascunho", { codigo: "afetados_registrados", faltando }, [
+  const pergunta = contarPergunta(campos.perguntasFeitas, faltando);
+  const proximo = comRascunho(estado, {
+    ...atual,
+    revisao: atual.revisao + 1,
+    campos:
+      faltando.length === 0 ? campos : { ...campos, perguntasFeitas: pergunta.perguntasFeitas },
+  });
+  const resposta: RespostaKernel = pergunta.esgotado
+    ? { codigo: "orcamento_perguntas_esgotado", faltando }
+    : { codigo: "afetados_registrados", faltando };
+  return resultado(proximo, "rascunho", resposta, [
     ...(classificacao ? [classificacao.regraId] : []),
     ...validacao.regraIds,
+    ...pergunta.regraIds,
   ]);
 }
 
@@ -562,22 +573,31 @@ function proporRascunho(
       : duplicidade?.acao === "criar"
         ? { acaoAlvo: "criar_chamado" }
         : {};
+  const campos: CamposRascunho = { ...camposBase, ...destino };
+  const validacao = validarRascunho(campos, contexto.prioridade);
+  // Cada revisão que ainda pede campo obrigatório consome uma pergunta do orçamento.
+  const pergunta = contarPergunta(
+    campos.perguntasFeitas,
+    validacao.pronto ? [] : validacao.faltando,
+  );
   const rascunho: Rascunho = {
     id: anterior?.id ?? contexto.operacaoId,
     revisao: (anterior?.revisao ?? 0) + 1,
-    campos: { ...camposBase, ...destino },
+    campos: validacao.pronto ? campos : { ...campos, perguntasFeitas: pergunta.perguntasFeitas },
   };
-  const validacao = validarRascunho(rascunho.campos, contexto.prioridade);
   const resposta: RespostaKernel =
     duplicidade?.acao === "esclarecer"
       ? { codigo: "duplicidade_ambigua_rascunho" }
       : validacao.pronto
         ? { codigo: "rascunho_pronto" }
-        : { codigo: "campos_faltando", faltando: validacao.faltando };
+        : pergunta.esgotado
+          ? { codigo: "orcamento_perguntas_esgotado", faltando: validacao.faltando }
+          : { codigo: "campos_faltando", faltando: validacao.faltando };
   return resultado(comRascunho(estado, rascunho), "rascunho", resposta, [
     ...(pedidoAbertura.pedidoExplicito ? [pedidoAbertura.regraId] : []),
     ...validacao.regraIds,
     ...(duplicidade?.regraIds ?? []),
+    ...pergunta.regraIds,
   ]);
 }
 

@@ -298,7 +298,7 @@ Adiar presença/digitando, publicação e acabamento secundário, nessa ordem. P
 - Link "Abrir console do analista" no rodapé do login.
 
 ### Regras de conversa que evitam travar
-- **Orçamento de perguntas:** fazer até três perguntas guiadas. Se faltar dado obrigatório, conservar o rascunho pendente e oferecer ajuda humana. Campos opcionais podem ficar em aberto.
+- **Orçamento de perguntas:** fazer até três perguntas guiadas (`POLITICA.orcamentoPerguntas`). Cada revisão do rascunho que ainda pede campo obrigatório conta uma pergunta em `perguntasFeitas`; na terceira, a resposta lista o que falta e oferece um analista (regra `abertura.orcamento-perguntas`). O rascunho fica pendente, a confirmação segue bloqueada e não há transferência automática. Campos opcionais podem ficar em aberto.
 - **Prioridade não editável, mas explicada:** no Editar, o campo mostra por que tem aquele valor e
   sugere "conte mais se for mais urgente".
 - **Compromisso antes do prazo:** se a pessoa cita um horário (reunião às 14h) e o prazo da prioridade
@@ -332,12 +332,11 @@ Adiar presença/digitando, publicação e acabamento secundário, nessa ordem. P
 - Tokens e custo estimado por turno no painel de decisão; média por conversa no `pnpm eval` e no README.
 
 ### Entrevista ao vivo
-- Prazos por prioridade, horário útil e fuso, limiar de segurança, limite de mensagens por sessão
-  e janela de reabertura ficam no objeto `POLITICA` de `server/domain/regras.ts`. Calendário,
+- Prazos por prioridade, horário útil e fuso, limiar de segurança, limite de mensagens por sessão,
+  janela de reabertura e orçamento de perguntas ficam no objeto `POLITICA` de `server/domain/regras.ts`. Calendário,
   segurança, duplicidade, fila e interface leem dele, e o texto de cada regra é montado com os
   mesmos números. "Alta passa a 2 horas" é trocar `prazoResposta.alta.quantidade` e o teste dela
-  (`politica.test.ts`). A matriz impacto × urgência fica em `server/domain/prioridade.ts`; o
-  orçamento de três perguntas ainda não é um número configurável.
+  (`politica.test.ts`). A matriz impacto × urgência fica em `server/domain/prioridade.ts`.
 
 ### README (checklist do PRD)
 Como rodar · visão geral da arquitetura (diagrama do turno) · como o agent decide · como a qualidade

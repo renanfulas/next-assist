@@ -3,6 +3,7 @@ export * from "./consentimento";
 export * from "./contrafactuais";
 export * from "./duplicidade";
 export * from "./escopo";
+export * from "./orcamento-perguntas";
 export * from "./evidencia";
 export * from "./pedido-humano";
 export * from "./pedido-abertura";

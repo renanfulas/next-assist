@@ -76,6 +76,8 @@ export function redigirResposta(resposta: Resposta): string {
       return resposta.faltando.length === 0
         ? "Registrei quem está afetado. Confira a nova revisão antes de confirmar."
         : `Registrei quem está afetado. Ainda preciso esclarecer: ${resposta.faltando.join(", ")}.`;
+    case "orcamento_perguntas_esgotado":
+      return `Ainda falta esclarecer: ${resposta.faltando.join(", ")}. O rascunho fica salvo e não será enviado assim. Se preferir, peça para falar com um analista e eu encaminho a conversa.`;
     case "campos_faltando_envio":
       return `Antes de enviar, informe: ${resposta.faltando.join(", ")}.`;
     case "duplicidade_ambigua":

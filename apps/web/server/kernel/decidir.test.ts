@@ -632,3 +632,82 @@ describe("kernel de confirmação M1", () => {
     });
   });
 });
+
+describe("orçamento de perguntas", () => {
+  const semAfetados: EstadoConversa = {
+    ...estado,
+    rascunho: {
+      id: "r-1",
+      revisao: 1,
+      campos: { tipo: "INC", titulo: "VPN 809", descricao: "Erro 809", categoria: "Rede e VPN" },
+    },
+  };
+  const mensagem: Entrada = {
+    tipo: "mensagem",
+    conversaId,
+    clienteId,
+    texto: "A VPN continua com erro 809 no notebook",
+  };
+  const ctx: ContextoKernel = {
+    ...contexto,
+    proposta: { ...proposta, acao: "responder" },
+    camposPropostos: { descricao: "A VPN continua com erro 809 no notebook" },
+  };
+
+  it("pergunta até o limite, depois oferece um analista sem liberar a confirmação", () => {
+    let atual = semAfetados;
+    const codigos: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      const decisao = decidir(atual, mensagem, ctx);
+      expect(decisao.acao).toBe("rascunho");
+      codigos.push(decisao.resposta.codigo);
+      atual = decisao.estado;
+      if (i === 2) {
+        expect(decisao.regras).toContain("abertura.orcamento-perguntas");
+        expect(decisao.estado.estado).toBe("agent");
+      }
+    }
+    expect(codigos).toEqual(["campos_faltando", "campos_faltando", "orcamento_perguntas_esgotado"]);
+    expect(atual.rascunho?.campos.perguntasFeitas).toBe(3);
+
+    const confirmacao = decidir(
+      atual,
+      { tipo: "confirmar_rascunho", conversaId, clienteId, rascunhoId: "r-1", revisao: 4 },
+      ctx,
+    );
+    expect(confirmacao).toMatchObject({
+      acao: "rejeitar",
+      operacao: null,
+      resposta: { codigo: "campos_faltando_envio", faltando: ["afetados"] },
+    });
+  });
+
+  it("não consome o orçamento quando a revisão fica completa", () => {
+    const completa = decidir(semAfetados, mensagem, {
+      ...ctx,
+      camposPropostos: { afetados: "pessoa" },
+    });
+    expect(completa.resposta.codigo).toBe("rascunho_pronto");
+    expect(completa.estado.rascunho?.campos.perguntasFeitas).toBeUndefined();
+  });
+
+  it("a resposta rápida de afetados também conta a pergunta", () => {
+    const quase: EstadoConversa = {
+      ...semAfetados,
+      rascunho: {
+        ...semAfetados.rascunho!,
+        campos: { tipo: "INC", titulo: "VPN 809", categoria: "Rede e VPN", perguntasFeitas: 2 },
+      },
+    };
+    const decisao = decidir(
+      quase,
+      { tipo: "resposta_rapida", conversaId, clienteId, opcaoId: "afetados:r-1:1:pessoa" },
+      contexto,
+    );
+    expect(decisao.resposta).toEqual({
+      codigo: "orcamento_perguntas_esgotado",
+      faltando: ["descricao", "prioridade"],
+    });
+    expect(redigirResposta(decisao.resposta)).toContain("falar com um analista");
+  });
+});
