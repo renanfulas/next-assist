@@ -222,6 +222,51 @@ describe.skipIf(!connectionString)("chamados em PostgreSQL real", () => {
     expect(count.rows[0]?.total).toBe("1");
   });
 
+  it("reverte a atualização inteira se gravar o histórico falhar", async () => {
+    const app = createApp({ pool, serviceToken });
+    const creation = await app.request("/chamados", {
+      method: "POST",
+      body: JSON.stringify(request),
+      headers: headers(randomUUID()),
+    });
+    const created = EscritaChamadoRespostaSchema.parse(await creation.json());
+    const before = await pool.query<{ atualizado_em: Date }>(
+      "SELECT atualizado_em FROM chamados WHERE numero=$1",
+      [created.chamado.numero],
+    );
+    const key = randomUUID();
+    await pool.query(
+      "ALTER TABLE atualizacoes ADD CONSTRAINT falha_controlada_no_historico CHECK (texto <> 'falha controlada')",
+    );
+
+    let response: Response;
+    try {
+      response = await app.request(`/chamados/${created.chamado.numero}?dono=bruno`, {
+        method: "PATCH",
+        body: JSON.stringify({ texto: "falha controlada" }),
+        headers: headers(key),
+      });
+    } finally {
+      await pool.query("ALTER TABLE atualizacoes DROP CONSTRAINT falha_controlada_no_historico");
+    }
+
+    expect(response.status).toBe(503);
+    const after = await pool.query<{ atualizado_em: Date }>(
+      "SELECT atualizado_em FROM chamados WHERE numero=$1",
+      [created.chamado.numero],
+    );
+    expect(after.rows[0]?.atualizado_em.getTime()).toBe(before.rows[0]?.atualizado_em.getTime());
+    expect(
+      (
+        await pool.query(
+          "SELECT 1 FROM atualizacoes WHERE numero=$1 AND texto='falha controlada'",
+          [created.chamado.numero],
+        )
+      ).rowCount,
+    ).toBe(0);
+    expect((await pool.query("SELECT 1 FROM idempotencia WHERE chave=$1", [key])).rowCount).toBe(0);
+  });
+
   it("retorna 404 para outro dono e 409 para chave reutilizada com outro conteúdo", async () => {
     const app = createApp({ pool, serviceToken });
     const creation = await app.request("/chamados", {
