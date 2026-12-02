@@ -1,8 +1,10 @@
 # Deploy na VPS
 
-Este guia cobre a estrutura de deploy em Docker para uma VPS própria (o cenário atual: uma VPS na
-Hostgator que já serve o resto do seu site). Ele não inclui dados reais nem foi executado contra
-produção — é a estrutura e a documentação, para rodar quando você decidir ir ao ar.
+Este guia cobre a estrutura de deploy em Docker para a VPS da Hostgator que já serve
+`renanfulas.com.br` e outros subdomínios, por um **Caddy** que já roda aí (confirmado pelo
+Caddyfile do portfólio). O Nexo entra como mais um subdomínio: `nexo.renanfulas.com.br`, com DNS já
+apontado para a VPS. Ele não inclui dados reais nem foi executado contra produção — é a estrutura e
+a documentação, para rodar quando você decidir ir ao ar.
 
 ## Decisão sobre acesso público
 
@@ -44,8 +46,8 @@ docker-compose.prod.yml build` você mesmo assim que puder, ou me avise para eu 
 - **`postgres` e `tickets` não publicam porta nenhuma no host.** Só se enxergam pela rede interna
   do Compose, pelo nome do serviço (`postgres`, `tickets`).
 - **`web` publica só em `127.0.0.1:${WEB_PORT}`** (padrão 3000), não em `0.0.0.0`. Quem expõe à
-  internet é o reverse proxy que já roda na sua VPS para o resto do site — este compose não toca
-  nas portas 80/443.
+  internet é o Caddy que já roda na VPS para o resto do site — este compose não toca nas portas
+  80/443, nem precisa: o Caddy já emite e renova o certificado por domínio automaticamente.
 
 ## Passo a passo
 
@@ -58,8 +60,9 @@ docker-compose.prod.yml build` você mesmo assim que puder, ou me avise para eu 
    openssl rand -hex 32   # repita para cada senha/token abaixo
    ```
    Preencha no `.env.production`: `POSTGRES_PASSWORD`, `WEB_DB_PASSWORD`, `TICKETS_DB_PASSWORD`,
-   `TICKETS_SERVICE_TOKEN`, `ANTHROPIC_API_KEY`, e `WEB_BASE_URL` com o domínio público real (ex.:
-   `https://nexo.seudominio.com.br`). Nunca commite esse arquivo — o `.gitignore` já bloqueia
+   `TICKETS_SERVICE_TOKEN`, `ANTHROPIC_API_KEY`, e `WEB_BASE_URL=https://nexo.renanfulas.com.br`.
+   Se houver feriados da operação, informe-os em
+   `FERIADOS_ATENDIMENTO`, como `2026-12-25,2027-01-01`. Nunca commite esse arquivo — o `.gitignore` já bloqueia
    qualquer `.env.*` exceto os dois `.example`.
 4. **Suba o banco e rode as migrações primeiro:**
    ```
@@ -72,8 +75,8 @@ docker-compose.prod.yml build` você mesmo assim que puder, ou me avise para eu 
    ```
    docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
      node scripts/db-seed-web.mjs
-   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
-     node --import tsx services/tickets/src/run-seed.ts
+   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm \
+     --workdir /repo/services/tickets migrate node --import tsx src/run-seed.ts
    ```
    São dados fictícios (Bruno, Ana, Carla, Diego, Rafael) para a demonstração, não para uso real.
    Pule este passo se for usar a ferramenta com funcionários de verdade.
@@ -88,34 +91,39 @@ docker-compose.prod.yml build` você mesmo assim que puder, ou me avise para eu 
    curl http://127.0.0.1:3000/api/pronto
    ```
 
-## Ligar ao seu domínio (o resto do seu site)
+## Ligar ao domínio (Caddy)
 
-Como a VPS já serve outro site, este app entra como um **subdomínio** (ex.:
-`nexo.seudominio.com.br`) apontado por DNS para a mesma VPS, com o proxy que já existe aí
-encaminhando esse subdomínio para `127.0.0.1:${WEB_PORT}`. Adaptar para um caminho
-(`seudominio.com.br/nexo`) exigiria configurar `basePath` no `next.config.ts`, que não é o que está
-preparado aqui — avise se preferir esse caminho em vez de subdomínio.
+`nexo.renanfulas.com.br` já aponta por DNS para a VPS. O Caddy que já serve
+`renanfulas.com.br` e os demais subdomínios (`demo.`, `concession.`...) ganha mais um bloco no
+mesmo `Caddyfile`, encaminhando para `127.0.0.1:${WEB_PORT}`:
 
-Exemplo de bloco para **nginx** (adapte ao que já roda na sua VPS; se for outro proxy, me avise que
-ajusto o exemplo):
-
-```nginx
-server {
-  listen 443 ssl;
-  server_name nexo.seudominio.com.br;
-
-  location / {
-    proxy_pass http://127.0.0.1:3000;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  }
+```caddyfile
+nexo.renanfulas.com.br {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3000
 }
 ```
 
-Use `certbot --nginx -d nexo.seudominio.com.br` (ou equivalente) para o certificado. **Isso não é
-opcional:** o cookie de sessão é marcado `secure` em produção, então sem HTTPS de verdade na frente
-o navegador recusa o cookie e o login nunca persiste.
+O Caddy emite e renova o certificado TLS automaticamente a partir do nome do bloco — não precisa de
+certbot nem de configurar `listen 443` à mão. **Isso não é opcional:** o cookie de sessão é marcado
+`secure` em produção, então sem HTTPS de verdade na frente o navegador recusa o cookie e o login
+nunca persiste.
+
+Antes de editar o `Caddyfile` de produção, siga a mesma regra usada para os outros sites nessa VPS:
+copiar o arquivo atual para `/etc/caddy/backups/` com data, colar o bloco acima no fim, validar e só
+recarregar se for válido:
+
+```
+cp /etc/caddy/Caddyfile /etc/caddy/backups/Caddyfile.$(date +%F-%H%M)
+# edite /etc/caddy/Caddyfile, acrescentando o bloco acima
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl reload caddy   # só depois do validate passar
+```
+
+Se o `validate` falhar, não recarregue — restaure a cópia e corrija o bloco antes de tentar de novo.
+
+Adaptar para um caminho (`renanfulas.com.br/nexo`) em vez de subdomínio exigiria configurar
+`basePath` no `next.config.ts`, que não é o que está preparado aqui.
 
 ## Atualizar depois de uma mudança
 
