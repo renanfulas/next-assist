@@ -6,9 +6,12 @@ import { detalheConversaConsole } from "../../../../../server/console/projecao";
 import { aplicarComandoConsole } from "../../../../../server/console/comandos";
 import { recuperarSincronizacoesPendentes } from "../../../../../server/turno/processar";
 import { ComandoConsoleSchema, LIMITES } from "@nexo/shared";
+import { permitir } from "../../../../../server/infra/limitador";
 import { lerCorpoJson } from "../../../corpo";
+import { origemPermitida } from "../../../origem";
 
 export const runtime = "nodejs";
+const COMANDOS_POR_MINUTO = 30;
 
 export async function GET(
   request: NextRequest,
@@ -49,6 +52,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ conversaId: string }> },
 ) {
+  const bloqueio = origemPermitida(request);
+  if (bloqueio) return bloqueio;
   const usuario = await lerSessao(idSessao(request, "analista"));
   if (!usuario)
     return NextResponse.json(
@@ -59,6 +64,16 @@ export async function POST(
     return NextResponse.json(
       { erro: { codigo: "ACESSO_NEGADO", mensagem: "Acesso restrito a analistas." } },
       { status: 403 },
+    );
+  if (!permitir(`comando-console:${usuario.id}`, COMANDOS_POR_MINUTO, 60_000))
+    return NextResponse.json(
+      {
+        erro: {
+          codigo: "LIMITE",
+          mensagem: "Muitos comandos em pouco tempo. Aguarde um instante.",
+        },
+      },
+      { status: 429 },
     );
   const conversaId = z
     .string()

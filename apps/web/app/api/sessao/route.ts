@@ -1,15 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { criarSessao, encerrarSessao, lerSessao, LoginSchema } from "../../../server/infra/sessoes";
+import { permitir } from "../../../server/infra/limitador";
 import { idSessao, nomeCookie, type PapelSessao } from "../auth";
 import { lerCorpoJson } from "../corpo";
+import { ipDoCliente } from "../ip";
+import { origemPermitida } from "../origem";
 
 export const runtime = "nodejs";
+/** Login não tem senha real: sem isso, um script tenta e-mails do seed sem freio. */
+const LOGINS_POR_MINUTO = 10;
+
 function papelSolicitado(request: NextRequest): PapelSessao | null {
   const papel = request.nextUrl.searchParams.get("papel");
   return papel === "funcionario" || papel === "analista" ? papel : null;
 }
 
 export async function POST(request: NextRequest) {
+  const bloqueio = origemPermitida(request);
+  if (bloqueio) return bloqueio;
+  if (!permitir(`login:${ipDoCliente(request)}`, LOGINS_POR_MINUTO, 60_000))
+    return NextResponse.json(
+      { erro: { codigo: "LIMITE", mensagem: "Muitas tentativas. Aguarde um instante." } },
+      { status: 429 },
+    );
   const corpo = await lerCorpoJson(request, "Informe e-mail e senha.");
   if (!corpo.ok) return corpo.resposta;
   const parsed = LoginSchema.safeParse(corpo.valor);
@@ -55,6 +68,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const bloqueio = origemPermitida(request);
+  if (bloqueio) return bloqueio;
   const papel =
     papelSolicitado(request) ?? (idSessao(request, "funcionario") ? "funcionario" : "analista");
   await encerrarSessao(idSessao(request, papel));

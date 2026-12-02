@@ -15,3 +15,10 @@ test-results
 !.env.example
 docs/prototipo
 *.tsbuildinfo
+backup-*.sql
+*.sql.gz
+*.dump
+*.pem
+*.key
+*.crt
+*.pfx

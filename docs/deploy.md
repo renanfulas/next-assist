@@ -10,8 +10,9 @@ O login aceita qualquer senha para qualquer e-mail do seed (`bruno@nexo.local`,
 `ana@nexo.local`, `carla@nexo.local`, `diego@nexo.local`, `rafael@nexo.local` — o analista). Não há
 autenticação real, porque está fora do escopo do desafio. Você decidiu deixar assim por enquanto: o
 risco concreto é que qualquer pessoa que descubra a URL pode "entrar" como qualquer uma dessas
-contas e conversar com o agent, o que consome a sua `ANTHROPIC_API_KEY`. Não há limite de chamadas
-por IP nem por minuto — só a cota de 30 mensagens por sessão de login.
+contas e conversar com o agent, o que consome a sua `ANTHROPIC_API_KEY`. Há limite de 10 logins por
+minuto por IP e de 20 entradas por minuto por usuário (além da cota de 30 mensagens por sessão), mas
+isso não impede alguém de entrar — só de inundar.
 
 Enquanto isso não muda, vale:
 
@@ -137,9 +138,17 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec postgr
 Guarde esses dois arquivos fora da VPS. Restaurar é `psql -U nexo_web nexo_atendimento < arquivo.sql`
 (e o equivalente para chamados), contra um banco vazio.
 
+## O que já tem alguma proteção
+
+- **CSRF por `Origin`:** toda rota de escrita recusa pedido com `Origin` de outro host
+  (`apps/web/app/api/origem.ts`). Sem o cabeçalho, deixa passar — é assim que ferramentas de linha
+  de comando continuam funcionando.
+- **Rate limit em memória** (`apps/web/server/infra/limitador.ts`, de processo único, sem Redis):
+  10 logins/min por IP, 20 entradas/min por usuário (mensagem ou clique), 30 comandos/min por
+  analista no console.
+
 ## O que ainda não está aqui
 
-- Rate limit por IP/usuário e CSRF por `Origin` — mapeados numa auditoria de segurança anterior,
-  não corrigidos. Relevantes justamente por causa da decisão de acesso aberto acima.
+- Orçamento diário de tokens do modelo.
 - Rotação de `TICKETS_SERVICE_TOKEN`/senhas sem downtime.
 - CI/CD automático para a VPS (hoje o deploy é manual, pelos comandos acima).

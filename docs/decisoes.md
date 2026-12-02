@@ -308,6 +308,15 @@ agora aplicada linha a linha.
   travamento do Docker Desktop local durante o build. Decidi, a seu pedido, deixar o login sem trava
   de acesso por enquanto, mesmo aceitando qualquer senha — documentado como risco aberto, não como
   lacuna esquecida.
+- 🧭 **Acrescentei checagem de Origin (CSRF) e rate limit em memória nas rotas de escrita**, a
+  seu pedido, depois de deixar o login sem trava de acesso. `origemPermitida` recusa pedido cujo
+  `Origin` aponta para outro host, comparando só o host — não o protocolo, que o reverse proxy da
+  VPS pode trocar antes de chegar ao Next. Sem `Origin`, deixa passar: é assim que o smoke test e
+  os testes de API do Playwright continuam funcionando sem precisar imitar um navegador. O
+  limitador é por chave (IP no login, id do usuário em entradas e comandos do console), janela
+  fixa de um minuto, sem Redis — mesma lógica de instância única já decidida para o projeto.
+  Descartei exigir `Origin` sempre presente, que quebraria essas ferramentas sem fechar um ataque
+  real: um formulário cross-site que finge JSON ainda envia `Origin`, só que errado.
 
 ## Decisões substituídas ou ainda não implementadas
 
