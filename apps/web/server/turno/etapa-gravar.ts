@@ -76,7 +76,7 @@ async function aplicarDecisao(
           ? (preverAtendimento({
               prioridade: chamadoFoco.prioridade,
               transferidoEm: agora,
-              calendario: { feriados: [] },
+              calendario: contexto.calendario,
             })?.toISOString() ?? null)
           : null,
       }
@@ -219,7 +219,7 @@ function montarRegistro(
     estadoAnterior: contexto.anterior,
     entradaEfetiva: contexto.entrada,
     agora: agora.toISOString(),
-    calendario: { fuso: FUSO_ATENDIMENTO, feriados: [] },
+    calendario: { fuso: FUSO_ATENDIMENTO, feriados: [...contexto.calendario.feriados] },
     contextoUsado: {
       artigos,
       equipamentos,

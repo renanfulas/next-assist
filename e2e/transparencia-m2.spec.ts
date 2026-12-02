@@ -69,6 +69,7 @@ const decisao = decidir(estado, entrada, {
   agora: new Date(agora),
   prioridade: "alta",
   candidatos: [],
+  calendario: { feriados: [] },
   operacaoId,
   proposta,
   camposPropostos,

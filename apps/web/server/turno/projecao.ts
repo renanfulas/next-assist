@@ -18,6 +18,7 @@ import { calcularPrazo, FUSO_ATENDIMENTO } from "../domain/calendario";
 import { validarRascunho } from "../domain/rascunho";
 import { descreverRegra, POLITICA, REGRAS, type RegraId } from "../domain/regras";
 import { getWebPool } from "../infra/db";
+import { lerCalendarioAtendimento } from "../infra/calendario-atendimento";
 import type { UsuarioSessao } from "../infra/sessoes";
 import { opcoesDeAfetados } from "../kernel/opcoes-rapidas";
 import { consultarChamados } from "../infra/cache-chamados";
@@ -105,6 +106,7 @@ export async function snapshotDoDono(
 ): Promise<ChatSnapshot & { proximoCursor: number }> {
   const estado = await estadoDoDono(usuario);
   if (!estado) throw new Error("Conversa não encontrada.");
+  const calendario = lerCalendarioAtendimento();
   const [events, operations, session, pending, metaResult, consulta] = await Promise.all([
     getWebPool().query(
       "SELECT id,versao,tipo,dados FROM eventos WHERE conversa_id=$1 ORDER BY id DESC LIMIT 500",
@@ -139,7 +141,7 @@ export async function snapshotDoDono(
   const agora = new Date();
   const itens = consulta.chamados.map((chamado) => ({
     chamado,
-    vencimento: avaliarVencimento({ chamado, agora, calendario: { feriados: [] } }),
+    vencimento: avaliarVencimento({ chamado, agora, calendario }),
   }));
   const lista: TicketSummaryView[] = itens.map(({ chamado, vencimento }) =>
     resumoChamado(chamado, vencimento.vencido),
@@ -358,7 +360,7 @@ export async function snapshotDoDono(
           : "aguardando_confirmacao";
     const inicio = campos.criadoEm ? new Date(campos.criadoEm) : new Date();
     const prazo = campos.prioridade
-      ? calcularPrazo(campos.prioridade, inicio, { feriados: [] }).venceEm
+      ? calcularPrazo(campos.prioridade, inicio, calendario).venceEm
       : null;
     const confirmavel = validarRascunho(estado.rascunho.campos, campos.prioridade ?? null).pronto;
     const tipoOperacao = operacao.success ? operacao.data.tipo : campos.acaoAlvo;
