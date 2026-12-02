@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { getWebPool } from "../infra/db";
 import { invalidarCacheChamados } from "../infra/cache-chamados";
+import { registrarFalhaOperacional } from "../infra/log-operacional";
 import { ErroDefinitivo, executarOperacao } from "../infra/tickets";
 import { redigirResposta } from "../redacao/respostas";
 import {
@@ -59,13 +60,32 @@ export async function recuperarOperacao(id: string): Promise<void> {
   } catch (error) {
     if (error instanceof ErroDefinitivo)
       await registrarRecusa(id, row.conversa_id, row.tipo, error);
+    else
+      registrarFalhaOperacional(
+        {
+          etapa: "execucao_legado",
+          conversaId: row.conversa_id,
+          ...(row.turno_id ? { turnoId: row.turno_id } : {}),
+          operacaoId: row.id,
+        },
+        error,
+      );
     return;
   }
 
   // Erro ao gravar o recibo também é tratado como transitório: a operação segue pendente.
   try {
     await registrarRecibo(row, recibo);
-  } catch {
+  } catch (error: unknown) {
+    registrarFalhaOperacional(
+      {
+        etapa: "persistencia_recibo",
+        conversaId: row.conversa_id,
+        ...(row.turno_id ? { turnoId: row.turno_id } : {}),
+        operacaoId: row.id,
+      },
+      error,
+    );
     return;
   }
 }

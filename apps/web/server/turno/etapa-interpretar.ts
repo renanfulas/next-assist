@@ -2,6 +2,7 @@ import { interpretar, type Interpretacao } from "../agent/interpretar";
 import type { RespostaTurno } from "../redacao/respostas";
 import type { ContextoTurno } from "./etapa-contexto";
 import { registrarProgresso } from "./eventos";
+import { registrarFalhaOperacional } from "../infra/log-operacional";
 
 export type Falha = Extract<
   RespostaTurno,
@@ -30,7 +31,15 @@ export async function interpretarTurno(contexto: ContextoTurno): Promise<Interpr
       consulta.chamados,
       contexto.equipamentos,
     );
-  } catch {
+  } catch (erro: unknown) {
+    registrarFalhaOperacional(
+      {
+        etapa: "interpretacao_modelo",
+        conversaId: contexto.conversaId,
+        turnoId: contexto.turnoId,
+      },
+      erro,
+    );
     falha = { codigo: "interpretacao_indisponivel" };
   }
   await registrarProgresso(
