@@ -58,7 +58,8 @@ instruções do modelo só depois de a suíte de evals existir.
 
 ## Referências externas
 
-O console do time em `D:\Octobox\ask-host-genius` (rotas `/team`) e a ponte WhatsApp do
-`D:\Octobox\supportfaqagent` servem só de referência de padrões para o console do analista
-(cliente HTTP com Zod, tipos de erro, filtros, transições com conflito). Não copie arquivos: são de
-outro projeto e outra marca.
+O console do time do projeto `ask-host-genius` (rotas `/team`) e a ponte WhatsApp do projeto
+`supportfaqagent` servem só de referência de padrões para o console do analista (cliente HTTP com
+Zod, tipos de erro, filtros, transições com conflito). Ambos ficam fora deste repositório, em
+checkouts locais à parte; peça o caminho a quem estiver orientando a tarefa se precisar abri-los.
+Não copie arquivos: são de outro projeto e outra marca.
