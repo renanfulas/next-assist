@@ -4,6 +4,7 @@ import { idSessao } from "../auth";
 import { snapshotDoDono } from "../../../server/turno/projecao";
 import { recuperarSincronizacoesPendentes } from "../../../server/turno/processar";
 import { ouvirConversa } from "../../../server/turno/sinais";
+import { registrarFalhaOperacional } from "../../../server/infra/log-operacional";
 
 export const runtime = "nodejs";
 
@@ -49,7 +50,11 @@ export async function GET(request: NextRequest) {
               `id: ${lastCursor}\nevent: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`,
             ),
           );
-        } catch {
+        } catch (error: unknown) {
+          registrarFalhaOperacional(
+            { etapa: "stream_atualizacao", conversaId: initial.conversaId },
+            error,
+          );
           if (!stopped) controller.enqueue(encoder.encode(": indisponível\n\n"));
         } finally {
           sending = false;

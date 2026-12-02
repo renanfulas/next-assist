@@ -5,6 +5,7 @@ import { idSessao } from "../../auth";
 import { lerSessao } from "../../../../server/infra/sessoes";
 import { listarConversasConsole } from "../../../../server/console/projecao";
 import { recuperarSincronizacoesPendentes } from "../../../../server/turno/processar";
+import { registrarFalhaOperacional } from "../../../../server/infra/log-operacional";
 
 export const runtime = "nodejs";
 
@@ -33,7 +34,9 @@ export async function GET(request: NextRequest) {
       { erro: { codigo: "ENTRADA_INVALIDA", mensagem: "Revise os filtros." } },
       { status: 400 },
     );
-  await recuperarSincronizacoesPendentes();
+  void recuperarSincronizacoesPendentes().catch((error: unknown) =>
+    registrarFalhaOperacional({ etapa: "recuperacao_status_console" }, error),
+  );
   return NextResponse.json(await listarConversasConsole(usuario, filtro.data, busca.data), {
     headers: { "Cache-Control": "no-store" },
   });
