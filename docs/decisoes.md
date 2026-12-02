@@ -1,88 +1,332 @@
 # Decisões
 
-Uma linha por decisão: o que foi decidido, por quê e o que ficou de fora.
+A [linha de pensamento](linha-de-pensamento.md) narra como conduzi o desenho com o Claude Code em
+30/11: as simulações que pedi, o que elas revelaram, os remendos que recusei. Este arquivo pega o fio
+a partir daí e segue até hoje, decisão por decisão, enquanto esse desenho virou código em trilhas de
+Codex coordenadas pelo [AGENTS.md](../AGENTS.md) que escrevi. Uso os mesmos três marcadores: 🧭
+direção, 🔍 cobrança de qualidade, 🧪 aceite por evidência.
 
-| Data | Decisão | Motivo | Alternativa descartada |
-|---|---|---|---|
-| 2026-11-30 | Escrever do zero em TypeScript, sem reaproveitar o supportfaqagent | o PRD exige TypeScript e Mastra/LangGraph.js; o outro projeto é Python e um RAG de FAQ, não um agent com ações | portar o código Python |
-| 2026-11-30 | O modelo propõe, um kernel em código decide e executa | decisões testáveis sem modelo, explicáveis e consistentes com o Anexo A | deixar o modelo chamar as ferramentas de escrita diretamente |
-| 2026-11-30 | Resposta escrita só depois da decisão do kernel | o agent nunca anuncia uma ação que a regra impediu | streaming do texto do modelo antes da decisão |
-| 2026-11-30 | Uma chamada ao modelo por turno, com o contexto montado em código | menos latência e custo; a central de ajuda cabe inteira e é cacheável | ferramentas de leitura com vários passos |
-| 2026-11-30 | Estado da conversa com versão + linha do tempo de eventos | protege contra o analista assumir no meio do turno sem a complexidade de event sourcing completo | event sourcing com `reduce`; estado sem versão |
-| 2026-11-30 | Dois processos: web (com os turnos) e serviço de chamados | o serviço precisa ser separado do agent; um terceiro processo não trazia ganho com uma instância | processo `runtime` separado para os turnos |
-| 2026-11-30 | SQLite, sem Redis | roda sem instalar nada e persiste; os gargalos reais são o modelo e o legado | Postgres + Redis desde o início |
-| 2026-11-30 | Cache de prompt e cache curto de chamados em memória | ataca a latência do modelo e do legado sem infraestrutura nova | cache de respostas do modelo (risco de privacidade) |
-| 2026-11-30 | Registro de Decisão por turno como fonte única da transparência | é a parte mais importante do desafio; a tela nunca descreve algo que não aconteceu | painel montado à parte a partir do texto do modelo |
-| 2026-11-30 | Evidência por dado extraído, verificada no código | combate dados inventados e torna o "entendeu" verificável | confiar na autoavaliação do modelo |
-| 2026-11-30 | Desenvolvimento em fatias verticais (M0–M7) | algo demonstrável a cada marco; riscos aparecem cedo | fases por camada |
-| 2026-11-30 | Usar o console do time (`ask-host-genius`, rotas `/team`) e a ponte WhatsApp do supportfaqagent só como referência para o console do analista (M5) | é TypeScript e já resolve fila, filtros, transições com conflito e cliente HTTP com Zod; mas não cobre as histórias 2–4 do funcionário e o visual segue outro protótipo | reaproveitar o console e o backend Python como base |
-| 2026-11-30 | Claude Haiku como modelo padrão | rápido e barato; as decisões críticas são regras, então não precisa do modelo mais capaz | modelo maior por padrão |
-| 2026-11-30 | Separar autorização, operação durável e recibo do legado | resposta perdida após commit admite recuperação com a mesma chave e número | anunciar sucesso ao autorizar ou declarar falha definitiva no timeout |
-| 2026-11-30 | Confirmar por rascunho e revisão, com uma operação por revisão confirmada | edição invalida consentimento antigo e duplo clique converge para o mesmo efeito | usar somente id do rascunho ou do clique |
-| 2026-11-30 | Manter campos obrigatórios e ambiguidade como impedimentos à escrita | mesmo problema em aberto exige atualização confirmada e lacunas precisam de esclarecimento ou ajuda humana | liberar criação por justificativa do modelo ou por esgotar três perguntas |
-| 2026-11-30 | Transferir a conversa em transação local, com chamado vinculado opcional | pedido humano funciona antes de abrir chamado e durante indisponibilidade do legado | condicionar fila e pausa a uma escrita no chamado |
-| 2026-11-30 | Aplicar o Anexo A ao vencido em foco e contar a previsão da fila a partir do encaminhamento | preserva o prazo vencido, encaminha a N2 e explica o que ocorre na Tela 3 | apenas oferecer transferência ou usar o tempo restante negativo como previsão |
-| 2026-11-30 | Reproduzir a decisão com entrada, contexto, relógio, calendário e regras versionados | permite comparar a ação original mesmo após mudança de dia ou de política | replay com dados e regras atuais |
-| 2026-11-30 | Congelar contratos em M0 com um agente e integrar incrementos A–D por cenário | reduz espera pelo fim de uma camada inteira e evita disputa por arquivos | quatro implementações independentes dos mesmos contratos |
-| 2026-11-30 | Manter Mastra como primeira escolha e LangGraph.js como alternativa a testar | ambos atendem ao requisito de framework do PRD | SDK do provedor como substituto integral do framework |
-| 2026-11-30 | Introduzir E2E desde M1 e separar zero falhas críticas da meta global de 90% | uma média alta ainda pode esconder quebra de privacidade, consentimento, unicidade ou pausa | postergar os três testes de navegador para M7 ou aprovar apenas por média |
-| 2026-11-30 | Contabilizar chamadas efetivas por turno | clique estruturado usa zero, texto em geral uma, rejeição admite mais uma tentativa | tratar uma chamada como custo fixo de todos os turnos |
-| 2026-11-30 | Exigir versão esperada nos comandos do console e guardar o analista responsável | duas abas disputando a conversa produzem uma atribuição e um conflito observável | última escrita vence |
-| 2026-11-30 | Vincular consentimento por texto à mensagem atual, autor autenticado e revisão exibida | negação, citação ou pedido de edição podem conter uma frase afirmativa | autorizar pela presença do trecho ou pela proposta isolada |
-| 2026-11-30 | Ordenar a sincronização de status por vínculo e registrar recibo de operação superada | uma transferência atrasada pode chegar depois de o analista assumir | usar apenas idempotência de cada operação |
-| 2026-11-30 | Designar o integrador na fundação e medir quatro interpretações reais no spike | preserva conhecimento dos contratos e expõe divergências de sentido antes das trilhas | escolher o integrador pela ordem de conclusão e medir só o schema |
-| 2026-11-30 | Manter SQLite em WAL para a demonstração local e reavaliar PostgreSQL diante de contenção medida ou múltiplas máquinas | um arquivo por serviço atende a instância única com instalação simples; as garantias de ordem e consentimento continuam no protocolo | trocar de banco como correção para operações fora de ordem |
-| 2026-11-30 | Adotar PostgreSQL desde o M0, substituindo as decisões anteriores sobre SQLite | escolha do projeto para suportar escritas concorrentes e validar o mesmo banco no desenvolvimento, CI e deploy. Um servidor hospeda dois bancos com acessos e migrações separados | manter SQLite no desafio e migrar em uma fase futura |
-| 2026-11-30 | Versionar migrações SQL transacionais por serviço e usar Drizzle nas consultas | SQL direto torna a separação e o provisionamento inicial inspecionáveis; testes de banco real validam o resultado | gerar migrações pelo Drizzle já no M0 |
-| 2026-11-30 | Prosseguir com Mastra como adaptador do modelo, com qualidade semântica aberta | spike real com Haiku produziu 4/4 JSONs válidos, mas 2/4 ações esperadas, durações de 2,8–9,2 s e uma orientação não contida no artigo; D medirá regressão e o kernel bloqueia efeitos indevidos | trocar de framework por um erro de interpretação do modelo ou declarar o spike aprovado semanticamente |
-| 2026-11-30 | Executar eval gravado na CI com divergências de base visíveis | os quatro resultados reais têm três desvios de qualidade ao incluir conteúdo não fundamentado; até M1 a suíte ainda não observa efeitos do kernel. Falhar por schema, regressão ou efeito proibido, e exigir modo estrito na validação final | mascarar as divergências como aprovações ou travar a CI antes de existir kernel |
-| 2026-11-30 | Separar o seed idempotente da web das migrações | repetir a instalação preserva conversas e permite repor contas e artigos de demonstração sem recriar o esquema | inserir dados de demonstração nas migrações |
-| 2026-11-30 | Reservar turnos no PostgreSQL antes de processar e retomar operações pendentes com a mesma chave | a resposta 202 não implica efeito no legado; a linha do tempo e o recibo sobrevivem a reinício, e duplo clique da revisão converge pela restrição única | processar só em memória ou anunciar sucesso na autorização |
-| 2026-11-30 | Exercitar M1 no navegador e no PostgreSQL real com contas temporárias | o E2E prova que o recibo chega ao chat, permanece após reload e outra sessão não lê nem confirma a conversa; o smoke HTTP confere uma operação e um chamado após duplo clique | aprovar apenas testes puros dos contratos |
-| 2026-11-30 | Corrigir no kernel sugestões de resposta ou transferência diante de pedido explícito de abertura | no teste real o Haiku sugeriu as duas ações apesar do pedido de incidente; a intenção autenticada e os dados verificados apresentam rascunho, sem escrita antes da confirmação | deixar a ação do modelo decidir sozinha o fluxo |
-| 2026-11-30 | Aumentar o limite de saída estruturada e versionar o prompt de abertura | 600 tokens truncaram uma proposta real; 1600 tokens retornaram proposta válida, e o prompt v2 distingue abertura de atendimento humano após existir cenário de eval | tratar truncamento como recusa do usuário ou transferir pedido de abertura por padrão |
-| 2026-11-30 | Complementar o E2E de M1 com revisão antiga, campos faltantes e isolamento da idempotência | os testes no navegador, HTTP e dois bancos observam os efeitos que o runner puro não consegue provar | considerar apenas o resultado do kernel isolado suficiente |
-| 2026-11-30 | Separar conexões de advisory lock do pool de consultas | cinco conversas simultâneas poderiam ocupar todo o pool enquanto aguardavam novas conexões; o teste concorrente reproduz a situação | manter locks longos no mesmo pool de trabalho |
-| 2026-11-30 | Bloquear edição e nova autorização enquanto a operação do rascunho está pendente ou aplicada | uma segunda revisão antes do recibo poderia criar outro INC; o turno repetido ganha registro sem segunda mensagem de sucesso | depender só da unicidade por revisão |
-| 2026-11-30 | Registrar a operação persistida e a recusa definitiva na linha do tempo | em colisão a operação imutável deve ser a que o Registro de Decisão descreve; uma recusa do legado precisa ficar visível | montar o registro com payload recém-calculado ou só mudar status em silêncio |
-| 2026-11-30 | Simular legado indisponível em portas isoladas no E2E de envio pendente | o caso confirmou a falha de duas revisões antes da guarda e verifica a mesma chave ao retomar | usar apenas um mock de função ou depender de indisponibilidade casual |
-| 2026-11-30 | Conferir a linha do tempo no SSE a cada segundo além do sinal local | o Next pode carregar a rota de entrada e a de stream em módulos separados, perdendo notificações em memória; o polling entrega o recibo persistido no chat após subida fria | depender só de um emissor em memória entre rotas |
-| 2026-11-30 | Reprovar novos desvios ou pendências do eval e qualquer divergência observada do kernel | o runner anterior permitia uma ação errada do kernel sem efeito proibido e cenários novos sem observação; as dívidas M0 ficam explicitamente nomeadas até M6 | usar apenas o código de saída por schema e efeito proibido |
-| 2026-11-30 | Executar E2E contra o build de produção e perder o primeiro recibo na CI | o servidor de desenvolvimento não comprova o runtime publicado, e a recuperação após commit precisava ser exercitada em todo PR | depender apenas de testes locais e da falha simulada manualmente |
-| 2026-11-30 | Proteger `main` com PR e check `verify` atualizado, inclusive para administradores | a CI verde só barra regressões se a regra de branch impedir merge e push sem o check; zero aprovações obrigatórias mantém o fluxo de um mantenedor | confiar apenas na disciplina de rodar testes antes do merge |
-| 2026-11-30 | Persistir os argumentos do kernel no Registro de Decisão e oferecer replay somente de leitura ao dono | a decisão pode ser comparada por ação, regras, estado e operação com relógio fixo; versões ou registros antigos sem contexto ficam indisponíveis, sem escrever no legado | inferir o contexto de dados atuais ou chamar o modelo outra vez |
-| 2026-11-30 | Versionar uma avaliação real e sintética do prompt M1 com hashes de prompt e corpus | nove chamadas Haiku mediram 5/9 ações e evidências aprovadas, com três falhas críticas de interpretação; a CI exige novo artefato após mudança e reprova desvios além da linha de base explícita | supor que o spike M0 e os testes gravados representem o prompt v2 em produção |
-| 2026-11-30 | Consultar equipamento pelo dono autenticado e descartar artigo incompatível antes do modelo | o seed registrava Windows 11, mas o turno não o usava; a aplicabilidade do artigo Windows 10 agora tem origem e motivo auditáveis | confiar na menção eventual do sistema na mensagem |
-| 2026-11-30 | Exigir pedido explícito ou rascunho existente para iniciar um rascunho | uma sugestão isolada do modelo não expressa a intenção do funcionário; o kernel bloqueia a mudança de estado | deixar a ação `propor_rascunho` iniciar o fluxo sozinha |
-| 2026-11-30 | Persistir progresso por etapa e associar recibos pela operação | etiquetas devem refletir consultas reais durante o turno, e o recibo continua ligado à decisão correta após a versão avançar | simular progresso no navegador ou vincular recibo só pela versão da conversa |
-| 2026-11-30 | Exibir segurança como heurística explicada, sem usá-la como autorização | os componentes são auditáveis, mas dez casos sintéticos não calibram uma probabilidade nem validam um limiar de transferência | apresentar a pontuação como chance estatística ou alterar o kernel sem eval específico |
-| 2026-11-30 | Substituir a linha de base ativa pelo prompt M2 e conservar M0/M1 como histórico | a execução v4 observou 10/10 casos sintéticos e 7/7 críticos, uma chamada por caso; o gate atual rejeita qualquer desvio observado | permitir que as divergências do prompt antigo encubram regressões atuais |
-| 2026-11-30 | Vincular cada opção rápida ao id e à revisão do rascunho | o clique deve ser validado pelo kernel sem passar pelo modelo, e uma opção antiga não pode alterar uma revisão nova | enviar o texto do botão como mensagem para interpretação |
-| 2026-11-30 | Devolver `confirmavel` na projeção do rascunho | a interface não deve recalcular completude por sentinelas de apresentação; só o domínio conhece obrigatórios e prioridade | habilitar Confirmar porque o cartão está visível |
-| 2026-11-30 | Mostrar a cota da sessão do cookie e manter controles estruturados após 30 mensagens digitadas | consultar a sessão mais recente do usuário podia exibir outra contagem; a reserva do turno já incrementa apenas texto em transação | bloquear o atendimento inteiro quando a cota de texto termina |
-| 2026-11-30 | Preservar mais eventos na projeção do chat até existir paginação | 100 eventos não cobriam uma sessão de 30 turnos com progresso e decisões; 500 preservam o cenário M3, mas não resolvem histórico ilimitado | ocultar silenciosamente mensagens antigas na recarga |
-| 2026-11-30 | Exibir perfil com dados da sessão e redefinição indisponível | autenticação e envio de e-mail reais estão fora do escopo; a tela deve seguir o protótipo sem prometer uma ação inexistente | simular e-mail enviado ou aceitar senha sem efeito |
-| 2026-11-30 | Persistir o cache de chamados por dono no banco da web | leitura e processamento do Next podem carregar módulos separados, então o último valor em memória não chegava ao turno; o PostgreSQL mantém origem e horário para a consulta degradada | depender de um Map local ao módulo para servir dados antigos |
-| 2026-11-30 | Revalidar seleção e confirmação no legado mesmo durante o TTL do cache | um chamado antigo pode ter mudado; falha de leitura mostra dados anteriores, mas não autoriza transferência automática nem escrita | tratar cache ainda dentro de 30 segundos como confirmação atual para efeitos |
-| 2026-11-30 | Preservar `prazoRespostaEm` até o legado distinguir primeira resposta de atualização interna | `atualizadoEm` também muda por atualização interna; reiniciar o prazo por esse campo inventaria uma garantia ao funcionário | recalcular a primeira resposta a partir da última atualização sem origem |
-| 2026-11-30 | Separar cookies de sessão por papel no M5 | funcionário e analista precisam usar chat e console em abas simultâneas; cada rota valida a sessão e o papel correspondentes | um cookie compartilhado que troca a identidade da outra aba |
-| 2026-11-30 | Versionar também mensagens e transições do analista na mesma conversa | tomada, resposta, devolução e encerramento devem observar a atribuição atual; o comando antigo recebe 409 com estado atualizado | última gravação vence ou mensagem sem conferência de versão |
-| 2026-11-30 | Manter a transferência local independente do status do chamado | pedido sem chamado e falha no legado não podem impedir a fila nem reativar o agent; o vínculo gera operação opcional no outbox | condicionar pausa a um recibo do legado |
-| 2026-11-30 | Retomar sincronização pendente nas leituras e no stream do M5 | operação e recibo duráveis permitem recuperação sem novo turno; com uma instância, essa abordagem atende ao cenário demonstrado | introduzir um trabalhador de fundo antes de medir a necessidade |
-| 2026-12-01 | Exigir nova revisão quando a checagem de duplicidade altera o destino | a confirmação deve autorizar a operação exibida, inclusive ao migrar criação para complemento ou reabertura | converter silenciosamente o tipo no clique de confirmação |
-| 2026-12-01 | Serializar sincronização pendente com o turno de reabertura | um status M5 atrasado não pode sobrescrever a reabertura recém-aplicada | enviar outbox de status em paralelo ao turno da mesma conversa |
-| 2026-12-01 | Publicar artigo literal apenas após revisão de título, corpo e aplicabilidade no código | conteúdo alterado no banco pode conter instrução maliciosa relevante que o kernel repetiria | confiar só na seleção por título e na resistência do modelo a prompt injection |
-| 2026-12-01 | Usar indicador heurístico rastreável para transferência abaixo de 0,5 | a confiança bruta do modelo não justifica sozinha o efeito; o registro preserva regra e componentes | transferir diretamente pela autoavaliação do modelo |
-| 2026-12-01 | Substituir o gate real M2 pelo corpus completo M6 na CI | 30/30 propostas sintéticas passaram com zero falhas críticas; o gate compara identidade e exige ≥90%, enquanto M1/M2 ficam históricos | repetir chamadas com chave na CI ou aceitar artefato de prompt antigo |
-| 2026-12-01 | Tolerar consentimento vazio do provedor somente em proposta sem confirmação | o JSON estruturado às vezes inclui campo opcional vazio; confirmação continua sob contrato Zod estrito e kernel exige revisão e evidência | rejeitar turno informativo por campo vazio ou relaxar o contrato da confirmação |
-| 2026-12-01 | Esperar os dois bancos da aplicação antes de migrar no setup local | em volume novo, `pg_isready` respondeu antes do fim dos scripts de inicialização e a primeira migração perdeu a conexão; a espera foi validada em outro volume novo e na repetição idempotente | assumir que o primeiro `pg_isready` torna os bancos prontos |
-| 2026-12-01 | Concentrar os números de política em `POLITICA` (`regras.ts`) e montar o texto das regras a partir deles | prazo, limiar e limite estavam repetidos em calendário, segurança, fila e interface; uma mudança ao vivo tocava vários arquivos e podia deixar o texto da regra divergente | manter constantes locais em cada módulo |
-| 2026-12-01 | Tipar o rascunho com `CamposRascunhoSchema` em `packages/shared` e limitar a edição aos campos editáveis do próprio schema | `Record<string, unknown>` escondia campos inválidos até a confirmação e obrigava cada consumidor a reparsear; o contrato agora rejeita valor fora do domínio na borda | manter o registro aberto e validar só em `validarRascunho` |
-| 2026-12-01 | Kernel devolve código e dados da resposta; a redação em português fica em `server/redacao` | o kernel decide e a resposta é escrita depois da decisão; texto embutido misturava política e apresentação e travava testes por frase | manter as frases no kernel |
-| 2026-12-01 | Quebrar o turno em etapas nomeadas (contexto, interpretação, decisão, gravação, efeito), uma por arquivo | o orquestrador tinha 600 linhas e 22 imports; cada funcionalidade nova passa a tocar só a etapa dela e a decisão fica testável sem banco | manter uma função única com comentários |
-| 2026-12-01 | Confirmar por texto pela intenção classificada pelo modelo, com a expressão regular rebaixada a triagem de bloqueios | a lista fixa aceitava "pode criar" e recusava "manda ver" ou "sim, pode"; autor, mensagem, trecho literal e revisão exibida continuam obrigatórios, e negação, condição, pergunta ou citação seguem barradas no kernel | manter a lista fixa de frases ou confiar só na proposta do modelo |
-| 2026-12-01 | Padronizar mensagens de commit na 3ª pessoa do presente ("Calcula", "Documenta") | é a forma dos exemplos do AGENTS.md e de todos os commits desde M2; a palavra "imperativo" levou aos "Implemente" de 30/11 | reescrever o histórico publicado ou adotar o imperativo formal |
-| 2026-12-01 | Manter o id `reabertura.7-dias` mesmo com a janela vinda de `POLITICA` | o id vai para Registros de Decisão gravados e para o replay; renomear exigiria alias na projeção e no replay ou nova `VERSAO_REGRAS`, e o texto da regra já mostra o número vigente | renomear para `reabertura.janela` com alias |
-| 2026-12-01 | Contar o orçamento de perguntas por revisão com lacuna e, ao esgotar, oferecer um analista sem transferir | a contagem fica no rascunho (`perguntasFeitas`), calculada pelo servidor; transferir sozinho tiraria a escolha do funcionário, e liberar a criação contraria a regra de obrigatórios | transferir automaticamente na terceira pergunta ou contar também o "Não sei" da resposta rápida |
-| 2026-12-01 | Regravar o corpus M6 com o prompt v8 (janela lida de `POLITICA`) e quatro casos de consentimento, aceitando 33/34 | a gravação mede pela primeira vez as variações de confirmação; "Manda ver." divergiu sem risco, porque o kernel só deixa de confirmar e reapresenta o botão; ajustar o prompt para um caso isolado seria sobreajuste | reescrever o prompt até passar o caso ou marcar as variações como críticas |
-| 2026-12-01 | Limitar o tamanho de todo texto e corpo que entra pelas fronteiras com `LIMITES` e `LIMITE_CORPO_BYTES` em `packages/shared`, e cortar o título por grafema | sem teto, uma mensagem de megabytes ia inteira ao modelo, ao banco e ao legado; `slice(0, 120)` partia emoji, o jsonb recusava e o turno ficava pendente para sempre; os limites contam unidades UTF-16 como `maxLength` e `.max`, então tela, rota e serviço medem igual, e o contrato recusa NUL e emoji partido antes do banco | pôr os tamanhos em `POLITICA` (são contrato de fronteira, não regra do Anexo A) ou cortar o texto em silêncio em vez de recusar |
+Cada decisão registra o que escolhi, por que, e o que descartei no debate — a alternativa descartada
+não é formalidade, é o outro lado da conversa que tive com os agents antes de decidir. O arquivo nunca
+reescreve uma decisão passada: quando uma muda, entra uma nova, e a seção final marca a antiga.
+
+## As bases do desenho (30/11)
+
+Estes são os pilares que saíram da sessão de arquitetura — o "quê" das decisões que a linha de
+pensamento explica em detalhe o "como".
+
+- 🧭 **IA interpreta, kernel decide.** O modelo nunca chama ferramenta de escrita; ele só propõe. Um
+  kernel em código decide e executa, o que mantém a decisão testável sem modelo e alinhada ao Anexo
+  A. Descartei deixar o modelo chamar as ferramentas de escrita diretamente.
+- 🧭 **A resposta nasce depois da decisão, nunca antes.** Descartei fazer streaming do texto do
+  modelo antes do kernel decidir — o agent nunca pode anunciar uma ação que a regra impediu.
+- 🧭 **Uma chamada ao modelo por turno**, com o contexto inteiro montado em código. Descartei
+  ferramentas de leitura com vários passos: custa mais, demora mais, e a central de ajuda cabe
+  inteira numa única chamada.
+- 🧭 **Estado da conversa com versão + linha do tempo de eventos**, em vez de event sourcing
+  completo com `reduce` ou estado sem versão. Protege contra o analista assumir no meio do turno sem
+  a complexidade de reconstruir tudo a partir de eventos.
+- 🧭 **Dois processos**, web (com os turnos) e serviço de chamados — não três. Um `runtime` separado
+  só para os turnos não trazia ganho com uma instância.
+- 🧭 **Registro de Decisão por turno como fonte única da transparência.** Descartei um painel montado
+  à parte a partir do texto do modelo: a tela nunca pode descrever algo que não aconteceu, e essa é a
+  parte que o PRD chama de mais importante.
+- 🧭 **Evidência por dado extraído, verificada no código**, não a autoavaliação do modelo. Combate
+  dados inventados e torna o "entendeu" do modelo verificável.
+- 🧭 **Desenvolvimento em fatias verticais, M0 a M7**, em vez de fases por camada. Algo demonstrável
+  a cada marco, riscos aparecem cedo.
+- 🔍 **Verificar o `supportfaqagent` antes de descartá-lo.** Escrevi do zero em TypeScript — o PRD
+  exige TypeScript e Mastra/LangGraph.js, e o projeto anterior era Python, um RAG de FAQ, não um agent
+  com ações — mas, em vez de descartar de cara, mandei conferir a ponte de WhatsApp e o console do
+  time. O console (`ask-host-genius`, rotas `/team`) é TypeScript e já resolve fila, filtros,
+  transições com conflito e cliente HTTP validado com Zod. Virou referência de padrões para o
+  console do analista (M5), sem copiar código nem backend Python — ele não cobre as histórias 2–4 do
+  funcionário e segue outro protótipo visual.
+- 🧭 **Claude Haiku como modelo padrão**, não um modelo maior. As decisões críticas são regras do
+  kernel, não do modelo, então não preciso pagar pelo mais capaz.
+- 🧭 **Separar autorização, operação durável e recibo do legado** em três conceitos, para que uma
+  resposta perdida depois do commit admita recuperação com a mesma chave e número, em vez de anunciar
+  sucesso ao autorizar ou declarar falha definitiva no timeout.
+- 🧭 **Confirmar por rascunho e revisão**, com uma operação por revisão confirmada, em vez de usar só
+  o id do rascunho ou o id do clique: edição invalida consentimento antigo, e duplo clique converge
+  para o mesmo efeito.
+- 🧭 **Campos obrigatórios e ambiguidade continuam impedindo a escrita.** Descartei liberar a criação
+  por justificativa do modelo ou por esgotar três perguntas — o mesmo problema em aberto exige
+  atualização confirmada, e lacuna precisa de esclarecimento ou ajuda humana.
+- 🧭 **Consentimento por texto vinculado à mensagem atual, autor autenticado e revisão exibida**, não
+  à presença do trecho ou à proposta isolada do modelo: negação, citação ou pedido de edição podem
+  conter uma frase que parece afirmativa.
+- 🧭 **Vencido em foco segue o Anexo A, e a fila conta a previsão a partir do encaminhamento.**
+  Preserva o prazo vencido, encaminha a N2 e explica o que ocorre na Tela 3, em vez de só oferecer
+  transferência ou usar o tempo restante negativo como previsão.
+- 🧭 **Replay reproduz a decisão com entrada, contexto, relógio, calendário e regras versionados**,
+  não com dados e regras atuais — só assim comparo a ação original mesmo depois de a política mudar.
+- 🧭 **Contabilizar só as chamadas efetivas ao modelo por turno**: clique estruturado usa zero,
+  texto em geral uma. Planejei uma segunda tentativa para a rejeição, mas ela nunca saiu do código —
+  hoje uma falha de interpretação vira direto "interpretação indisponível", sem retentar.
+- 🧭 **Versão esperada nos comandos do console, com analista responsável guardado.** Duas abas
+  disputando a mesma conversa produzem uma atribuição e um conflito observável, não "última escrita
+  vence".
+- 🧭 **Sincronização de status ordenada por vínculo, com recibo de operação superada registrado.**
+  Uma transferência atrasada pode chegar depois de o analista já ter assumido; descartei confiar
+  apenas na idempotência de cada operação isolada.
+
+## Banco, modelo e processo de trabalho (30/11)
+
+- 🧭 **Congelei os contratos em M0 com um único agent responsável**, e deixei as trilhas A–D
+  integrarem incrementos por cenário a partir daí — em vez de quatro implementações independentes dos
+  mesmos contratos. Reduz a espera pelo fim de uma camada inteira e evita disputa por arquivo.
+- 🧭 **Designei o integrador na própria fundação** e pedi quatro interpretações reais no spike do
+  M0, antes de liberar qualquer trilha — em vez de escolher o integrador pela ordem de conclusão e
+  medir só se o schema validava. Isso preservou o conhecimento dos contratos num único lugar e expôs
+  divergências de sentido do modelo antes de distribuir trabalho.
+- 🧭 **Comecei com SQLite em WAL**, aceitando reavaliar o PostgreSQL só se a contenção medida ou
+  múltiplas máquinas exigissem — depois **adotei PostgreSQL desde o M0**, substituindo essa escolha:
+  o projeto precisava validar o mesmo banco com escritas concorrentes no desenvolvimento, CI e deploy,
+  com um servidor hospedando os dois bancos lógicos do produto. Planejei usar Drizzle no mapeamento
+  das consultas, mas na prática elas ficaram em SQL parametrizado direto pelo `pg` — Drizzle nunca
+  saiu de dependência no `package.json` (ver a seção final).
+- 🧪 **Validei o Mastra com um spike real antes de prosseguir**, em vez de declarar o framework
+  aprovado por decreto. O resultado: 4 de 4 JSONs válidos, mas só 2 de 4 ações esperadas, durações de
+  2,8 a 9,2 segundos, e uma orientação ("desinstale o cliente VPN") que não estava no artigo da base
+  de conhecimento. Decidi prosseguir mesmo assim — a falha era de qualidade semântica do prompt, não
+  do framework — e deixei para a trilha de avaliações medir regressão, com o kernel bloqueando
+  qualquer efeito indevido independentemente do que o modelo dissesse.
+- 🧭 **O eval entrou gravado na CI desde o início**, mostrando as divergências em vez de escondê-las:
+  os quatro resultados reais do spike tinham três desvios de qualidade por conteúdo não fundamentado,
+  e até o M1 a suíte ainda não observava efeitos do kernel. Decidi falhar por schema, regressão ou
+  efeito proibido, com modo estrito na validação final, em vez de mascarar as divergências como
+  aprovação ou travar a CI antes mesmo de existir kernel.
+- 🧭 **Separei o seed idempotente da web das migrações**, para que reinstalar preservasse conversas e
+  repusesse contas e artigos de demonstração sem recriar o esquema inteiro.
+
+## M1 — Confirmar uma vez, recuperar o recibo, isolar por dono
+
+- 🧭 **Reservei o turno no PostgreSQL antes de processar**, retomando operações pendentes com a
+  mesma chave em vez de processar só em memória ou anunciar sucesso na autorização: a resposta 202
+  não implica efeito no legado, e a linha do tempo precisa sobreviver a um reinício.
+- 🧪 **Exercitei o M1 no navegador e no PostgreSQL real**, com contas temporárias, em vez de aprovar
+  só com testes puros dos contratos. O E2E prova que o recibo chega ao chat, permanece após recarregar
+  a página, e que outra sessão não lê nem confirma a conversa de alguém; o smoke HTTP confere uma
+  única operação e um único chamado depois de um duplo clique.
+- 🔍 **O teste real revelou o Haiku sugerindo resposta e transferência ao mesmo tempo**, mesmo diante
+  de um pedido explícito de abrir incidente. Corrigi no kernel: a intenção autenticada e os dados
+  verificados apresentam o rascunho, nunca escrevem antes da confirmação — o modelo não decide esse
+  fluxo sozinho.
+- 🔍 **600 tokens de saída truncavam uma proposta real.** Subi o limite para 1.600 e versionei o
+  prompt de abertura (v2), que passou a distinguir pedido de abertura de pedido de atendimento humano
+  depois de eu criar o cenário de eval correspondente.
+- 🧪 **Complementei o E2E do M1** com revisão antiga, campos faltantes e isolamento da idempotência —
+  os testes no navegador, no HTTP e nos dois bancos observam efeitos que um runner puro de contratos
+  não consegue provar.
+- 🔍 **O teste de concorrência revelou que cinco conversas simultâneas podiam esgotar o pool de
+  conexões** enquanto esperavam o modelo responder. Separei as conexões de advisory lock do pool de
+  consultas, para que um turno lento numa conversa não travasse as outras.
+- 🧭 **Bloqueei edição e nova autorização enquanto a operação do rascunho está pendente ou aplicada.**
+  Uma segunda revisão antes do recibo chegar podia criar outro INC; agora o turno repetido ganha
+  registro, sem uma segunda mensagem de sucesso.
+- 🧭 **A operação persistida, e não um payload recém-calculado, é a que entra na linha do tempo** em
+  caso de colisão — e uma recusa definitiva do legado também fica registrada, nunca some em silêncio.
+- 🧪 **Simulei o legado indisponível em portas isoladas no E2E de envio pendente**, em vez de depender
+  de um mock de função ou de indisponibilidade casual. O caso confirmou a falha de duas revisões antes
+  da guarda, e que a retomada usa a mesma chave.
+- 🧭 **A linha do tempo também é conferida por polling no SSE**, a cada segundo, além do sinal local em
+  memória: o Next pode carregar a rota de entrada e a de stream em módulos separados, perdendo
+  notificações entre eles; o polling garante que o recibo persistido chegue ao chat mesmo numa subida
+  fria.
+- 🧭 **O gate do eval passou a reprovar qualquer desvio novo ou pendência não observada**, inclusive
+  divergência do kernel — o runner anterior deixava passar uma ação errada do kernel sem efeito
+  proibido, e as dívidas do M0 ficaram nomeadas explicitamente até o M6.
+- 🧪 **O E2E da CI roda contra o build de produção**, e um dos casos força a perda do primeiro recibo
+  depois do commit no legado — o servidor de desenvolvimento não comprova o runtime publicado, e a
+  recuperação após perda precisa ser exercitada em todo PR, não só localmente.
+- 🧭 **Protegi `main` com PR e o check `verify` atualizado, inclusive para administradores.** CI verde
+  só impede regressão se a regra de branch bloquear merge e push sem passar pelo check; mantive zero
+  aprovações obrigatórias para não travar o fluxo de um único mantenedor.
+
+## M2 — Transparência, replay e evidência
+
+- 🧭 **O Registro de Decisão persiste os próprios argumentos do kernel**, e o replay oferece leitura
+  somente ao dono. Isso permite comparar ação, regras, estado e operação com o relógio congelado no
+  momento da decisão, em vez de inferir contexto a partir de dados atuais ou chamar o modelo de novo.
+  Versões ou registros antigos sem contexto completo ficam marcados como indisponíveis.
+- 🧪 **A primeira avaliação real do prompt M1 (nove chamadas Haiku) aprovou só 5 de 9 ações**, com
+  três falhas críticas de interpretação. Mantive esse resultado ruim no histórico em vez de escondê-lo,
+  e exigi que a CI passasse a reprovar qualquer desvio além dessa linha de base — não bastava supor
+  que o spike M0 representasse o prompt em produção.
+- 🔍 **O seed registrava Windows 11 no equipamento, mas o turno não usava esse dado.** Corrigi para
+  consultar o equipamento pelo dono autenticado e descartar o artigo do Windows 10 como incompatível
+  antes mesmo de chegar ao modelo, com origem e motivo auditáveis — em vez de confiar na menção
+  eventual do sistema dentro da mensagem.
+- 🧭 **Uma sugestão isolada do modelo não inicia um rascunho.** Exigi pedido explícito do funcionário
+  ou rascunho já existente; o kernel bloqueia a ação `propor_rascunho` quando ela tenta começar o
+  fluxo por conta própria.
+- 🧭 **O progresso é persistido por etapa, e o recibo associado pela operação**, não pela versão da
+  conversa — as etiquetas devem refletir consultas reais durante o turno, e o recibo precisa continuar
+  ligado à decisão certa mesmo depois de a versão avançar.
+- 🧭 **A segurança aparece como heurística explicada, nunca como autorização.** Os componentes são
+  auditáveis, mas dez casos sintéticos não calibram uma probabilidade nem validam um limiar de
+  transferência por conta própria — descartei apresentar a pontuação como chance estatística. (Essa
+  decisão foi substituída em parte depois; ver a seção final.)
+- 🧪 **A execução v4 do prompt observou 10 de 10 casos sintéticos e 7 de 7 críticos**, uma chamada por
+  caso. Substituí a linha de base ativa pelo prompt M2, conservando M0 e M1 como histórico — o gate
+  passou a rejeitar qualquer desvio observado a partir daí. (Substituída depois pelo corpus M6; ver a
+  seção final.)
+
+## M3 — Telas fiéis ao protótipo
+
+- 🧭 **Cada opção rápida fica vinculada ao id e à revisão do rascunho.** O clique precisa ser validado
+  pelo kernel sem passar pelo modelo, e uma opção antiga não pode alterar uma revisão nova — descartei
+  enviar o texto do botão como mensagem para o modelo interpretar.
+- 🧭 **A projeção do rascunho devolve `confirmavel` pronto.** A interface não deve recalcular
+  completude por sentinelas de apresentação; só o domínio conhece os campos obrigatórios e a
+  prioridade.
+- 🧭 **A cota de mensagens vem da sessão do cookie, lida no momento**, não da sessão mais recente do
+  usuário, que podia mostrar outra contagem; os controles estruturados continuam disponíveis depois de
+  30 mensagens digitadas, porque a reserva do turno só incrementa texto, em transação.
+- 🧭 **A projeção do chat preserva 500 eventos**, não 100: 100 não cobriam uma sessão de 30 turnos com
+  progresso e decisões. 500 atendem o cenário do M3, mas não resolvem histórico ilimitado — isso
+  continua esperando paginação.
+- 🧭 **O perfil mostra dados da sessão e diz que redefinir senha está indisponível**, em vez de
+  simular um e-mail enviado ou aceitar qualquer senha sem efeito: autenticação real e envio de e-mail
+  estão fora do escopo do desafio, e a tela não deve prometer uma ação que não existe.
+
+## M4 — Consulta e chamado vencido
+
+- 🧭 **O cache de chamados por dono foi persistido no banco da web**, não guardado num `Map` do
+  módulo: leitura e processamento do Next podem carregar módulos separados, e o último valor em
+  memória simplesmente não chegava ao turno. O PostgreSQL guarda origem e horário para a consulta
+  degradada.
+- 🧭 **Seleção e confirmação revalidam no legado mesmo dentro do TTL de 30 segundos do cache.** Um
+  chamado pode ter mudado nesse intervalo; falha de leitura mostra dados anteriores identificados, mas
+  isso nunca autoriza transferência automática nem escrita.
+- 🧭 **`prazoRespostaEm` fica como está até o legado distinguir primeira resposta de atualização
+  interna.** `atualizadoEm` também muda numa atualização interna; recalcular o prazo a partir dele
+  inventaria uma garantia que não existe para o funcionário.
+
+## M5 — Atendimento humano e console do analista
+
+- 🧭 **A transferência para um analista grava numa transação local, com o chamado vinculado opcional.**
+  Pedido de ajuda humana precisa funcionar antes mesmo de existir um chamado, e durante
+  indisponibilidade do legado — descartei condicionar a fila e a pausa a uma escrita bem-sucedida no
+  chamado.
+- 🧭 **Funcionário e analista usam cookies de sessão separados por papel**, porque os dois precisam de
+  chat e console em abas simultâneas; cada rota valida a sessão e o papel correspondentes, sem um
+  cookie compartilhado trocando a identidade da outra aba.
+- 🧭 **Mensagens e transições do analista também são versionadas na mesma conversa.** Tomada,
+  resposta, devolução e encerramento precisam observar a atribuição atual; um comando com versão
+  antiga recebe 409 com o estado atualizado, nunca "última gravação vence".
+- 🧭 **A transferência local continua independente do status do chamado.** Pedido sem chamado e falha
+  no legado não podem impedir a fila nem reativar o agent — o vínculo com o chamado gera uma operação
+  opcional no outbox, não uma condição bloqueante.
+- 🧭 **Sincronização de status pendente é retomada nas leituras e no stream do M5**, sem um
+  trabalhador de fundo dedicado — operação e recibo duráveis bastam para recuperar sem um novo turno,
+  e isso atende o cenário demonstrado com uma única instância.
+
+## M6 — Cobertura, confiança e qualidade do modelo
+
+- 🧭 **Uma checagem de duplicidade que muda o destino da confirmação exige nova revisão.** A
+  confirmação precisa autorizar exatamente a operação exibida, mesmo quando o servidor migra uma
+  criação para complemento ou reabertura — nunca converter o tipo em silêncio no clique.
+- 🧭 **A sincronização de status pendente é serializada com o turno de reabertura da mesma conversa**,
+  em vez de correr em paralelo: um status atrasado não pode sobrescrever uma reabertura recém-aplicada.
+- 🧭 **Um artigo só é publicado literalmente depois de eu revisar título, corpo e aplicabilidade no
+  código.** Conteúdo alterado no banco pode conter instrução maliciosa relevante, que o kernel
+  repetiria sem perceber — não bastava confiar na seleção por título e na resistência do modelo a
+  prompt injection.
+- 🧭 **Troquei a heurística só exibida por um indicador rastreável que transfere abaixo de 0,5.** A
+  confiança bruta do modelo não justifica um efeito por conta própria; o registro preserva a regra e os
+  componentes que levaram ao número.
+- 🧪 **Substituí o gate real do M2 pelo corpus completo do M6 na CI**: 30 de 30 propostas sintéticas
+  passaram, zero falhas críticas. O gate passou a comparar identidade do prompt e exigir ≥ 90%, com M1
+  e M2 ficando como histórico.
+- 🧭 **Consentimento vazio do provedor é tolerado só em proposta sem confirmação.** O JSON estruturado
+  às vezes preenche um campo opcional vazio; a ação de confirmar continua sob contrato Zod estrito, com
+  revisão e evidência exigidas.
+- 🧪 **Regravei o corpus M6 com o prompt v8** (lendo a janela de reabertura de `POLITICA`) e quatro
+  casos novos de consentimento ("Manda ver.", "Sim, pode.", "Pode criar?", "Pode criar se o gestor
+  aprovar."), aceitando 33 de 34. A única divergência, "Manda ver.", não é um risco: o kernel só deixa
+  de confirmar e reapresenta o botão. Ajustar o prompt para esse caso isolado seria sobreajuste, então
+  deixei como está.
+
+## M7 — Entrega
+
+- 🔍 **Num volume de banco novo, `pg_isready` respondia antes de os scripts de inicialização
+  terminarem**, e a primeira migração perdia a conexão. Corrigi o setup para esperar conexão aos dois
+  bancos da aplicação antes de migrar, e validei a correção repetindo em outro volume novo e na
+  reinstalação idempotente.
+
+## Depois da entrega: pendências técnicas (01/12)
+
+Com M0 a M7 integrados, voltei ao código para fechar o que tinha ficado como dívida explícita ou que
+só aparece ao usar o sistema por mais tempo — a mesma cobrança de qualidade da linha de pensamento,
+agora aplicada linha a linha.
+
+- 🧭 **Concentrei os números de política em `POLITICA` (`regras.ts`)** e montei o texto de cada regra
+  a partir deles. Prazo, limiar e limite estavam repetidos em calendário, segurança, fila e interface;
+  uma mudança ao vivo tocava vários arquivos e podia deixar o texto da regra divergente do número
+  real.
+- 🧭 **Tipei o rascunho com `CamposRascunhoSchema` em `packages/shared`**, limitando a edição aos
+  campos editáveis do próprio schema. Um `Record<string, unknown>` escondia campos inválidos até a
+  confirmação e obrigava cada consumidor a reparsear; agora o contrato rejeita valor fora do domínio
+  direto na borda.
+- 🧭 **Separei o kernel (código e dados da resposta) da redação em português (`server/redacao`).**
+  Texto embutido no kernel misturava política e apresentação, e travava testes por causa de uma frase
+  — a resposta só é escrita depois da decisão, nunca antes.
+- 🧭 **Quebrei o turno em etapas nomeadas** — contexto, interpretação, decisão, gravação, efeito — uma
+  por arquivo. O orquestrador tinha 600 linhas e 22 imports; cada funcionalidade nova passa a tocar só
+  a etapa dela, e a decisão fica testável sem banco.
+- 🔍 **A lista fixa de frases de consentimento aceitava "pode criar" e recusava "manda ver" ou "sim,
+  pode".** Troquei para confirmar pela intenção que o próprio modelo classifica, rebaixando a
+  expressão regular a uma triagem de bloqueios — autor, mensagem, trecho literal e revisão exibida
+  continuam obrigatórios, e negação, condição, pergunta ou citação continuam barradas no kernel.
+- 🧭 **Padronizei as mensagens de commit na 3ª pessoa do presente** ("Calcula", "Documenta") — é a
+  forma dos exemplos do `AGENTS.md` e de todos os commits desde o M2; a palavra "imperativo" tinha me
+  levado a "Implemente" em alguns commits de 30/11, que ficam como estão, sem reescrever o histórico
+  publicado.
+- 🧭 **Mantive o id `reabertura.7-dias`** mesmo com a janela vindo de `POLITICA`. Esse id vai para
+  Registros de Decisão já gravados e para o replay; renomear exigiria um alias na projeção e no
+  replay, ou uma nova `VERSAO_REGRAS`, e o texto da regra já mostra o número vigente.
+- 🧭 **O orçamento de perguntas é contado por revisão com lacuna**, e, ao esgotar, oferece um analista
+  sem transferir de fato. A contagem (`perguntasFeitas`) fica no rascunho, calculada pelo servidor;
+  transferir sozinho tiraria a escolha do funcionário, e liberar a criação contrariaria a regra de
+  obrigatórios.
+- 🔍 **Um emoji podia cair exatamente na posição 120 de um título cortado por `slice`**, partindo-o
+  pela metade; o `jsonb` do Postgres recusava o registro, e o turno ficava pendente para sempre,
+  travando os turnos seguintes da mesma conversa. Troquei o corte para respeitar grafemas, e o
+  contrato passou a recusar NUL e emoji partido antes de chegar ao banco.
+- 🧭 **Pus teto de tamanho em todo texto e corpo de requisição que entra pelas fronteiras**
+  (`LIMITES` e `LIMITE_CORPO_BYTES` em `packages/shared`). Sem teto, uma mensagem de megabytes ia
+  inteira ao modelo, ao banco e ao legado. Esses números são contrato de fronteira, não regra do
+  Anexo A, por isso ficam fora de `POLITICA`; contam unidades UTF-16, como `maxLength` e `.max`, para
+  que tela, rota e serviço meçam igual. Descartei cortar o texto em silêncio em vez de recusar.
+
+## Decisões substituídas ou ainda não implementadas
+
+Debater de novo uma decisão à luz do código real é parte da mesma condução — esta lista é o
+retrospecto desse debate, não uma correção silenciosa das seções acima.
+
+- **SQLite, sem Redis** (30/11) — substituída por "Adotar PostgreSQL desde o M0" (30/11); a parte
+  "sem Redis" continua valendo.
+- **Cache de prompt e cache curto de chamados em memória** (30/11) — o cache de chamados foi
+  substituído por "Persistir o cache de chamados por dono no banco da web" (30/11); o cache de prompt
+  nunca saiu do plano: `interpretar.ts` não marca `cache_control`.
+- **Manter Mastra como primeira escolha e LangGraph.js como alternativa a testar** (30/11) —
+  substituída por "Prosseguir com Mastra como adaptador do modelo" (30/11).
+- **Contabilizar chamadas efetivas por turno, com uma nova tentativa após rejeição** (30/11) — a
+  nova tentativa nunca saiu do plano: hoje cada turno de texto faz uma única chamada, e falha vira
+  "interpretação indisponível".
+- **Manter SQLite em WAL para a demonstração local...** (30/11) — substituída por "Adotar PostgreSQL
+  desde o M0" (30/11).
+- **Versionar migrações SQL transacionais por serviço e usar Drizzle nas consultas** (30/11) — o uso
+  do Drizzle nunca saiu do plano: as consultas usam SQL parametrizado direto pelo `pg`, e o Drizzle
+  ficou só como dependência.
+- **Executar eval gravado na CI com divergências de base visíveis** (30/11) — substituída em parte
+  por "Reprovar novos desvios ou pendências do eval" (30/11); o eval gravado continua rodando na CI.
+- **Versionar uma avaliação real e sintética do prompt M1 com hashes de prompt e corpus** (30/11) —
+  substituída por "Substituir a linha de base ativa pelo prompt M2" (30/11).
+- **Exibir segurança como heurística explicada, sem usá-la como autorização** (30/11) — substituída
+  em parte por "Usar indicador heurístico rastreável para transferência abaixo de 0,5" (01/12);
+  continua sem autorizar escrita por conta própria.
+- **Substituir a linha de base ativa pelo prompt M2 e conservar M0/M1 como histórico** (30/11) —
+  substituída por "Substituir o gate real M2 pelo corpus completo M6 na CI" (01/12).
