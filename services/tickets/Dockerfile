@@ -22,4 +22,4 @@ USER nexo
 WORKDIR /repo/services/tickets
 EXPOSE 4000
 ENV PORT=4000
-CMD ["pnpm", "start"]
+CMD ["node", "--import", "tsx", "src/index.ts"]
