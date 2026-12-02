@@ -1377,6 +1377,11 @@ textarea:focus-visible {
   .composer {
     min-height: 45px;
   }
+  .draft-actions button,
+  .draft-result-error button,
+  .composer .primary-button {
+    min-height: 44px;
+  }
 }
 
 .login-frame {
@@ -2028,6 +2033,9 @@ textarea:focus-visible {
   font-size: 11px;
   font-weight: 700;
 }
+.console-rail-logout {
+  display: none;
+}
 .console-list-pane {
   display: flex;
   flex-direction: column;
@@ -2571,6 +2579,26 @@ textarea:focus-visible {
   }
   .console-list-footer {
     display: none;
+  }
+  .console-rail-logout {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    margin-top: 0;
+    padding: 3px;
+    border: 1px solid #66778a;
+    border-radius: 7px;
+    background: #304357;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .console-rail-logout:hover,
+  .console-rail-logout:focus-visible {
+    border-color: #a8c5e3;
+    background: #405a74;
   }
   .console-thread {
     grid-column: 2;
