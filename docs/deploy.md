@@ -75,8 +75,8 @@ docker-compose.prod.yml build` você mesmo assim que puder, ou me avise para eu 
    ```
    docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
      node scripts/db-seed-web.mjs
-   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
-     node --import tsx services/tickets/src/run-seed.ts
+   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm \
+     --workdir /repo/services/tickets migrate node --import tsx src/run-seed.ts
    ```
    São dados fictícios (Bruno, Ana, Carla, Diego, Rafael) para a demonstração, não para uso real.
    Pule este passo se for usar a ferramenta com funcionários de verdade.
