@@ -83,9 +83,13 @@ pensamento explica em detalhe o "como".
 - 🧭 **Comecei com SQLite em WAL**, aceitando reavaliar o PostgreSQL só se a contenção medida ou
   múltiplas máquinas exigissem — depois **adotei PostgreSQL desde o M0**, substituindo essa escolha:
   o projeto precisava validar o mesmo banco com escritas concorrentes no desenvolvimento, CI e deploy,
-  com um servidor hospedando os dois bancos lógicos do produto. Planejei usar Drizzle no mapeamento
-  das consultas, mas na prática elas ficaram em SQL parametrizado direto pelo `pg` — Drizzle nunca
-  saiu de dependência no `package.json` (ver a seção final).
+  com um servidor hospedando os dois bancos lógicos do produto. A intenção inicial de usar Drizzle
+  nas consultas não foi implementada; a escolha vigente é SQL parametrizado direto pelo `pg`, com
+  migrações SQL versionadas por serviço. Esta escolha reduz abstrações e preserva controle explícito
+  sobre consultas, locks e transações. O custo aceito é manter SQL e mapeamentos tipados manualmente.
+  Drizzle permaneceu como dependência sem uso em `apps/web` e `services/tickets` até 02/12, quando foi
+  removida dos `package.json`; sua adoção será reconsiderada se boilerplate ou divergências entre
+  esquema e consultas virarem custo recorrente (ver abaixo).
 - 🧪 **Validei o Mastra com um spike real antes de prosseguir**, em vez de declarar o framework
   aprovado por decreto. O resultado: 4 de 4 JSONs válidos, mas só 2 de 4 ações esperadas, durações de
   2,8 a 9,2 segundos, e uma orientação ("desinstale o cliente VPN") que não estava no artigo da base
@@ -336,8 +340,11 @@ retrospecto desse debate, não uma correção silenciosa das seções acima.
 - **Manter SQLite em WAL para a demonstração local...** (30/11) — substituída por "Adotar PostgreSQL
   desde o M0" (30/11).
 - **Versionar migrações SQL transacionais por serviço e usar Drizzle nas consultas** (30/11) — o uso
-  do Drizzle nunca saiu do plano: as consultas usam SQL parametrizado direto pelo `pg`, e o Drizzle
-  ficou só como dependência.
+  do Drizzle nunca saiu do plano. Foi substituída pela decisão vigente: manter SQL parametrizado
+  direto pelo `pg` nas consultas e migrações SQL por serviço. A dependência Drizzle sem uso foi
+  removida dos `package.json` em 02/12. Reavaliar Drizzle se repetição de consultas, erros de
+  mapeamento ou custo de refatorar esquema se tornarem recorrentes; uma futura adoção deve ser
+  incremental por repositório e manter invariantes de transação, concorrência e idempotência.
 - **Executar eval gravado na CI com divergências de base visíveis** (30/11) — substituída em parte
   por "Reprovar novos desvios ou pendências do eval" (30/11); o eval gravado continua rodando na CI.
 - **Versionar uma avaliação real e sintética do prompt M1 com hashes de prompt e corpus** (30/11) —

@@ -13,7 +13,6 @@
   "dependencies": {
     "@hono/node-server": "^1.19.6",
     "@nexo/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4",
     "hono": "^4.10.6",
     "pg": "^8.16.3"
   },
