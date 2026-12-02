@@ -4,15 +4,16 @@
 
 Projeto de um assistente de service desk de TI. Pelo chat, o funcionário poderá tirar dúvidas, consultar seus chamados, conferir um rascunho antes de enviá-lo e pedir ajuda humana. O analista terá acesso ao histórico da conversa e ao motivo do encaminhamento.
 
-**Estado atual — M0 a M7 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. O M5 acrescentou console do analista e comandos versionados. O [M6](docs/sprints/m6-cobertura.md) concluiu dúvida por artigo, complemento, reabertura, escopo e segurança; a [avaliação real atual](docs/evals/README.md) passou em 30/30 casos sintéticos, com zero falhas críticas em uma execução por caso. O [M7](docs/sprints/m7-entrega.md) validou instalação e fluxos em uma worktree limpa com PostgreSQL novo.
+**Estado atual — M0 a M7 implementados.** Domínio, serviço de chamados, chat, kernel, turnos duráveis e evals estão integrados. M2 acrescentou o Raio-X da decisão; M3 alinhou login, chat e perfil ao protótipo. M4 permite a Ana escolher um chamado vencido, ver o prazo original e a nova previsão desde a transferência, e entrar na fila N2 com o assistente pausado. O M5 acrescentou console do analista e comandos versionados. O [M6](docs/sprints/m6-cobertura.md) concluiu dúvida por artigo, complemento, reabertura, escopo e segurança; a [avaliação real atual](docs/evals/README.md) passou em 33/34 casos sintéticos, com zero falhas críticas em uma execução por caso. O [M7](docs/sprints/m7-entrega.md) validou instalação e fluxos em uma worktree limpa com PostgreSQL novo.
 
-| Para quem quer… | Onde começar |
-|---|---|
-| Entender como uma mensagem vira uma decisão | [Arquitetura e fluxo do turno](docs/arquitetura.md) |
-| Implementar ou revisar um marco | [Plano técnico M0–M7](docs/plano-tecnico.md) |
-| Distribuir o trabalho entre agentes | [Plano multiagentes](docs/plano-multiagentes.md) e [instruções do repositório](AGENTS.md) |
-| Entender por que uma escolha foi feita | [Registro de decisões](docs/decisoes.md) |
-| Conferir o fluxo esperado | [Login, chat, console e perfil](docs/prototipo/) |
+| Para quem quer…                               | Onde começar                                                                              |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Entender como uma mensagem vira uma decisão   | [Arquitetura e fluxo do turno](docs/arquitetura.md)                                       |
+| Implementar ou revisar um marco               | [Plano técnico M0–M7](docs/plano-tecnico.md)                                              |
+| Distribuir o trabalho entre agentes           | [Plano multiagentes](docs/plano-multiagentes.md) e [instruções do repositório](AGENTS.md) |
+| Entender por que uma escolha foi feita        | [Registro de decisões](docs/decisoes.md)                                                  |
+| Entender a divisão segura dos módulos grandes | [Plano de refatoração modular](docs/plano-refatoracao-modulos.md)                         |
+| Conferir o fluxo esperado                     | [Login, chat, console e perfil](docs/prototipo/)                                          |
 
 ## Como rodar
 
@@ -31,13 +32,19 @@ pnpm dev
 
 A web abre em `localhost:3000` e o serviço de chamados em `localhost:4000/pronto`. O PostgreSQL local usa um volume Docker nomeado. Os bancos `nexo_atendimento` e `nexo_chamados` têm credenciais distintas. `pnpm db:setup` pode ser repetido sem perder dados; as migrações SQL de cada serviço são aplicadas uma vez, em transações. O serviço persiste chamados, atualizações e recibos idempotentes no seu banco.
 
+Configure feriados locais como `FERIADOS_ATENDIMENTO=2026-12-25,2027-01-01` no `.env`, em datas `YYYY-MM-DD` separadas por vírgula. A lista entra no cálculo de prazos e previsões e é gravada em cada Registro de Decisão para que o replay use o mesmo calendário. Sem configuração, não se exclui nenhum feriado.
+
 Em uma segunda cópia local enquanto a primeira usa 5432, configure outra `POSTGRES_PORT` no `.env` (por exemplo, `55433`) e a mesma porta nas duas `DATABASE_URL`. Se as pastas tiverem o mesmo nome, defina também um `COMPOSE_PROJECT_NAME` diferente para manter volumes separados. Em volume novo, `db:setup` espera os dois bancos da aplicação antes de migrar; o primeiro `pg_isready` sozinho não garante que a inicialização terminou.
 
 O seed da web cria Bruno, Ana, Carla e Diego como funcionários, Rafael como analista, oito artigos e o equipamento Windows 11 de Bruno. O seed do serviço cria seus chamados de demonstração, inclusive três de Ana e um vencido. Podem ser repetidos sem redefinir conversas existentes. Se `INC-20311` já pertencer a outro dono num banco usado, o seed reserva `INC-30311` para Ana; escolha o chamado pela lista, sem fixar o número. Use os e-mails `nome@nexo.local` com qualquer senha não vazia no login de demonstração.
 
 As rotas `/api/sessao`, `/api/conversa`, `/api/entradas` e `/api/stream` estão conectadas ao chat. Cada entrada recebe um `turnoId`; a linha do tempo e as operações pendentes ficam no PostgreSQL. O chat mostra “verificando o envio” até o recibo do serviço confirmar o número. `/api/decisoes/{turnoId}` lê o registro completo e `/api/decisoes/{turnoId}/replay` compara a decisão registrada ao kernel atual. Ambas são somente de leitura e restritas ao dono autenticado. O navegador nunca envia o id do dono do chamado. O M5 usa cookies separados para funcionário e analista, permitindo chat e console em abas simultâneas. O login continua sendo de demonstração, sem autenticação real.
 
+A interpretação do modelo tem prazo máximo de 20 segundos e aborta a chamada se exceder esse limite; a falha vira resposta de indisponibilidade e libera o lock do turno. Erros de processamento e de recibo deixam um registro técnico sem texto da conversa. A varredura global de status tenta até quatro conversas por chamada, sem bloquear a listagem do console, com reivindicação atômica e intervalo de 30 segundos entre tentativas globais da mesma pendência. Sem worker contínuo, pendências retomam quando houver nova leitura/entrada do funcionário ou nova listagem do console.
+
 Com os servidores em execução, `pnpm smoke:m1` confirma pelo HTTP que dois cliques da mesma revisão geram uma operação e um INC. `pnpm e2e` executa os fluxos no Chrome, incluindo recibo após recarregar, isolamento entre funcionários, transparência, o chamado vencido de Ana e a disputa de atendimento no console. `pnpm exec playwright test --config apps/web/server/evals/playwright-m1.config.ts` cobre limites de M1; `pnpm exec playwright test --config apps/web/server/evals/playwright-pendente.config.ts` cobre envio pendente; `pnpm exec playwright test --config apps/web/server/evals/playwright-m4.config.ts` desliga a leitura do legado e verifica o cache identificado sem transferência automática. As suítes criam contas temporárias e as removem ao terminar. `TICKETS_DROP_FIRST_RESPONSE=true` e `TICKETS_FAIL_READS=true` simulam falhas distintas no processo do legado.
+
+`pnpm exec playwright test --config=playwright.mobile.config.ts` inicia Next com Turbopack e roda o smoke mobile em Chromium e WebKit, com toque simulado e sem banco ou serviço de chamados. Verifica a saída do analista, o chat de prévia, overflow e alvos de toque em 390 e 360 px. A ampliação para jornadas completas e aparelho real está descrita no [plano técnico](docs/plano-tecnico.md#estratégia-mobile-de-ponta-a-ponta).
 
 O [M3](docs/sprints/m3-fidelidade.md) acrescenta escolha rápida de afetados, edição que invalida confirmação anterior, contador de 30 mensagens e perfil. O [M4](docs/sprints/m4-consulta.md) acrescenta o seletor, a transferência N2 persistida e a leitura anterior com data. O cache de chamados fica no banco da web, identificado pelo dono, com TTL de 30 segundos (`TICKETS_CACHE_TTL_MS`). A seleção e a confirmação exigem consulta vigente; se o legado falhar, a tela pode mostrar dados antigos sem autorizar escrita ou encaminhamento automático.
 
@@ -81,13 +88,13 @@ O cartão e o Raio-X mostram a proposta, a ação do kernel, regras, descartes, 
 
 ## Roteiro de demonstração previsto
 
-| Marco | Conta ou situação | Resultado que será verificado |
-|---|---|---|
-| M1 | Bruno relata VPN 809 no Windows 11 e confirma duas vezes | Um único INC, inclusive após reinício com recibo perdido |
-| M2–M3 | Bruno abre o detalhe da decisão e edita o rascunho antes de confirmar | Artigo descartado e prazo explicados; confirmação anterior à edição perde validade |
-| M4 | Ana consulta o próprio chamado vencido | Seletor, atraso explicado, encaminhamento a N2 e agent pausado |
-| M5 | Rafael assume pelo console; outro funcionário pede ajuda sem ter chamado | Conversas chegam à fila com resumo; o agent só retoma após devolução |
-| M6 | Carla relata que o problema do SAP voltou quatro dias após a resolução | Rascunho de reabertura, confirmação antes da escrita e recibo do mesmo INC |
+| Marco | Conta ou situação                                                        | Resultado que será verificado                                                      |
+| ----- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| M1    | Bruno relata VPN 809 no Windows 11 e confirma duas vezes                 | Um único INC, inclusive após reinício com recibo perdido                           |
+| M2–M3 | Bruno abre o detalhe da decisão e edita o rascunho antes de confirmar    | Artigo descartado e prazo explicados; confirmação anterior à edição perde validade |
+| M4    | Ana consulta o próprio chamado vencido                                   | Seletor, atraso explicado, encaminhamento a N2 e agent pausado                     |
+| M5    | Rafael assume pelo console; outro funcionário pede ajuda sem ter chamado | Conversas chegam à fila com resumo; o agent só retoma após devolução               |
+| M6    | Carla relata que o problema do SAP voltou quatro dias após a resolução   | Rascunho de reabertura, confirmação antes da escrita e recibo do mesmo INC         |
 
 ## Qualidade, custo e escolhas técnicas
 
@@ -97,12 +104,12 @@ Cada regra terá um teste determinístico e cada comportamento do agent terá um
 
 No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, force push e exclusão da branch estão bloqueados, inclusive para administradores. O check roda testes, evals, build e os E2E contra o PostgreSQL real.
 
-| Escolha planejada | Motivo e custo |
-|---|---|
-| TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores. |
-| Mastra com Claude Haiku | O prompt M6 atingiu 33/34 em casos sintéticos, uma chamada por caso, sem falha crítica. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras para medir estabilidade. |
-| Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
-| Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
+| Escolha planejada                                     | Motivo e custo                                                                                                                                                                                       |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript estrito e schemas Zod em `packages/shared` | UI, turno e legado partilham contratos verificáveis. Mudanças exigem coordenar os consumidores.                                                                                                      |
+| Mastra com Claude Haiku                               | O prompt M6 atingiu 33/34 em casos sintéticos, uma chamada por caso, sem falha crítica. O kernel continua a bloquear efeitos sem autorização; são necessárias mais amostras para medir estabilidade. |
+| Um servidor PostgreSQL com dois bancos                | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco.                                                                        |
+| Oito artigos no contexto                              | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada.                                                                                               |
 
 O deploy era opcional no M7 e não foi executado nele. A estrutura para publicar numa VPS própria, em Docker Compose — Dockerfiles, compose de produção e passo a passo — está em [docs/deploy.md](docs/deploy.md); o próximo passo é limite por sessão e orçamento diário do modelo, hoje ainda ausentes. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
 
