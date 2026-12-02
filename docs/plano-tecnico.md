@@ -216,7 +216,7 @@ A CI roda dois gates gravados. O `pnpm eval` reproduz os casos do runner: nove t
 - Chaves só no `.env` (`.env.example` completo); cookie `httpOnly` com identificador opaco de sessão persistida e expiração de oito horas; papel checado no console. O login de demonstração ainda não valida senha real.
 - 30 mensagens por sessão, contadas no servidor antes do modelo, e teto de tamanho em toda entrada (`LIMITES` em `packages/shared`). **Ainda não implementados:** limite de 10 mensagens por minuto por usuário e teto diário de tokens; hoje um novo login zera a cota da sessão.
 - Logs sem conteúdo de mensagens.
-- Deploy opcional no Fly.io com web e tickets conectados a PostgreSQL persistente. Aplicar as migrações de cada serviço antes de liberar a aplicação e, se houver publicação, configurar backup e verificar uma restauração dos dois bancos em ambiente separado.
+- Deploy em Docker Compose numa VPS própria (não Fly.io, que era a proposta original), com web e tickets como containers e PostgreSQL persistente. Estrutura e passo a passo em [docs/deploy.md](deploy.md); aplicar migrações antes de liberar tráfego, e configurar backup dos dois bancos antes de considerar produção de verdade.
 
 ## 11. Linha de desenvolvimento
 
@@ -257,7 +257,7 @@ Se houver chamado em foco, transferência e tomada criam operação `sincronizar
 
 O [M6](sprints/m6-cobertura.md) acrescentou complemento, reabertura idempotente até sete dias, novo INC após a janela, redirecionamento de assunto fora de TI, oferta de analista por compromisso antes do prazo e política rastreável de baixa confiança. O artigo publicado literalmente exige conteúdo revisado no código. As trilhas A–D entregaram domínio, legado, interface e corpus; o integrador conectou o turno e três E2E novos. O prompt v7 passou em 30/30 propostas reais sintéticas, sem falhas críticas, com uma chamada por caso. Foram medidos 77.924 tokens de entrada, 12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não retorna custo faturado. O gate M6 usa o artefato versionado na CI. Depois, o corpus foi regravado com o prompt v8 e quatro variações de consentimento, com 33/34 aprovadas.
 
-O [M7](sprints/m7-entrega.md) repetiu instalação pelo lockfile em uma worktree limpa com volume PostgreSQL novo. O primeiro ensaio revelou que `pg_isready` podia responder antes de os bancos terminarem a inicialização; o setup agora espera conexões aos dois bancos antes de migrar. Setup repetido, isolamento, seed relativo, lint, tipos, build e gate passaram. A suíte somou 252/252 testes e 13/13 E2E no build de produção, incluindo os fluxos de abertura, consulta, console e reabertura. A revisão visual em desktop e 390 px não mostrou corte horizontal. Deploy não foi realizado por ser opcional; os limites de publicação continuam documentados no README.
+O [M7](sprints/m7-entrega.md) repetiu instalação pelo lockfile em uma worktree limpa com volume PostgreSQL novo. O primeiro ensaio revelou que `pg_isready` podia responder antes de os bancos terminarem a inicialização; o setup agora espera conexões aos dois bancos antes de migrar. Setup repetido, isolamento, seed relativo, lint, tipos, build e gate passaram. A suíte somou 252/252 testes e 13/13 E2E no build de produção, incluindo os fluxos de abertura, consulta, console e reabertura. A revisão visual em desktop e 390 px não mostrou corte horizontal. Deploy não foi realizado neste marco; a estrutura (Dockerfiles, compose de produção e passo a passo) foi preparada depois, em [docs/deploy.md](deploy.md).
 
 ### Regras de trabalho
 

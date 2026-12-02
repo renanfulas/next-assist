@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file=../../.env --import tsx --watch src/index.ts",
+    "start": "node --import tsx src/index.ts",
     "seed": "node --env-file=../../.env --import tsx src/run-seed.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

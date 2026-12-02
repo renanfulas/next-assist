@@ -300,6 +300,14 @@ agora aplicada linha a linha.
   inteira ao modelo, ao banco e ao legado. Esses números são contrato de fronteira, não regra do
   Anexo A, por isso ficam fora de `POLITICA`; contam unidades UTF-16, como `maxLength` e `.max`, para
   que tela, rota e serviço meçam igual. Descartei cortar o texto em silêncio em vez de recusar.
+- 🧭 **Preparei o deploy para uma VPS própria com Docker Compose, não Fly.io** (a proposta original
+  do plano técnico). Dockerfiles para web e tickets, um compose de produção que não publica Postgres
+  nem tickets na internet — só a web, em loopback, atrás do reverse proxy que já serve o resto do
+  site — e o passo a passo em `docs/deploy.md`. Validei o build e a execução da imagem da web de
+  verdade; a do tickets segue o mesmo padrão comprovado, mas não revalidei depois de corrigir um
+  travamento do Docker Desktop local durante o build. Decidi, a seu pedido, deixar o login sem trava
+  de acesso por enquanto, mesmo aceitando qualquer senha — documentado como risco aberto, não como
+  lacuna esquecida.
 
 ## Decisões substituídas ou ainda não implementadas
 

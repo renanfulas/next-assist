@@ -104,7 +104,7 @@ No GitHub, `main` exige PR atualizado com o check `verify` verde. Push direto, f
 | Um servidor PostgreSQL com dois bancos | A web e o legado têm acessos e migrações independentes. A configuração local e o CI passam a precisar de um serviço de banco. |
 | Oito artigos no contexto | Facilita explicar qual artigo se aplica ao equipamento. Uma central maior justificaria busca dedicada. |
 
-O deploy era opcional no M7 e não foi executado. Para publicar depois, a proposta é usar PostgreSQL persistente, credenciais por serviço, backup dos dois bancos, limite por sessão e orçamento diário do modelo. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
+O deploy era opcional no M7 e não foi executado nele. A estrutura para publicar numa VPS própria, em Docker Compose — Dockerfiles, compose de produção e passo a passo — está em [docs/deploy.md](docs/deploy.md); o próximo passo é limite por sessão e orçamento diário do modelo, hoje ainda ausentes. Com mais tempo, as prioridades são calibrar a confiança com decisões de analistas e medir quantos atendimentos terminam no chat.
 
 ## Ordem de desenvolvimento
 

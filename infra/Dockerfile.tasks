@@ -1,0 +1,22 @@
+# Imagem para tarefas avulsas (migração, seed) — não fica no ar, só é invocada
+# via `docker compose run`. Tem o repositório inteiro e as devDependencies
+# (precisa de tsx para rodar os scripts em TypeScript).
+# Builda a partir da raiz do monorepo: docker build -f infra/Dockerfile.tasks .
+
+FROM node:22-slim AS base
+RUN corepack enable
+WORKDIR /repo
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json tsconfig.json ./
+COPY packages/shared/package.json packages/shared/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY services/tickets/package.json services/tickets/package.json
+RUN pnpm install --frozen-lockfile
+
+COPY packages/shared packages/shared
+COPY apps/web/migrations apps/web/migrations
+COPY services/tickets services/tickets
+COPY scripts scripts
+
+ENV NODE_ENV=production
+CMD ["node", "scripts/db-migrate.mjs"]
