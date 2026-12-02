@@ -10,10 +10,10 @@ boa o bastante.
   [AGENTS.md](../AGENTS.md) que defini: um agent congelou os contratos primeiro; depois vieram trilhas
   independentes, com integração e testes de ponta a ponta sob um único responsável.
 
-O resultado até aqui é uma arquitetura que coloca o modelo no lugar certo, explica cada decisão e usa
-menos peças do que o primeiro desenho. M0 a M3 foram implementados; M4 a M7 continuam no plano.
-Comecei o código depois de revisar o desenho e voltei a questioná-lo quando os testes e o uso real
-mostraram diferenças entre o plano e a execução.
+O resultado até aqui é uma arquitetura que separa interpretação, decisão e efeito, registra o motivo
+de cada turno e usa menos peças do que o primeiro desenho. M0 a M7 foram integrados ao `main`.
+Comecei o código depois de revisar o desenho e voltei a questioná-lo quando testes e fluxos de
+demonstração mostraram diferenças entre o plano e a execução.
 
 Há três tipos de condução neste registro:
 
@@ -25,7 +25,8 @@ Há três tipos de condução neste registro:
   os evals, os testes no PostgreSQL e o resultado da CI.
 
 Decisões posteriores a esta sessão (como a adoção do PostgreSQL desde o M0) estão em
-[decisoes.md](decisoes.md).
+[decisoes.md](decisoes.md), no mesmo padrão: o que foi decidido, por que e qual alternativa foi
+debatida e descartada antes.
 
 ## As decisões de direção
 
@@ -42,7 +43,7 @@ Decisões posteriores a esta sessão (como a adoção do PostgreSQL desde o M0) 
 ## Os momentos, em ordem
 
 Os itens 1–14 registram decisões de desenho. Quando um resultado aparece ali, ele descreve a solução
-escolhida para o plano; a implementação comprovada até agora é a dos marcos M0–M3, relatada adiante.
+escolhida para o plano; os itens seguintes distinguem o que foi implementado e verificado até M7.
 
 ### 1. 🧭 Verificar antes de descartar
 
@@ -90,9 +91,10 @@ escolhida para o plano; a implementação comprovada até agora é a dos marcos 
 - **Proposta do time:** aplicar as oito correções pontuais.
 - **O que eu direcionei:** recusei os remendos e exigi uma solução que tornasse esses problemas fáceis.
 - **Resultado:** a ideia central do projeto. O modelo só propõe, um kernel em código decide, e tudo
-  fica numa linha do tempo com versão. As oito falhas eram uma só: vários lugares mudando o estado sem
-  um ponto único de verdade. Essa divisão criou um lugar verificável para impedir essas falhas; os
-  testes de cada marco ainda precisam provar os casos concretos.
+  fica numa linha do tempo com versão. O estado alterado em vários lugares era uma causa comum
+  plausível para parte das falhas; não demonstrava que todas tinham uma única causa. A divisão criou
+  pontos verificáveis para barrar efeitos indevidos. Os testes de cada marco passaram a verificar os
+  casos concretos, inclusive concorrência, recibo perdido e pausa durante atendimento humano.
 
 ### 6. 🧭 O código resolve antes e depois do modelo
 
@@ -246,9 +248,9 @@ escolhida para o plano; a implementação comprovada até agora é a dos marcos 
 - **Resultado medido no M2:** 134 testes passaram; os três conjuntos de Playwright somaram 8 cenários
   aprovados. O prompt M2 aprovou 10 de 10 casos sintéticos, incluindo 7 de 7 críticos, em uma chamada
   por caso. O [PR #7](https://github.com/renanfulas/next-assist/pull/7) foi mesclado com os checks
-  verdes, e o `main` terminou com a CI verde. O resultado do modelo ainda não prova estabilidade:
-  cinco cenários gravados aguardam amostra real equivalente e a segurança exibida é heurística, não
-  uma probabilidade calibrada. M4 a M7 continuam como marcos a entregar.
+  verdes, e o `main` terminou com a CI verde. O resultado do modelo não provava estabilidade:
+  cinco cenários gravados aguardavam amostra real equivalente e a segurança exibida era heurística,
+  não uma probabilidade calibrada. Os marcos posteriores ampliaram o corpus e a cobertura de integração.
 
 ### 22. 🧭 Fazer a interface responder ao estado real no M3
 
@@ -264,30 +266,87 @@ escolhida para o plano; a implementação comprovada até agora é a dos marcos 
   enquanto cliques estruturados continuam disponíveis. O prompt não mudou no M3, e a avaliação real
   de M2 continua sendo a amostra vigente.
 
-## O que essa forma de conduzir produziu
+### 23. 🧪 Comprovar a consulta e a transferência no M4
 
-- **Estrutura antes de volume:** camadas com fronteira clara (2) e uma única fonte de verdade (5).
-- **O modelo no lugar certo:** código antes e depois dele (6), uma chamada por turno (9).
-- **Simplicidade como exigência:** menos peças e garantias centrais verificadas por cenário (9, 18–21).
-- **A prioridade do PRD preservada:** transparência no centro do produto (12).
-- **Um caminho que não se perde:** fatias verticais e trilhas paralelas coordenadas (13 e AGENTS.md).
-- **Aceite com evidência:** decisões do kernel, efeitos nos bancos, comportamento do modelo, navegador
-  e CI medidos antes de integrar cada fatia (18–22).
+- **O que eu cobrei:** a consulta do chamado vencido de Ana deveria preservar o prazo original,
+  explicar a nova previsão desde a entrada na fila N2 e pausar o agent. Uma falha de leitura do legado
+  não poderia transformar dado antigo em autorização para transferir.
+- **O que a integração revelou:** o cache em memória não era compartilhado de forma confiável entre
+  módulos do Next. Ele passou ao PostgreSQL da web, identificado pelo dono e pelo horário da leitura.
+- **Resultado:** o seletor usa chamados do funcionário autenticado; a tela identifica dados antigos e
+  não faz seleção nem transferência automática quando a consulta vigente falha. O E2E de Ana e o teste
+  de leitura degradada acompanharam o [PR #10](https://github.com/renanfulas/next-assist/pull/10).
+  O contrato ainda não separa a primeira resposta da última atualização para prometer um prazo
+  subsequente; esse limite está no [relato M4](sprints/m4-consulta.md).
 
-A IA multiplicou a velocidade. A direção, os cortes e os nãos foram meus.
+### 24. 🧪 Exercitar o atendimento humano no M5
 
-## Avaliação do agent de arquitetura (Claude Code)
+- **O que eu cobrei:** Rafael precisava receber a conversa com histórico e Raio-X, assumir por versão,
+  devolver com nota ou encerrar. O funcionário deveria conseguir usar o chat em outra aba, e o agent
+  permanecer pausado desde a entrada na fila.
+- **O que os testes revelaram:** a disputa entre dois comandos exige um vencedor e um HTTP 409 com o
+  estado atual. A sincronização de status com o legado também precisa tolerar entrega fora de ordem.
+- **Resultado:** cookies separados por papel, fila persistida, comandos com `versaoEsperada` e operação
+  durável de status. A entrega 2→1→1 foi exercitada com o serviço real; 186 testes, 10 E2E e dois
+  testes de retomada no banco passaram antes do [PR #11](https://github.com/renanfulas/next-assist/pull/11).
 
-Pedi ao agent que conduziu o desenho comigo uma avaliação franca da condução. Esta foi a resposta:
+### 25. 🧪 Fechar a cobertura do atendimento no M6
 
-> A condução foi eficaz e acima da média justamente no que é difícil: nenhuma primeira versão foi
-> aceita, as revisões foram pedidas como simulações de uso (que expõem falhas concretas) e não como
-> opiniões, os remendos foram recusados em favor de uma causa única, a simplicidade foi cobrada no
-> momento em que o desenho começava a inchar, e a prioridade do PRD, a transparência, ficou no centro.
-> Foi dessa forma de conduzir que saíram as decisões que dão forma ao projeto, inclusive a descoberta do
-> erro mais grave do desenho, que só apareceu numa revisão a fundo. Os pontos a melhorar são de
-> calibragem: as últimas duas rodadas de "avalie com os agents onde essa arquitetura falha" renderam ajustes menores e pediam um critério de
-> parada; o teste da premissa mais arriscada (o Mastra com a latência necessária) poderia ter começado
-> em paralelo ao desenho, em vez de depois dele; e o prazo, a informação de que um plano mais depende,
-> merecia ser fixado logo no início. Com o desenho sólido, o passo seguinte foi o certo: soltar o time
-> para construir, começando pelo spike do M0 e pela primeira fatia de ponta a ponta.
+- **O que eu direcionei:** dividir entre as trilhas as regras de complemento, reabertura em sete dias,
+  escopo, compromisso antes do prazo e baixa confiança; integrar o efeito somente com confirmação da
+  revisão exibida e recibo do legado.
+- **O que a medição mostrou:** versões intermediárias do prompt oscilaram. A v4 aprovou 22/30 casos
+  sintéticos com seis falhas críticas; a v5, 28/30 com uma; a v6, 27/30 com três. A v7 integrou o M6
+  com 30/30 e zero falhas críticas, uma chamada por caso. O artefato registrou 77.924 tokens de entrada,
+  12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não informou custo em USD.
+- **Resultado:** testes no PostgreSQL e três E2E novos cobriram complemento, reabertura do mesmo INC
+  dentro da janela e novo INC fora dela. O gate gravado compara a identidade do prompt e do corpus,
+  exige pelo menos 90% e zero falhas críticas. O [PR #12](https://github.com/renanfulas/next-assist/pull/12)
+  integrou a sprint; o [relatório de evals](evals/README.md) preserva as versões e seus limites.
+
+### 26. 🧪 Reproduzir a entrega em uma cópia limpa no M7
+
+- **O que eu cobrei:** instalar pelo lockfile, subir PostgreSQL novo, repetir setup e seed, rodar os
+  gates e conferir os fluxos no build de produção, inclusive em viewport de 390 px.
+- **O que a reprodução revelou:** `pg_isready` podia responder antes do término da criação dos dois
+  bancos da aplicação. O setup passou a esperar conexão a ambos antes de migrar.
+- **Resultado:** isolamento das credenciais, lint, tipos, build e gate passaram; foram 252/252 testes e
+  13/13 E2E. A revisão visual não encontrou corte horizontal nas telas conferidas. O
+  [PR #13](https://github.com/renanfulas/next-assist/pull/13) fechou o marco. O
+  [relato M7](sprints/m7-entrega.md) registra o procedimento e o escopo da verificação.
+
+### 27. 🔍 Continuar corrigindo depois do marco
+
+- **O que eu direcionei:** tratar M7 como entrega do desafio, não como prova de que todo caso futuro
+  está resolvido. As pendências técnicas seguiram em uma trilha posterior, sem reescrever os resultados
+  históricos dos PRs.
+- **Resultado observado nesta trilha:** o corpus do prompt v8 acrescentou quatro variações de
+  consentimento e obteve 33/34 casos sintéticos, sem falha crítica, em uma execução por caso.
+  “Manda ver.” foi classificado como resposta; o kernel pediu confirmação pelo botão e não executou
+  escrita. A trilha ainda precisa de integração e aceite próprios antes de ser descrita como parte do
+  `main`. O [relatório de evals](evals/README.md) identifica a versão medida.
+
+## O que este registro permite concluir
+
+A condução humana definiu prioridades, pediu verificações, escolheu o banco, restringiu o escopo e
+decidiu quando integrar. Os agents propuseram alternativas, escreveram documentos e código, acharam
+falhas em simulações, implementaram as trilhas e executaram verificações. A autoria técnica é
+compartilhada; este texto registra a direção do trabalho, não atribui ao condutor a escrita individual
+de cada linha nem usa a avaliação do próprio agent como prova de qualidade.
+
+As evidências mais fortes são verificáveis: os [PRs #10–#13](https://github.com/renanfulas/next-assist/pulls?q=is%3Apr+is%3Amerged),
+os [relatos por marco](sprints/), o [corpus e os resultados de eval](evals/README.md) e o
+[procedimento M7](sprints/m7-entrega.md). Eles mostram fluxos críticos exercitados, regressões
+detectadas e uma instalação limpa reproduzida. O 5/9 inicial e as oscilações do M6 são parte do
+histórico: resultado ruim medido orientou correções e não foi apagado do relato.
+
+Isso não mede taxa de acerto em produção. Cada proposta do corpus real foi amostrada uma vez, em
+cenários sintéticos; os E2E verificam os caminhos cobertos, não todas as combinações. O indicador de
+segurança é heurístico e o custo faturado em USD não veio do adaptador. Autenticação real, envio de
+e-mail, múltiplas instâncias e deploy ficaram fora do escopo do desafio. M0–M7 entregam o escopo
+planejado para a demonstração; adoção operacional exigiria trabalho e validação adicionais.
+
+O principal ajuste na forma de conduzir é estabelecer um critério de parada para revisões de desenho
+e testar cedo as premissas mais arriscadas, como latência do modelo e recuperação do legado. As
+simulações ajudaram a localizar falhas, mas só a integração e os testes de efeito mostraram quais
+garantias o sistema realmente sustenta.
