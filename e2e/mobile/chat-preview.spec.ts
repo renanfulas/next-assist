@@ -9,7 +9,9 @@ async function verificarSemOverflow(page: import("@playwright/test").Page, largu
   expect(larguras.corpo).toBeLessThanOrEqual(largura);
 }
 
-test("prévia do chat não transborda em 390/360 px e confirmação entra em verificação", async ({ page }) => {
+test("prévia do chat não transborda em 390/360 px e confirmação entra em verificação", async ({
+  page,
+}) => {
   const diagnostico = {
     pageErrors: [] as string[],
     consoleErrors: [] as string[],
@@ -21,10 +23,7 @@ test("prévia do chat não transborda em 390/360 px e confirmação entra em ver
     if (mensagem.type() === "error") diagnostico.consoleErrors.push(mensagem.text());
   });
   page.on("response", (resposta) => {
-    if (
-      resposta.url().includes("/_next/") &&
-      resposta.request().resourceType() === "script"
-    ) {
+    if (resposta.url().includes("/_next/") && resposta.request().resourceType() === "script") {
       diagnostico.nextScripts.push({ url: resposta.url(), status: resposta.status() });
     }
   });
@@ -45,26 +44,25 @@ test("prévia do chat não transborda em 390/360 px e confirmação entra em ver
   await expect(confirmar).toBeVisible();
   await verificarSemOverflow(page, 390);
 
-  const scriptsNoDocumento = await page.locator('script[src*="/_next/"]').evaluateAll((scripts) =>
-    scripts.map((script) => (script as HTMLScriptElement).src),
-  );
+  const scriptsNoDocumento = await page
+    .locator('script[src*="/_next/"]')
+    .evaluateAll((scripts) => scripts.map((script) => (script as HTMLScriptElement).src));
   const hidratou = await page
     .waitForFunction(
       () => {
         const editar = [...document.querySelectorAll("button")].find(
           (button) => button.textContent?.trim() === "Editar",
         );
-        return Boolean(editar && Object.keys(editar).some((chave) => chave.startsWith("__reactProps$")));
+        return Boolean(
+          editar && Object.keys(editar).some((chave) => chave.startsWith("__reactProps$")),
+        );
       },
       null,
       { timeout: 5_000 },
     )
     .then(() => true)
     .catch(() => false);
-  expect(
-    hidratou,
-    JSON.stringify({ ...diagnostico, scriptsNoDocumento }, null, 2),
-  ).toBe(true);
+  expect(hidratou, JSON.stringify({ ...diagnostico, scriptsNoDocumento }, null, 2)).toBe(true);
 
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(rascunho).toBeVisible();

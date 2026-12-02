@@ -59,7 +59,8 @@ describe("painéis do atendimento", () => {
     const botoesDraft = botoes(arvore);
     expect(botoesDraft).toHaveLength(3);
     expect(botoesDraft.map((button) => button.props.disabled)).toEqual([false, false, false]);
-    for (const button of botoesDraft) button.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+    for (const button of botoesDraft)
+      button.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
     expect(acoes).toEqual(["confirmar", "editar", "cancelar"]);
 
     const draftBusy = botoes(
@@ -104,7 +105,11 @@ describe("painéis do atendimento", () => {
       draft: { ...draft, numeroChamado: "INC-20311" },
       state: "enviado",
     });
-    const erro = DraftCard({ ...props, draft: { ...draft, erro: "Falha simulada" }, state: "erro" });
+    const erro = DraftCard({
+      ...props,
+      draft: { ...draft, erro: "Falha simulada" },
+      state: "erro",
+    });
 
     expect(elementos(aguardando).find((item) => item.type === "section")?.props).toMatchObject({
       "aria-label": "Rascunho de chamado",
@@ -114,9 +119,11 @@ describe("painéis do atendimento", () => {
     );
     expect(botoes(verificando)).toHaveLength(0);
     expect(elementos(enviado).find((item) => item.props.role === "status")).toBeDefined();
-    expect(elementos(enviado).map((item) => item.props.children).join(" ")).toContain(
-      "Chamado INC-20311 criado",
-    );
+    expect(
+      elementos(enviado)
+        .map((item) => item.props.children)
+        .join(" "),
+    ).toContain("Chamado INC-20311 criado");
     expect(elementos(erro).find((item) => item.props.role === "alert")).toBeDefined();
     const botoesErro = botoes(erro);
     expect(botoesErro).toHaveLength(1);
@@ -205,18 +212,22 @@ describe("painéis do atendimento", () => {
 
   it("envia textos distintos para complementar ou reabrir o chamado selecionado", () => {
     const acoes: string[] = [];
-    const props = { chamado: chamadoFixture(), disabled: false, onAction: (texto: string) => acoes.push(texto) };
+    const props = {
+      chamado: chamadoFixture(),
+      disabled: false,
+      onAction: (texto: string) => acoes.push(texto),
+    };
     const botoesDetalhe = botoes(TicketDetail(props));
     expect(botoesDetalhe).toHaveLength(2);
-    for (const button of botoesDetalhe) button.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
+    for (const button of botoesDetalhe)
+      button.props.onClick?.({} as React.MouseEvent<HTMLButtonElement>);
     expect(acoes).toEqual([
       "Quero adicionar informações ao chamado INC-20311: ",
       "Quero solicitar a reabertura do chamado INC-20311: ",
     ]);
-    expect(botoes(TicketDetail({ ...props, disabled: true })).map((button) => button.props.disabled)).toEqual([
-      true,
-      true,
-    ]);
+    expect(
+      botoes(TicketDetail({ ...props, disabled: true })).map((button) => button.props.disabled),
+    ).toEqual([true, true]);
   });
 
   it("formata datas no fuso do produto e preserva datas nulas ou inválidas", () => {

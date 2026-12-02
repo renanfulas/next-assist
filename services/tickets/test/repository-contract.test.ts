@@ -88,8 +88,7 @@ const request: CriarChamadoRequest = {
   afetados: chamadoRow.afetados,
 };
 
-const hash = (value: unknown) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 const chaves = {
   criacao: "123e4567-e89b-42d3-a456-426614174001",
@@ -317,9 +316,7 @@ describe("contrato de repositório sem PostgreSQL", () => {
         motivo,
       }),
     ).resolves.toEqual(savedResponse);
-    expect(replayHarness.events.some((event) => event.sql.includes("clock_timestamp"))).toBe(
-      false,
-    );
+    expect(replayHarness.events.some((event) => event.sql.includes("clock_timestamp"))).toBe(false);
     expect(replayHarness.events.some((event) => event.sql.startsWith("UPDATE chamados"))).toBe(
       false,
     );

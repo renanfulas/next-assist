@@ -681,7 +681,12 @@ describe("kernel de confirmação M1", () => {
       },
     };
 
-    const decisao = decidirMensagem(estado, entrada, { ...contexto, proposta: propostaComEvidencia }, confirmar);
+    const decisao = decidirMensagem(
+      estado,
+      entrada,
+      { ...contexto, proposta: propostaComEvidencia },
+      confirmar,
+    );
     expect(chamadas).toBe(1);
     expect(decisao).toMatchObject({
       estado: { versao: estado.versao + 3 },
