@@ -106,8 +106,8 @@ Os dois processos de aplicação usam um servidor PostgreSQL. Localmente, o Dock
 ## Fluxo de um turno
 
 1. Validar sessão, papel, limite e entrada. Em uma transação, deduplicar por conversa e `clienteId`, registrar a mensagem ou clique e reservar o turno. Responder 202 com o identificador. A repetição devolve o mesmo turno. Processar entradas em ordem por conversa. Durante a espera ou o atendimento humano, mensagens vão para o histórico e o console.
-2. Carregar estado versionado, relógio e contexto do dono. Incluir equipamentos, chamados, candidatos, oito artigos, últimas 12 mensagens, rascunho, pendência e nota do analista. Cada consulta emite progresso com a origem e o instante dos dados.
-3. Interpretar texto com uma chamada ao modelo e até uma nova tentativa após rejeição. Cliques estruturados seguem diretamente ao kernel. A proposta contém intenção, evidências, ação e conteúdo informativo sugerido. Cabe ao código redigir a mensagem sobre prazo, encaminhamento ou resultado de uma escrita.
+2. Carregar estado versionado, relógio e contexto do dono: até oito artigos, com a aplicabilidade marcada pelo código, equipamentos, chamados do dono e o rascunho. O modelo recebe esse contexto e só a mensagem atual, sem histórico da conversa, pendência ou nota do analista. Cada consulta emite progresso com a origem e o instante dos dados.
+3. Interpretar texto com uma única chamada ao modelo. Se ela falhar ou a saída for inválida, o turno responde "interpretação indisponível", sem nova tentativa. Cliques estruturados seguem diretamente ao kernel. A proposta contém intenção, evidências, ação e conteúdo informativo sugerido. Cabe ao código redigir a mensagem sobre prazo, encaminhamento ou resultado de uma escrita.
 4. Decidir e conferir a versão do atendimento. Na mesma transação local, gravar estado, eventos, Registro de Decisão e, se houver escrita, a operação pendente com chave própria e conteúdo imutável. Se um analista assumiu antes da gravação, registrar o descarte e suprimir a resposta e os efeitos daquele turno. Eventos de progresso têm cursor próprio e não invalidam a versão de negócio.
 5. Executar a operação no legado. Ele grava a alteração e o recibo idempotente na mesma transação. Ao receber o recibo, o orquestrador registra o resultado e publica uma única confirmação com o número real. Se o atendimento já mudou para humano, o resultado entra no histórico como evento de sistema e o agent continua pausado.
 
@@ -170,10 +170,11 @@ Sem Redis: com uma instância, ele só acrescenta um processo. Os gargalos reais
 
 | O quê | Técnica | Ganho |
 |---|---|---|
-| Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início) | menos latência e custo por turno |
+| Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início). **Ainda não implementado:** `interpretar.ts` não marca `cache_control` | menos latência e custo por turno, quando entrar |
 | Chamados do funcionário | `cache_chamados` no PostgreSQL por dono, TTL 30 s, invalidado em toda escrita nossa | compartilha a leitura entre módulos Next e evita ir ao legado a cada turno |
 | Legado fora do ar | serve o último valor conhecido em consultas, com data e aviso; confirmação que exige revalidação aguarda o legado | o chat continua respondendo consultas |
-| Artigos, equipamentos, prazos do calendário | carregados na subida, em memória | zero consultas |
+| Artigos e equipamentos | lidos do PostgreSQL a cada turno, até oito de cada | consultas curtas no banco local, sem cache |
+| Prazos e calendário | constantes em `POLITICA` (`regras.ts`) | zero consultas |
 | Respostas repetidas do modelo | não fazer cache | depende do contexto de cada pessoa; arriscado para privacidade |
 
 Redis ou coordenação equivalente entra quando houver mais de uma instância: lock por conversa,
@@ -193,7 +194,7 @@ nexo-assist/
 │     ├─ agent/               adaptador do modelo, instruções e validação da Proposta compartilhada
 │     ├─ turno/               orquestra um turno: etapa-contexto → etapa-interpretar → etapa-decidir
 │     │                       → etapa-gravar → etapa-efeito; processar.ts só chama as etapas na ordem
-│     ├─ infra/               Drizzle/PostgreSQL, cliente do legado, mutex, emitter
+│     ├─ infra/               PostgreSQL (`pg`), sessões, cache de chamados, cliente do legado
 │     └─ evals/
 ├─ services/tickets/          Hono + banco PostgreSQL próprio, idempotência, falhas, seed
 ├─ packages/shared/           schemas Zod e tipos de entradas, propostas, ações, estado, eventos, registro e API do legado

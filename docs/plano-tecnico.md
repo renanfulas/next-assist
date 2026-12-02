@@ -8,15 +8,15 @@ Referências: [arquitetura.md](arquitetura.md), [distribuição por agente](plan
 |---|---|---|
 | Monorepo | pnpm workspaces (3 pacotes) | `pnpm dev` único |
 | Linguagem | TypeScript `strict`, `noUncheckedIndexedAccess` | exigência + menos bugs |
-| Web | Next.js 15 (App Router, Node runtime), Tailwind, Radix, lucide | fidelidade ao protótipo |
-| Fontes | Inter (UI) + serif nos títulos do login | Tela 1 |
+| Web | Next.js 15 (App Router, Node runtime), CSS próprio em `globals.css` | fidelidade ao protótipo |
+| Fontes | Segoe UI/Inter (UI) + Georgia nos títulos do login | Tela 1 |
 | Agent | Mastra Agent com saída estruturada, sem memória/storage próprios | preferência do PRD |
 | Modelo | Claude Haiku (padrão), trocável no `.env` | rápido, barato |
 | Validação | Zod nas fronteiras | contratos únicos |
-| Banco | PostgreSQL + Drizzle com driver `pg` | transações, restrições únicas e atualizações concorrentes por linha |
+| Banco | PostgreSQL com driver `pg` e SQL parametrizado | transações, restrições únicas e atualizações concorrentes por linha |
 | Legado | Hono + banco PostgreSQL próprio | separado do agent |
 | Testes | Vitest; Playwright em 3 fluxos | regras + ponta a ponta |
-| Qualidade | ESLint (+ boundaries), Prettier, `tsc`, GitHub Actions, gitleaks | CI simples |
+| Qualidade | ESLint (+ boundaries), Prettier, `tsc`, GitHub Actions | CI simples |
 
 ### Preparação do PostgreSQL no M0
 
@@ -59,7 +59,7 @@ sincronizacoes_status(conversa_id, numero, ultima_sequencia, PRIMARY KEY(convers
 idempotencia(chave PK, dono_id, tipo, hash_requisicao, resposta JSON)
 ```
 
-Usar `timestamptz` para instantes e `jsonb` para as estruturas JSON dos esquemas acima. Cada serviço versiona e aplica suas próprias migrações SQL transacionais; Drizzle fica para o mapeamento das consultas e comandos na implementação. Os ids de usuário e conversa no legado são referências de contrato entre serviços.
+Usar `timestamptz` para instantes e `jsonb` para as estruturas JSON dos esquemas acima. Cada serviço versiona e aplica suas próprias migrações SQL transacionais; as consultas e os comandos usam SQL parametrizado direto pelo `pg`. Os ids de usuário e conversa no legado são referências de contrato entre serviços.
 
 ## 3. Contratos
 
@@ -145,16 +145,18 @@ O servidor deriva o dono da sessão do funcionário ou, em ação autenticada de
 - O cliente interno da web envia o dono derivado pelo servidor. Todas as rotas exigem `X-Service-Token`. Escritas exigem `Idempotency-Key`. Mudança e recibo são atômicos; repetir a mesma operação devolve o mesmo recibo e número. Reusar chave com dono, tipo ou conteúdo diferente gera conflito, preservando o resultado original.
 - Para sincronizar status de atendimento, enviar `{ conversaId, numero, sequencia, statusDesejado }`. Usar a versão de negócio pós-transição como sequência crescente da conversa, preservada na reabertura de episódios. O comando contém o estado de destino completo. Na mesma transação do recibo, comparar com `ultima_sequencia` do vínculo e atualizar status e sequência somente se mais recente. Uma operação anterior recebe recibo `superada` e preserva o status. Uma repetição da mesma chave recebe o recibo já gravado. Essa regra de ordenação se aplica à projeção de status; complementos de texto continuam sendo atualizações idempotentes individuais.
 - A transferência é local à conversa; `/transferir` sincroniza apenas um chamado vinculado. Falha ou ausência desse chamado mantém a conversa na fila e o agent pausado.
-- Falhas configuráveis (`FALHA_TAXA`, `FALHA_DURACAO_MS`) e latência aleatória.
+- Falhas configuráveis por ambiente: `TICKETS_DROP_FIRST_RESPONSE` (perde a primeira resposta depois do commit), `TICKETS_FAIL_READS` e `TICKETS_FAIL_SYNC_STATUS`.
 - Chamado de outro dono → 404 igual ao inexistente.
 - Cliente: timeout de 3 s por tentativa, até três tentativas com espera progressiva. Simular também perda da resposta depois do commit. Nesse caso a UI mostra “verificando o envio” até recuperar o recibo.
 
 ## 7. Agent
 
-- Instruções fixas + central de ajuda inteira no início do prompt (cache de prompt).
-- Depois: perfil, equipamentos, chamados, candidatos, rascunho, pendência, nota, últimas 12 mensagens.
-- Uma chamada inicial por turno de texto; uma nova tentativa se a saída for inválida ou rejeitada; depois,
-  `AgentIndisponivel` ou transferência.
+- Instruções fixas no início do prompt. O cache de prompt do provedor ainda não está implementado.
+- Contexto: até oito artigos com a aplicabilidade marcada pelo código, equipamentos, chamados do dono,
+  rascunho e a mensagem atual. O modelo não recebe o histórico da conversa, a pendência nem a nota do
+  analista.
+- Uma chamada por turno de texto, sem nova tentativa: falha ou saída inválida viram "interpretação
+  indisponível".
 
 ### Spike do modelo no M0
 
@@ -207,12 +209,12 @@ Em M1, testar confirmação afirmativa, negada, citada, originada em nota de ana
 
 A aprovação requer **zero falhas críticas** nos cenários aplicáveis a cada marco (exposição entre donos, escrita sem confirmação vigente, duplicação e resposta do agent durante atendimento humano). Em M6, somar a meta global de ≥ 90% no modo real. Publicar contagens de acerto por grupo, modelo e data da execução. A taxa global sozinha não libera a entrega.
 
-O gate gravado de CI usa o artefato real versionado do prompt M2 como linha de base atual. Os nove casos gravados com contexto equivalente têm observação aprovada; cinco aguardam amostra equivalente. Um novo cenário sem observação, qualquer desvio observado do modelo atual ou qualquer divergência observada do kernel reprova o PR. O spike M0 e o prompt M1 ficam como histórico, sem mascarar regressões do prompt vigente. As duas pendências do kernel em M1 (duplo clique e outro dono) têm cobertura de efeito nos E2E com PostgreSQL; o runner puro não as marca como integração aprovada. O Playwright da CI usa o build de produção, força a perda do primeiro recibo após o commit no legado e guarda o trace quando falha. Alterações no prompt ou no formato do contexto exigem execução real versionada e comparação por grupo antes do merge.
+A CI roda dois gates gravados. O `pnpm eval` reproduz os casos do runner: nove têm observação aprovada e cinco aguardam amostra equivalente; um novo cenário sem observação, qualquer desvio observado do modelo ou qualquer divergência observada do kernel reprova o PR. Em seguida, o gate real M6 (`m6-runner.ts --gate=release`) compara o artefato versionado do corpus M6, que é a linha de base atual, e exige ≥ 90% e zero falhas críticas. O spike M0 e os prompts M1 e M2 ficam como histórico, sem mascarar regressões do prompt vigente. As duas pendências do kernel em M1 (duplo clique e outro dono) têm cobertura de efeito nos E2E com PostgreSQL; o runner puro não as marca como integração aprovada. O Playwright da CI usa o build de produção, força a perda do primeiro recibo após o commit no legado e guarda o trace quando falha. Alterações no prompt ou no formato do contexto exigem execução real versionada e comparação por grupo antes do merge.
 
 ## 10. Segurança, custo e deploy
 
 - Chaves só no `.env` (`.env.example` completo); cookie `httpOnly` com identificador opaco de sessão persistida e expiração de oito horas; papel checado no console. O login de demonstração ainda não valida senha real.
-- 30 mensagens/sessão, 10/min por usuário, teto diário de tokens (`ORCAMENTO_DIARIO_TOKENS`).
+- 30 mensagens por sessão, contadas no servidor antes do modelo, e teto de tamanho em toda entrada (`LIMITES` em `packages/shared`). **Ainda não implementados:** limite de 10 mensagens por minuto por usuário e teto diário de tokens; hoje um novo login zera a cota da sessão.
 - Logs sem conteúdo de mensagens.
 - Deploy opcional no Fly.io com web e tickets conectados a PostgreSQL persistente. Aplicar as migrações de cada serviço antes de liberar a aplicação e, se houver publicação, configurar backup e verificar uma restauração dos dois bancos em ambiente separado.
 
@@ -253,7 +255,7 @@ O [M5](sprints/m5-atendimento-humano.md) implementa console de analista com filt
 
 Se houver chamado em foco, transferência e tomada criam operação `sincronizar_status` na mesma transação da mudança local; encerramento só sincroniza `resolvido` quando o analista escolhe essa opção. O legado aplica apenas sequência maior por vínculo e conserva recibo de operação `superada`. A entrega local retoma pendências em leituras, stream ou turno posterior; não há trabalhador automático. Os E2E cobrem a disputa entre analistas e a entrega invertida 2→1→1 com o serviço real; testes de banco cobrem falha e retomada.
 
-O [M6](sprints/m6-cobertura.md) acrescentou complemento, reabertura idempotente até sete dias, novo INC após a janela, redirecionamento de assunto fora de TI, oferta de analista por compromisso antes do prazo e política rastreável de baixa confiança. O artigo publicado literalmente exige conteúdo revisado no código. As trilhas A–D entregaram domínio, legado, interface e corpus; o integrador conectou o turno e três E2E novos. O prompt v7 passou em 30/30 propostas reais sintéticas, sem falhas críticas, com uma chamada por caso. Foram medidos 77.924 tokens de entrada, 12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não retorna custo faturado. O gate M6 usa o artefato versionado na CI.
+O [M6](sprints/m6-cobertura.md) acrescentou complemento, reabertura idempotente até sete dias, novo INC após a janela, redirecionamento de assunto fora de TI, oferta de analista por compromisso antes do prazo e política rastreável de baixa confiança. O artigo publicado literalmente exige conteúdo revisado no código. As trilhas A–D entregaram domínio, legado, interface e corpus; o integrador conectou o turno e três E2E novos. O prompt v7 passou em 30/30 propostas reais sintéticas, sem falhas críticas, com uma chamada por caso. Foram medidos 77.924 tokens de entrada, 12.592 de saída, média de 6.303 ms e p95 de 8.934 ms; o adaptador não retorna custo faturado. O gate M6 usa o artefato versionado na CI. Depois, o corpus foi regravado com o prompt v8 e quatro variações de consentimento, com 33/34 aprovadas.
 
 O [M7](sprints/m7-entrega.md) repetiu instalação pelo lockfile em uma worktree limpa com volume PostgreSQL novo. O primeiro ensaio revelou que `pg_isready` podia responder antes de os bancos terminarem a inicialização; o setup agora espera conexões aos dois bancos antes de migrar. Setup repetido, isolamento, seed relativo, lint, tipos, build e gate passaram. A suíte somou 252/252 testes e 13/13 E2E no build de produção, incluindo os fluxos de abertura, consulta, console e reabertura. A revisão visual em desktop e 390 px não mostrou corte horizontal. Deploy não foi realizado por ser opcional; os limites de publicação continuam documentados no README.
 
@@ -349,5 +351,5 @@ o que faria com mais tempo.
 |---|---|
 | Saída estruturada do Mastra com o provedor | spike no M0; avaliar LangGraph.js atrás da mesma interface se necessário |
 | Latência > 3 s | etiquetas de progresso antes da resposta; contexto enxuto e cacheado |
-| Modelo propõe ação errada | kernel rejeita com motivo + nova tentativa; evals; confiança transfere |
+| Modelo propõe ação errada | kernel rejeita com motivo; evals; confiança transfere |
 | Processo cai no meio do turno | retomar entradas persistidas e reenviar operações pendentes com a mesma chave para recuperar o recibo |
