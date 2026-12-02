@@ -10,6 +10,10 @@ try {
   if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
 }
 
+// IP simulado só para não cair no fallback "ip-desconhecido" de ipDoCliente: sem ele, o limite de
+// 10 logins/min soma com o de todo outro arquivo e2e rodando na mesma janela de 60s.
+test.use({ extraHTTPHeaders: { "x-forwarded-for": "198.51.100.14" } });
+
 const db = new pg.Client({ connectionString: process.env.WEB_DATABASE_URL });
 const suffix = randomUUID();
 const dono = `m3-${suffix}`;
