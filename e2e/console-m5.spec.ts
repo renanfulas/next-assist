@@ -9,6 +9,11 @@ try {
   if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
 }
 
+// IP simulado só para não cair no fallback "ip-desconhecido" de ipDoCliente: sem ele, o limite de
+// 10 logins/min soma com o de todo outro arquivo e2e rodando na mesma janela de 60s.
+const ipSimulado = { "x-forwarded-for": "198.51.100.12" };
+test.use({ extraHTTPHeaders: ipSimulado });
+
 const db = new pg.Client({ connectionString: process.env.WEB_DATABASE_URL });
 const sufixo = randomUUID();
 const funcionarioId = `m5-funcionario-${sufixo}`;
@@ -107,9 +112,9 @@ test.afterAll(async () => {
 test("sessões por papel coexistem e duas tentativas da mesma versão geram um 200 e um 409", async ({
   browser,
 }) => {
-  const a = await browser.newContext();
-  const b = await browser.newContext();
-  const somenteFuncionario = await browser.newContext();
+  const a = await browser.newContext({ extraHTTPHeaders: ipSimulado });
+  const b = await browser.newContext({ extraHTTPHeaders: ipSimulado });
+  const somenteFuncionario = await browser.newContext({ extraHTTPHeaders: ipSimulado });
   try {
     await entrar(a.request, emailFuncionario, "funcionario", funcionarioId);
     await entrar(a.request, emailA, "analista", analistaAId);

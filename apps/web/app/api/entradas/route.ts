@@ -4,6 +4,7 @@ import { lerSessao } from "../../../server/infra/sessoes";
 import { permitir } from "../../../server/infra/limitador";
 import { reservarTurno } from "../../../server/turno/fila";
 import { processarConversa } from "../../../server/turno/processar";
+import { registrarFalhaOperacional } from "../../../server/infra/log-operacional";
 import { idSessao } from "../auth";
 import { lerCorpoJson } from "../corpo";
 import { origemPermitida } from "../origem";
@@ -57,6 +58,11 @@ export async function POST(request: NextRequest) {
       { erro: { codigo: "LIMITE", mensagem: "Limite de mensagens da sessão alcançado." } },
       { status: 429 },
     );
-  void processarConversa(entrada.data.conversaId).catch(() => undefined);
+  void processarConversa(entrada.data.conversaId).catch((erro: unknown) =>
+    registrarFalhaOperacional(
+      { etapa: "processamento_background_entrada", conversaId: entrada.data.conversaId },
+      erro,
+    ),
+  );
   return NextResponse.json({ turnoId: reserva.turnoId }, { status: 202 });
 }

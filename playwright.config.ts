@@ -8,6 +8,9 @@ try {
 
 export default defineConfig({
   testDir: "./e2e",
+  // e2e/mobile tem viewport e touch próprios em playwright.mobile.config.ts; varrido aqui, roda
+  // sem emulação móvel e os controles pensados só para telas estreitas não aparecem.
+  testIgnore: "**/mobile/**",
   timeout: 45_000,
   expect: { timeout: 15_000 },
   workers: 1,

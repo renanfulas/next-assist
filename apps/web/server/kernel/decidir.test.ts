@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Entrada, EstadoConversa, Proposta } from "@nexo/shared";
 import { redigirResposta } from "../redacao/respostas";
 import { decidir, type ContextoKernel } from "./decidir";
+import { decidirMensagem } from "./decidir-mensagem";
+import type { Decisao } from "./decidir-tipos";
 
 const conversaId = "conversa-bruno";
 const clienteId = "123e4567-e89b-42d3-a456-426614174001";
@@ -28,6 +30,7 @@ const contexto: ContextoKernel = {
   agora: new Date("2026-11-30T13:00:00Z"),
   prioridade: "alta",
   candidatos: [],
+  calendario: { feriados: [] },
   operacaoId: "123e4567-e89b-42d3-a456-426614174000",
 };
 const clique: Entrada = {
@@ -486,6 +489,226 @@ describe("kernel de confirmação M1", () => {
         proposta: { ...proposta, acao: "fora_de_escopo" },
       }).regras,
     ).not.toContain("escopo.fora-ti");
+  });
+
+  it("mantém a precedência das guardas globais e do pipeline de mensagem", () => {
+    const conversaDeOutraPessoa = decidir(
+      { ...estado, estado: "aguardando_analista" },
+      { ...clique, conversaId: "conversa-alheia" },
+      contexto,
+    );
+    expect(conversaDeOutraPessoa).toMatchObject({
+      acao: "rejeitar",
+      resposta: { codigo: "conversa_nao_encontrada" },
+      regras: ["privacidade.dono"],
+    });
+
+    const pedidoDeRh: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Preciso do meu holerite.",
+    };
+    const baixaConfiancaForaDeTi = decidir({ ...estado, rascunho: null }, pedidoDeRh, {
+      ...contexto,
+      indicadorSeguranca: 0.1,
+    });
+    expect(baixaConfiancaForaDeTi).toMatchObject({
+      acao: "responder",
+      resposta: { codigo: "fora_de_ti" },
+      regras: ["escopo.fora-ti"],
+      operacao: null,
+      estado: { estado: "agent" },
+    });
+  });
+
+  it("aplica pausa e pendência antes de selecionar ou transferir", () => {
+    const chamado = {
+      numero: "INC-20311",
+      donoId: "bruno",
+      tipo: "INC" as const,
+      titulo: "Acesso SAP",
+      descricao: "Falha no acesso",
+      categoria: "Acesso" as const,
+      prioridade: "media" as const,
+      afetados: "pessoa" as const,
+      status: "aberto" as const,
+      abertoEm: "2026-11-20T13:00:00.000Z",
+      atualizadoEm: "2026-11-25T13:00:00.000Z",
+      resolvidoEm: null,
+      prazoRespostaEm: null,
+    };
+    const selecao: Entrada = {
+      tipo: "selecionar_chamado",
+      conversaId,
+      clienteId,
+      numeroChamado: chamado.numero,
+    };
+    expect(
+      decidir({ ...estado, estado: "aguardando_analista" }, selecao, {
+        ...contexto,
+        chamadoSelecionado: chamado,
+        consultaAtual: true,
+      }),
+    ).toMatchObject({ acao: "pausado", resposta: { codigo: "atendimento_humano" } });
+
+    const mensagem: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Preciso falar com uma pessoa do suporte.",
+    };
+    expect(
+      decidir(estado, mensagem, {
+        ...contexto,
+        proposta: { ...proposta, acao: "transferir" },
+        operacaoDoRascunho: { status: "pendente", revisao: 2 },
+      }),
+    ).toMatchObject({
+      acao: "rejeitar",
+      resposta: { codigo: "envio_em_verificacao" },
+      estado: { estado: "agent", versao: estado.versao },
+      operacao: null,
+    });
+  });
+
+  it("prioriza pedido humano explícito antes de redirecionar assunto fora de TI", () => {
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Quero falar com uma pessoa sobre meu holerite.",
+    };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
+      proposta: { ...proposta, acao: "transferir" },
+      indicadorSeguranca: 0.1,
+    });
+    expect(decisao).toMatchObject({
+      acao: "transferir",
+      resposta: { codigo: "transferido" },
+      regras: ["transferencia.pedido-explicito"],
+      estado: { estado: "aguardando_analista" },
+      operacao: null,
+    });
+  });
+
+  it("prioriza compromisso antes do prazo mesmo em um pedido de complemento", () => {
+    const chamado = {
+      numero: "INC-20421",
+      donoId: "bruno",
+      tipo: "INC" as const,
+      titulo: "Acesso SAP",
+      descricao: "Falha de acesso",
+      categoria: "Acesso" as const,
+      prioridade: "media" as const,
+      afetados: "pessoa" as const,
+      status: "aberto" as const,
+      abertoEm: "2026-11-20T13:00:00.000Z",
+      atualizadoEm: "2026-11-25T13:00:00.000Z",
+      resolvidoEm: null,
+      prazoRespostaEm: null,
+    };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto:
+        "Quero complementar este chamado: o erro voltou. Tenho reunião hoje às 15h e o prazo é amanhã.",
+    };
+    const decisao = decidir({ ...estado, rascunho: null }, entrada, {
+      ...contexto,
+      candidatos: [chamado],
+      chamadoSelecionado: chamado,
+      compromissoEm: new Date("2026-11-30T18:00:00Z"),
+      prazoPrevistoEm: new Date("2026-12-01T12:00:00Z"),
+    });
+    expect(decisao).toMatchObject({
+      acao: "responder",
+      resposta: { codigo: "compromisso_antes_do_prazo" },
+      estado: { estado: "agent", rascunho: null },
+      operacao: null,
+    });
+  });
+
+  it("preserva estado, entrada e contexto ao decidir uma mensagem", () => {
+    const estadoEntrada: EstadoConversa = { ...estado, rascunho: null };
+    const entrada: Entrada = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Como resolvo a VPN? Também quero abrir um chamado.",
+    };
+    const contextoEntrada: ContextoKernel = {
+      ...contexto,
+      proposta: { ...proposta, acao: "propor_rascunho" },
+      camposPropostos: { titulo: "VPN 809", categoria: "Rede e VPN" },
+      respostaArtigo: { artigoId: "vpn-809-win11", texto: "Reinicie a VPN." },
+    };
+    const antes = structuredClone({ estadoEntrada, entrada, contextoEntrada });
+    const decisao = decidir(estadoEntrada, entrada, contextoEntrada);
+    expect(decisao.resposta.codigo).toBe("artigo_com_pedido_abertura");
+    expect({ estadoEntrada, entrada, contextoEntrada }).toEqual(antes);
+  });
+
+  it("chama o callback de confirmação somente após consentimento vigente e preserva sua decisão", () => {
+    const entrada: Extract<Entrada, { tipo: "mensagem" }> = {
+      tipo: "mensagem",
+      conversaId,
+      clienteId,
+      texto: "Pode criar",
+      revisaoApresentada: { rascunhoId: "r-1", revisao: 2 },
+    };
+    const decisaoDoCallback: Decisao = {
+      estado: { ...estado, versao: estado.versao + 3 },
+      acao: "rascunho",
+      resposta: { codigo: "destino_alterado", destino: "atualizar_chamado" },
+      regras: [],
+      operacao: null,
+    };
+    let chamadas = 0;
+    const confirmar = (): Decisao => {
+      chamadas += 1;
+      return decisaoDoCallback;
+    };
+    const propostaComEvidencia: Proposta = {
+      ...proposta,
+      acao: "confirmar_rascunho",
+      consentimento: {
+        rascunhoId: "r-1",
+        revisao: 2,
+        evidencia: { mensagemId: clienteId, autor: "funcionario", trecho: "Pode criar" },
+      },
+    };
+
+    const decisao = decidirMensagem(
+      estado,
+      entrada,
+      { ...contexto, proposta: propostaComEvidencia },
+      confirmar,
+    );
+    expect(chamadas).toBe(1);
+    expect(decisao).toMatchObject({
+      estado: { versao: estado.versao + 3 },
+      acao: "rascunho",
+      resposta: { codigo: "destino_alterado", destino: "atualizar_chamado" },
+      regras: ["consentimento.texto"],
+      operacao: null,
+    });
+
+    chamadas = 0;
+    const negada = decidirMensagem(
+      estado,
+      { ...entrada, texto: "Pode criar?" },
+      { ...contexto, proposta: propostaComEvidencia },
+      confirmar,
+    );
+    expect(chamadas).toBe(0);
+    expect(negada).toMatchObject({
+      acao: "rejeitar",
+      resposta: { codigo: "confirmacao_textual_recusada" },
+      operacao: null,
+    });
   });
 
   it("transfere baixa confiança e oferece humano para compromisso antes do prazo", () => {

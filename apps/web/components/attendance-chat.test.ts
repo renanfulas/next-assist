@@ -78,6 +78,33 @@ it("mostra a consulta, o prazo decidido pelo servidor e a origem dos dados", () 
   expect(String(resultado.consulta)).not.toContain("Vencido");
 });
 
+it("preserva os limites acessíveis do rascunho e do painel de chamados", () => {
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", renderizar],
+    { cwd: pastaWeb, encoding: "utf8" },
+  );
+  const resultado: unknown = JSON.parse(stdout);
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("selecionado" in resultado) ||
+    !("comRascunho" in resultado)
+  )
+    return;
+  expect(String(resultado.comRascunho)).toContain('aria-label="Rascunho de chamado"');
+  expect(String(resultado.comRascunho)).toContain('class="draft-actions"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Seus chamados"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Escolha um chamado para consultar"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Detalhes do chamado INC-20311"');
+  expect(String(resultado.selecionado)).toContain('aria-pressed="true"');
+  expect(String(resultado.selecionado)).toContain("Solicitar reabertura");
+  expect(String(resultado.selecionado)).toContain("Adicionar informação");
+  expect(String(resultado.comRascunho)).toContain("Confirmar");
+  expect(String(resultado.comRascunho)).toContain("Editar");
+  expect(String(resultado.comRascunho)).toContain("Cancelar");
+});
+
 it("distingue complemento e reabertura em confirmação, espera e recibo", () => {
   const stdout = execFileSync(
     process.execPath,

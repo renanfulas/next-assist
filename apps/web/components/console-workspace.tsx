@@ -118,6 +118,15 @@ export function ConsoleWorkspace(props: Props) {
             .join("")
             .toUpperCase()}
         </div>
+        <button
+          type="button"
+          className="console-rail-logout"
+          onClick={onSair}
+          aria-label="Sair do console"
+          title="Sair"
+        >
+          Sair
+        </button>
       </aside>
 
       <aside className="console-list-pane" aria-label="Conversas">

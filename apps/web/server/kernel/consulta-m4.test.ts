@@ -31,6 +31,7 @@ const contexto: ContextoKernel = {
   agora: new Date("2026-11-30T13:00:00.000Z"),
   prioridade: null,
   candidatos: [chamado],
+  calendario: { feriados: [] },
   chamadoSelecionado: chamado,
   consultaAtual: true,
   operacaoId: "123e4567-e89b-42d3-a456-426614174000",
@@ -69,5 +70,22 @@ describe("consulta e transferência M4", () => {
     });
     expect(alheio.acao).toBe("rejeitar");
     expect(redigirResposta(alheio.resposta)).not.toContain(chamado.titulo);
+  });
+
+  it("não marca como vencido um prazo útil que atravessa um feriado configurado", () => {
+    const semPrazoExplicito = {
+      ...chamado,
+      abertoEm: "2026-11-27T18:00:00.000Z",
+      atualizadoEm: "2026-11-27T18:00:00.000Z",
+      prazoRespostaEm: null,
+    };
+    const decisao = decidir(estado, entrada, {
+      ...contexto,
+      agora: new Date("2026-11-30T13:00:00.000Z"),
+      chamadoSelecionado: semPrazoExplicito,
+      calendario: { feriados: ["2026-11-30"] },
+    });
+    expect(decisao.acao).toBe("responder");
+    expect(decisao.estado.estado).toBe("agent");
   });
 });

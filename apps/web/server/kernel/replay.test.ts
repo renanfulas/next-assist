@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RegistroDeDecisaoSchema, type CamposRascunho } from "@nexo/shared";
+import { RegistroDeDecisaoSchema, type CamposRascunho, type Chamado } from "@nexo/shared";
 import { VERSAO_REGRAS } from "../domain/regras";
 import { decidir } from "./decidir";
 import { reproduzirDecisao } from "./replay";
@@ -39,6 +39,7 @@ const decisao = decidir(estado, entrada, {
   agora: new Date(agora),
   prioridade: "alta",
   candidatos: [],
+  calendario: { feriados: [] },
   operacaoId,
   proposta,
   camposPropostos,
@@ -96,5 +97,68 @@ describe("replay puro do Registro de Decisão", () => {
   it("declara versão ou contexto antigo indisponível", () => {
     expect(reproduzirDecisao({ ...registro, versaoRegras: "antiga" }).status).toBe("indisponivel");
     expect(reproduzirDecisao({ ...registro, contextoUsado: {} }).status).toBe("indisponivel");
+  });
+
+  it("usa os feriados registrados ao reproduzir a seleção de chamado", () => {
+    const estadoConsulta = { ...estado, versao: 1 };
+    const chamado: Chamado = {
+      numero: "INC-20311",
+      donoId: "ana",
+      tipo: "INC",
+      titulo: "Acesso ao sistema",
+      descricao: "Acesso indisponível",
+      categoria: "Acesso",
+      prioridade: "alta",
+      afetados: "pessoa",
+      status: "aberto",
+      abertoEm: "2026-11-27T18:00:00.000Z",
+      atualizadoEm: "2026-11-27T18:00:00.000Z",
+      resolvidoEm: null,
+      prazoRespostaEm: null,
+    };
+    const entradaConsulta = {
+      tipo: "selecionar_chamado" as const,
+      conversaId: estadoConsulta.conversaId,
+      clienteId: "123e4567-e89b-42d3-a456-426614174003",
+      numeroChamado: chamado.numero,
+    };
+    const calendario = { feriados: ["2026-11-30"] };
+    const resultado = decidir(estadoConsulta, entradaConsulta, {
+      donoId: "ana",
+      agora: new Date("2026-11-30T13:00:00.000Z"),
+      prioridade: null,
+      candidatos: [],
+      calendario,
+      operacaoId,
+      chamadoSelecionado: chamado,
+      consultaAtual: true,
+    });
+    expect(resultado.acao).toBe("responder");
+    const registroConsulta = RegistroDeDecisaoSchema.parse({
+      ...registro,
+      estadoAnterior: estadoConsulta,
+      entradaEfetiva: entradaConsulta,
+      calendario: { fuso: "America/Sao_Paulo", ...calendario },
+      contextoUsado: {
+        ...registro.contextoUsado,
+        chamados: [],
+        chamadoSelecionado: chamado,
+        consultaOrigem: "atual",
+        propostaObservada: null,
+        kernel: {
+          operacaoId,
+          prioridade: null,
+          camposPropostos: null,
+          estadoResultante: { ...resultado.estado, versao: 2 },
+        },
+      },
+      desfecho: "decidido",
+      entendeu: null,
+      decidiu: { acao: resultado.acao, regras: resultado.regras },
+      correcoes: [],
+      seguranca: null,
+      contrafactuais: [],
+    });
+    expect(reproduzirDecisao(registroConsulta)).toMatchObject({ status: "igual" });
   });
 });

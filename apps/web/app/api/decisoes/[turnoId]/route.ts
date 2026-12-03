@@ -7,6 +7,7 @@ import {
   buscarRegistroDoAnalista,
   buscarRegistroDoDono,
 } from "../../../../server/turno/consultar-decisao";
+import { projetarRegistroParaInterface } from "../../../../server/turno/projecao-registro";
 
 export const runtime = "nodejs";
 
@@ -30,5 +31,8 @@ export async function GET(
       ? await buscarRegistroDoAnalista(turnoId.data)
       : await buscarRegistroDoDono(usuario.id, turnoId.data);
   if (!registro) return NextResponse.json({ erro: "NAO_ENCONTRADO" }, { status: 404 });
-  return NextResponse.json({ registro }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(
+    { registro: projetarRegistroParaInterface(registro) },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

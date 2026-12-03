@@ -40,7 +40,7 @@ export type TurnoDecidido = {
 
 /** Etapa 3: o código prepara o contexto do kernel e o kernel decide. Sem banco nem rede. */
 export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado): TurnoDecidido {
-  const { entrada, anterior, agora, consulta, operacaoDoRascunho } = contexto;
+  const { entrada, anterior, agora, consulta, operacaoDoRascunho, calendario } = contexto;
   const { interpretacao } = interpretado;
   // A falha do modelo prevalece sobre a da consulta, como na ordem em que acontecem.
   const falha: Falha | null =
@@ -94,8 +94,7 @@ export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado
     : null;
   const compromissoEm = mensagem ? extrairCompromisso(mensagem.texto, agora) : null;
   const prazoPrevistoEm = chamadoSelecionado
-    ? avaliarVencimento({ chamado: chamadoSelecionado, agora, calendario: { feriados: [] } })
-        .prazoAtualEm
+    ? avaliarVencimento({ chamado: chamadoSelecionado, agora, calendario }).prazoAtualEm
     : null;
 
   // Confirmação exige leitura atual do legado e uma interpretação disponível.
@@ -115,6 +114,7 @@ export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado
     compromissoEm,
     prazoPrevistoEm,
     consultaAtual: consulta.origem === "atual",
+    calendario,
   };
   let decisao: DecisaoTurno = podeDecidir
     ? decidir(anterior, entrada, {
@@ -168,7 +168,7 @@ export function decidirTurno(contexto: ContextoTurno, interpretado: Interpretado
     impacto,
     urgencia,
     inicio: agora,
-    calendario: { feriados: [] },
+    calendario,
   });
 
   return {

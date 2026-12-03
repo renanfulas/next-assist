@@ -6,7 +6,9 @@ import {
 } from "@nexo/shared";
 import { z } from "zod";
 import { getWebPool } from "../infra/db";
+import { lerCalendarioAtendimento } from "../infra/calendario-atendimento";
 import { consultarChamados, type ConsultaChamados } from "../infra/cache-chamados";
+import type { CalendarioUtil } from "../domain/calendario";
 import { prepararArtigos } from "./contexto-artigos";
 import { registrarProgresso } from "./eventos";
 
@@ -45,6 +47,7 @@ export type ContextoTurno = {
   anterior: EstadoConversa;
   focoAnterior: string | null;
   transferenciaAnterior: unknown;
+  calendario: CalendarioUtil;
   artigos: Artigos["artigos"];
   descartesDoCodigo: Artigos["descartes"];
   equipamentos: Array<z.infer<typeof EquipamentoRowSchema>>;
@@ -75,6 +78,7 @@ export async function montarContexto(
 ): Promise<ContextoTurno | null> {
   const pool = getWebPool();
   const inicio = performance.now();
+  const calendario = lerCalendarioAtendimento();
   const [turnoResult, conversaResult, artigosMedidos] = await Promise.all([
     pool.query("SELECT id,entrada,status FROM turnos WHERE id=$1 AND conversa_id=$2", [
       turnoId,
@@ -155,6 +159,7 @@ export async function montarContexto(
     anterior,
     focoAnterior: conversa.chamado_foco,
     transferenciaAnterior: conversa.transferencia,
+    calendario,
     artigos,
     descartesDoCodigo,
     equipamentos,

@@ -304,6 +304,15 @@ agora aplicada linha a linha.
   inteira ao modelo, ao banco e ao legado. Esses números são contrato de fronteira, não regra do
   Anexo A, por isso ficam fora de `POLITICA`; contam unidades UTF-16, como `maxLength` e `.max`, para
   que tela, rota e serviço meçam igual. Descartei cortar o texto em silêncio em vez de recusar.
+- 🧭 **Carrego feriados por `FERIADOS_ATENDIMENTO` no orquestrador e gravo o calendário no turno.**
+  A regra útil já aceitava feriados, mas os chamadores passavam uma lista vazia; isso podia antecipar
+  vencimento e previsão e também deixava o replay sem a configuração real. O kernel continua puro,
+  recebe o calendário como dado e o replay lê o calendário persistido. Escolhi configuração do
+  ambiente para manter datas regionais fora do domínio e do código executável.
+- 🧭 **Faço da web responsiva a estratégia mobile de ponta a ponta.** As sessões por papel, a linha
+  do tempo e os recibos já são partilhados com desktop; um app nativo ou escrita offline duplicaria
+  contratos e enfraqueceria confirmação e idempotência. Registrei jornadas móveis por funcionário e
+  analista, breakpoints e critérios de toque, teclado, reconexão e aceite no plano técnico.
 - 🧭 **Preparei o deploy para uma VPS própria com Docker Compose, não Fly.io** (a proposta original
   do plano técnico). Dockerfiles para web e tickets, um compose de produção que não publica Postgres
   nem tickets na internet — só a web, em loopback, atrás do reverse proxy que já serve o resto do
@@ -321,6 +330,21 @@ agora aplicada linha a linha.
   fixa de um minuto, sem Redis — mesma lógica de instância única já decidida para o projeto.
   Descartei exigir `Origin` sempre presente, que quebraria essas ferramentas sem fechar um ataque
   real: um formulário cross-site que finge JSON ainda envia `Origin`, só que errado.
+- 🧭 **Limito a interpretação do modelo a 20 segundos, registro falhas sem dados privados e giro a
+  varredura de status pendentes.** O signal aborta o provider e uma corrida com deadline garante que
+  o lock do turno seja liberado mesmo se ele não obedecer ao cancelamento. A recuperação global usa
+  uma coluna de última tentativa, lote atômico com `SKIP LOCKED` e intervalo de 30 segundos; mantém
+  sequência por conversa e a chave idempotente do legado. Não introduzi worker ou Redis: a retomada
+  global continua dependendo de tráfego no console e a retomada individual de nova leitura/entrada.
+
+## Manutenção modular (02/12)
+
+- 🧭 **Dividi os três módulos longos por responsabilidade e preservei suas fachadas e garantias.**
+  O chat delega painéis visuais, o serviço de chamados separa consultas e operações de escrita, e o
+  kernel mantém `decidir.ts` como entrada enquanto o pipeline de mensagem fica em módulo próprio.
+  Testes de caracterização vieram antes das extrações. A camada de chamados só será aceita após os
+  testes de rollback e idempotência executarem contra PostgreSQL real; a indisponibilidade local do
+  banco está registrada em [plano-refatoracao-modulos.md](plano-refatoracao-modulos.md).
 
 ## Decisões substituídas ou ainda não implementadas
 

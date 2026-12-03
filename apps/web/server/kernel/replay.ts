@@ -96,6 +96,7 @@ export function reproduzirDecisao(registro: RegistroDeDecisao): ResultadoReplay 
     operacaoDoRascunho: operacaoDoRascunho.data,
     chamadoSelecionado: chamadoSelecionado.data,
     consultaAtual: registro.contextoUsado.consultaOrigem === "atual",
+    calendario: { feriados: registro.calendario.feriados },
     ...(proposta.data ? { proposta: proposta.data } : {}),
     ...(contexto.data.camposPropostos ? { camposPropostos: contexto.data.camposPropostos } : {}),
     ...(contexto.data.respostaArtigo ? { respostaArtigo: contexto.data.respostaArtigo } : {}),
