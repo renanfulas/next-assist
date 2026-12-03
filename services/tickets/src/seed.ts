@@ -13,8 +13,15 @@ async function seedResolvidoCarla(
     [preferred, fallback],
   );
   const seeded = existing.rows.find((row) => row.dono_id === "carla" && row.titulo === titulo);
-  const numero = seeded?.numero ?? [preferred, fallback].find((candidate) => !existing.rows.some((row) => row.numero === candidate));
-  if (!numero) throw new Error(`Números reservados para o seed de Carla (${preferred}, ${fallback}) estão ocupados.`);
+  const numero =
+    seeded?.numero ??
+    [preferred, fallback].find(
+      (candidate) => !existing.rows.some((row) => row.numero === candidate),
+    );
+  if (!numero)
+    throw new Error(
+      `Números reservados para o seed de Carla (${preferred}, ${fallback}) estão ocupados.`,
+    );
   const result = await pool.query(
     `INSERT INTO chamados
       (numero,tipo,dono_id,titulo,descricao,categoria,prioridade,afetados,status,aberto_em,atualizado_em,resolvido_em,prazo_resposta_em)
@@ -29,7 +36,8 @@ async function seedResolvidoCarla(
      WHERE chamados.dono_id='carla' AND chamados.titulo=EXCLUDED.titulo AND chamados.status='resolvido'`,
     [numero, titulo, descricao, diasResolvido],
   );
-  if (result.rowCount !== 1 && !seeded) throw new Error(`Seed de Carla não pôde reservar ${numero}.`);
+  if (result.rowCount !== 1 && !seeded)
+    throw new Error(`Seed de Carla não pôde reservar ${numero}.`);
 }
 
 // O seed é reancorado a cada execução. Bruno começa sem incidente de VPN aberto.
@@ -41,11 +49,16 @@ export async function seedChamados(pool: Pool): Promise<void> {
   const preferred = existing.rows.find((ticket) => ticket.numero === "INC-20311");
   const fallback = existing.rows.find((ticket) => ticket.numero === "INC-30311");
   // Um banco usado antes do seed pode ter dado INC-20311 a Bruno. Nunca mudar o dono desse chamado.
-  const numeroAna = fallback?.dono_id === "ana" ? "INC-30311"
-    : !preferred || preferred.dono_id === "ana" ? "INC-20311"
-    : !fallback ? "INC-30311"
-    : null;
-  if (!numeroAna) throw new Error("Números reservados para o seed de Ana pertencem a outros donos.");
+  const numeroAna =
+    fallback?.dono_id === "ana"
+      ? "INC-30311"
+      : !preferred || preferred.dono_id === "ana"
+        ? "INC-20311"
+        : !fallback
+          ? "INC-30311"
+          : null;
+  if (!numeroAna)
+    throw new Error("Números reservados para o seed de Ana pertencem a outros donos.");
   await pool.query(
     `INSERT INTO chamados
       (numero, tipo, dono_id, titulo, descricao, categoria, prioridade, afetados, status, aberto_em, atualizado_em, resolvido_em, prazo_resposta_em)
@@ -91,8 +104,25 @@ export async function seedChamados(pool: Pool): Promise<void> {
      WHERE chamados.dono_id = EXCLUDED.dono_id`,
     [numeroAna],
   );
-  if (anaSeed.rowCount !== 3) throw new Error("Seed de Ana encontrou número pertencente a outro dono.");
-  await seedResolvidoCarla(pool, "INC-40301", "INC-50301", "Erro no SAP voltou após atualização", "Erro no SAP ao acessar relatório financeiro.", 4);
-  await seedResolvidoCarla(pool, "INC-40302", "INC-50302", "Erro antigo no SAP", "Erro no SAP resolvido há mais de sete dias.", 9);
-  await pool.query("SELECT setval('chamados_numero_seq', GREATEST((SELECT last_value FROM chamados_numero_seq), 20311), true)");
+  if (anaSeed.rowCount !== 3)
+    throw new Error("Seed de Ana encontrou número pertencente a outro dono.");
+  await seedResolvidoCarla(
+    pool,
+    "INC-40301",
+    "INC-50301",
+    "Erro no SAP voltou após atualização",
+    "Erro no SAP ao acessar relatório financeiro.",
+    4,
+  );
+  await seedResolvidoCarla(
+    pool,
+    "INC-40302",
+    "INC-50302",
+    "Erro antigo no SAP",
+    "Erro no SAP resolvido há mais de sete dias.",
+    9,
+  );
+  await pool.query(
+    "SELECT setval('chamados_numero_seq', GREATEST((SELECT last_value FROM chamados_numero_seq), 20311), true)",
+  );
 }

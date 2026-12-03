@@ -106,14 +106,14 @@ Os dois processos de aplicação usam um servidor PostgreSQL. Localmente, o Dock
 ## Fluxo de um turno
 
 1. Validar sessão, papel, limite e entrada. Em uma transação, deduplicar por conversa e `clienteId`, registrar a mensagem ou clique e reservar o turno. Responder 202 com o identificador. A repetição devolve o mesmo turno. Processar entradas em ordem por conversa. Durante a espera ou o atendimento humano, mensagens vão para o histórico e o console.
-2. Carregar estado versionado, relógio e contexto do dono. Incluir equipamentos, chamados, candidatos, oito artigos, últimas 12 mensagens, rascunho, pendência e nota do analista. Cada consulta emite progresso com a origem e o instante dos dados.
-3. Interpretar texto com uma chamada ao modelo e até uma nova tentativa após rejeição. Cliques estruturados seguem diretamente ao kernel. A proposta contém intenção, evidências, ação e conteúdo informativo sugerido. Cabe ao código redigir a mensagem sobre prazo, encaminhamento ou resultado de uma escrita.
+2. Carregar estado versionado, relógio e contexto do dono: até oito artigos, com a aplicabilidade marcada pelo código, equipamentos, chamados do dono e o rascunho. O modelo recebe esse contexto e só a mensagem atual, sem histórico da conversa, pendência ou nota do analista. Cada consulta emite progresso com a origem e o instante dos dados.
+3. Interpretar texto com uma única chamada ao modelo. Se ela falhar ou a saída for inválida, o turno responde "interpretação indisponível", sem nova tentativa. Cliques estruturados seguem diretamente ao kernel. A proposta contém intenção, evidências, ação e conteúdo informativo sugerido. Cabe ao código redigir a mensagem sobre prazo, encaminhamento ou resultado de uma escrita.
 4. Decidir e conferir a versão do atendimento. Na mesma transação local, gravar estado, eventos, Registro de Decisão e, se houver escrita, a operação pendente com chave própria e conteúdo imutável. Se um analista assumiu antes da gravação, registrar o descarte e suprimir a resposta e os efeitos daquele turno. Eventos de progresso têm cursor próprio e não invalidam a versão de negócio.
 5. Executar a operação no legado. Ele grava a alteração e o recibo idempotente na mesma transação. Ao receber o recibo, o orquestrador registra o resultado e publica uma única confirmação com o número real. Se o atendimento já mudou para humano, o resultado entra no histórico como evento de sistema e o agent continua pausado.
 
 ### Confirmação e recuperação
 
-O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para confirmar por texto, o kernel lê a mensagem atual completa, confere o autor pela sessão e verifica a revisão apresentada. Aceita afirmação inequívoca do próprio funcionário. Negação, fala citada ou nota anterior não são consentimento. Em caso de dúvida, reapresentar o botão Confirmar. “Pode criar, mas troca o título” é um pedido de edição: apresentar a nova revisão e aguardar confirmação. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
+O funcionário confirma o id e a revisão do rascunho que viu. Uma edição incrementa a revisão e exige nova confirmação. Para confirmar por texto, o modelo classifica a intenção de confirmar e cita o trecho literal da mensagem atual; o kernel confere o autor pela sessão, a mensagem e a revisão apresentada, e a triagem de `domain/consentimento.ts` barra negação, adiamento, condição, pedido de edição, pergunta, citação e mensagem longa. Assim "Manda ver" ou "Sim, pode" confirmam, e nenhuma frase afirmativa embutida numa negação ou citação autoriza. A confirmação por texto também relê os chamados no legado antes de decidir. Em caso de dúvida, reapresentar o botão Confirmar. “Pode criar, mas troca o título” é um pedido de edição: apresentar a nova revisão e aguardar confirmação. Uma confirmação antiga recebe o rascunho atual. Duas confirmações válidas da mesma revisão referenciam uma única operação, inclusive quando chegam com `clienteId` diferentes.
 
 Timeout ou queda após o envio deixa o resultado **em verificação**. No M1, a próxima leitura ou entrada da conversa retoma a operação com a mesma chave, dono, tipo e conteúdo; uma varredura automática na subida fica para a evolução operacional. Uma resposta definitiva de recusa registra o motivo. A conversa distingue a entrada aceita, a operação autorizada e o recibo do legado. Chat e console consultam esses eventos pelo mesmo identificador.
 
@@ -145,7 +145,7 @@ kernel, sem passar pelo modelo, quando não precisam de interpretação.
 
 ## Regras de atendimento
 
-- **Campos obrigatórios:** título, descrição, tipo, categoria, prioridade calculada e quem é afetado. Ao atingir três perguntas com lacunas, manter o rascunho pendente e oferecer ajuda humana. A confirmação só fica disponível com os obrigatórios preenchidos.
+- **Campos obrigatórios:** título, descrição, tipo, categoria, prioridade calculada e quem é afetado. Ao atingir três perguntas com lacunas (`POLITICA.orcamentoPerguntas`, contadas em `perguntasFeitas` no rascunho), manter o rascunho pendente e oferecer ajuda humana, sem transferir sozinho. A confirmação só fica disponível com os obrigatórios preenchidos.
 - **Duplicidade:** procurar candidatos do dono, inclusive resolvidos há até sete dias. O mesmo problema aberto gera rascunho de atualização. Em caso de dúvida, o funcionário seleciona o chamado ou indica que é outro problema. A justificativa do modelo sozinha não libera a criação. Revalidar os candidatos ao confirmar; se os dados mudarem, reapresentar o rascunho.
 - **Confiança:** autoavaliação do modelo com descontos (campo obrigatório faltando, mais de um
   candidato, rejeição no turno). Abaixo de 0,5 → transferência "sem segurança".
@@ -170,10 +170,11 @@ Sem Redis: com uma instância, ele só acrescenta um processo. Os gargalos reais
 
 | O quê | Técnica | Ganho |
 |---|---|---|
-| Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início) | menos latência e custo por turno |
+| Instruções + central de ajuda | cache de prompt do provedor (prefixo fixo no início). **Ainda não implementado:** `interpretar.ts` não marca `cache_control` | menos latência e custo por turno, quando entrar |
 | Chamados do funcionário | `cache_chamados` no PostgreSQL por dono, TTL 30 s, invalidado em toda escrita nossa | compartilha a leitura entre módulos Next e evita ir ao legado a cada turno |
 | Legado fora do ar | serve o último valor conhecido em consultas, com data e aviso; confirmação que exige revalidação aguarda o legado | o chat continua respondendo consultas |
-| Artigos, equipamentos, prazos do calendário | carregados na subida, em memória | zero consultas |
+| Artigos e equipamentos | lidos do PostgreSQL a cada turno, até oito de cada | consultas curtas no banco local, sem cache |
+| Prazos e calendário | constantes em `POLITICA` (`regras.ts`) | zero consultas |
 | Respostas repetidas do modelo | não fazer cache | depende do contexto de cada pessoa; arriscado para privacidade |
 
 Redis ou coordenação equivalente entra quando houver mais de uma instância: lock por conversa,
@@ -188,10 +189,12 @@ nexo-assist/
 │  ├─ components/
 │  └─ server/                 camadas com fronteira verificada por lint
 │     ├─ domain/              prioridade, prazo útil, duplicidade, confiança (puro)
-│     ├─ kernel/              decide a partir dos contratos compartilhados (puro)
+│     ├─ kernel/              decide a partir dos contratos compartilhados e devolve códigos de resposta (puro)
+│     ├─ redacao/             redige em português a resposta de cada código, depois da decisão (puro)
 │     ├─ agent/               adaptador do modelo, instruções e validação da Proposta compartilhada
-│     ├─ turno/               orquestra um turno: contexto → modelo → kernel → gravação → efeito
-│     ├─ infra/               Drizzle/PostgreSQL, cliente do legado, mutex, emitter
+│     ├─ turno/               orquestra um turno: etapa-contexto → etapa-interpretar → etapa-decidir
+│     │                       → etapa-gravar → etapa-efeito; processar.ts só chama as etapas na ordem
+│     ├─ infra/               PostgreSQL (`pg`), sessões, cache de chamados, cliente do legado
 │     └─ evals/
 ├─ services/tickets/          Hono + banco PostgreSQL próprio, idempotência, falhas, seed
 ├─ packages/shared/           schemas Zod e tipos de entradas, propostas, ações, estado, eventos, registro e API do legado

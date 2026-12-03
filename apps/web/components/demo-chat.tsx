@@ -10,9 +10,20 @@ export function DemoChat({ estadoInicial }: { estadoInicial: PreviewState }) {
 
   async function aceitarEntrada(entrada: ChatEntry) {
     if (entrada.tipo === "confirmar_rascunho" && snapshot.rascunho) {
-      setSnapshot((atual) => atual.rascunho ? { ...atual, rascunho: { ...atual.rascunho, estado: "verificando" } } : atual);
+      setSnapshot((atual) =>
+        atual.rascunho
+          ? { ...atual, rascunho: { ...atual.rascunho, estado: "verificando" } }
+          : atual,
+      );
     }
   }
 
-  return <AttendanceChat snapshot={snapshot} onEntry={aceitarEntrada} onRetryLoad={() => setSnapshot(fixtureDeChat(estadoInicial))} modoPrevia />;
+  return (
+    <AttendanceChat
+      snapshot={snapshot}
+      onEntry={aceitarEntrada}
+      onRetryLoad={() => setSnapshot(fixtureDeChat(estadoInicial))}
+      modoPrevia
+    />
+  );
 }

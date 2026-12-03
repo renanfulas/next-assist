@@ -12,9 +12,19 @@ test-results/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Dados locais
 data/
+
+# Backups e certificados gerados seguindo docs/deploy.md — nunca dados reais no repositório
+backup-*.sql
+*.sql.gz
+*.dump
+*.pem
+*.key
+*.crt
+*.pfx
 
 # Material do processo seletivo (fica só local)
 Desafio_Tecnico_Nexo_Assist_PRD_v5.pdf

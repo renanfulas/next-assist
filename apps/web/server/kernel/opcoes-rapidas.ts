@@ -1,7 +1,8 @@
-import type { EstadoConversa } from "@nexo/shared";
+import { AfetadosSchema as AfetadosContratoSchema, type EstadoConversa } from "@nexo/shared";
 import { z } from "zod";
 
-const AfetadosSchema = z.enum(["pessoa", "equipe", "empresa", "nao_sei"]);
+/** Os afetados do contrato mais "Não sei", que só existe como resposta rápida. */
+const AfetadosSchema = z.enum([...AfetadosContratoSchema.options, "nao_sei"]);
 export type OpcaoAfetados = z.infer<typeof AfetadosSchema>;
 
 const textos: Record<OpcaoAfetados, string> = {
@@ -11,11 +12,18 @@ const textos: Record<OpcaoAfetados, string> = {
   nao_sei: "Não sei",
 };
 
-export function opcoesDeAfetados(rascunho: NonNullable<EstadoConversa["rascunho"]>): Array<{ id: string; texto: string }> {
-  return AfetadosSchema.options.map((valor) => ({ id: `afetados:${rascunho.id}:${rascunho.revisao}:${valor}`, texto: textos[valor] }));
+export function opcoesDeAfetados(
+  rascunho: NonNullable<EstadoConversa["rascunho"]>,
+): Array<{ id: string; texto: string }> {
+  return AfetadosSchema.options.map((valor) => ({
+    id: `afetados:${rascunho.id}:${rascunho.revisao}:${valor}`,
+    texto: textos[valor],
+  }));
 }
 
-export function lerOpcaoDeAfetados(opcaoId: string): { rascunhoId: string; revisao: number; valor: OpcaoAfetados; texto: string } | null {
+export function lerOpcaoDeAfetados(
+  opcaoId: string,
+): { rascunhoId: string; revisao: number; valor: OpcaoAfetados; texto: string } | null {
   const partes = /^afetados:(.+):(\d+):(pessoa|equipe|empresa|nao_sei)$/u.exec(opcaoId);
   if (!partes) return null;
   const revisao = Number(partes[2]);

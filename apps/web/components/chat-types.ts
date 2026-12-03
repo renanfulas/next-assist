@@ -14,7 +14,12 @@ export type ChatMessage = {
   decisao?: DecisionView | undefined;
 };
 
-export type EvidenceView = { mensagemId: string; campo: string; trecho: string; verificada: boolean };
+export type EvidenceView = {
+  mensagemId: string;
+  campo: string;
+  trecho: string;
+  verificada: boolean;
+};
 
 export type DecisionView = {
   turnoId: string;
@@ -29,7 +34,10 @@ export type DecisionView = {
   operacoes: Array<{ tipo: string; id: string }>;
   recibos: Array<{ numeroChamado: string | null; resultado: string }>;
   versoes: { contrato: string; regras: string; prompt: string | null; modelo: string | null };
-  seguranca?: { valor: number; componentes: Array<{ rotulo: string; delta: number }> } | null | undefined;
+  seguranca?:
+    | { valor: number; componentes: Array<{ rotulo: string; delta: number }> }
+    | null
+    | undefined;
   contrafactuais?: Array<{ se: string; entao: string }> | undefined;
   evidencias?: EvidenceView[] | undefined;
 };
@@ -91,7 +99,10 @@ export type ChatSnapshot = {
   rascunho: DraftView | null;
   consulta?: TicketConsultationView | undefined;
   chamadoSelecionado?: TicketDetailView | null | undefined;
-  transferencia?: { nivel: "N1" | "N2"; previsaoEm: string | null; motivo: string } | null | undefined;
+  transferencia?:
+    | { nivel: "N1" | "N2"; previsaoEm: string | null; motivo: string }
+    | null
+    | undefined;
   contagem: { usadas: number; limite: number };
   assistenteOnline: boolean;
   progressoAtual?: string[] | undefined;
@@ -100,7 +111,11 @@ export type ChatSnapshot = {
   erro?: string | undefined;
 };
 
-export function entradaDeConfirmacao(conversaId: string, rascunho: DraftView, clienteId: string): ChatEntry {
+export function entradaDeConfirmacao(
+  conversaId: string,
+  rascunho: DraftView,
+  clienteId: string,
+): ChatEntry {
   return {
     tipo: "confirmar_rascunho",
     conversaId,

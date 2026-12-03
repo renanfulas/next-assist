@@ -11,7 +11,10 @@ describe("pedido explícito de abertura", () => {
     "Abra um chamado, por favor.",
     "A VPN caiu; quero um incidente.",
   ])("reconhece solicitação e aponta regra citável: %s", (texto) => {
-    expect(detectarPedidoAbertura(texto)).toEqual({ pedidoExplicito: true, regraId: "abertura.pedido-explicito" });
+    expect(detectarPedidoAbertura(texto)).toEqual({
+      pedidoExplicito: true,
+      regraId: "abertura.pedido-explicito",
+    });
     expect(descreverRegra("abertura.pedido-explicito").texto).toContain("rascunho");
   });
 

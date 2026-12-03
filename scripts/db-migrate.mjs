@@ -21,7 +21,9 @@ for (const target of targets) {
   const client = new pg.Client({ connectionString: connectionUrl.toString() });
   await client.connect();
   try {
-    await client.query("CREATE TABLE IF NOT EXISTS _migrations (nome text PRIMARY KEY, aplicada_em timestamptz NOT NULL DEFAULT now())");
+    await client.query(
+      "CREATE TABLE IF NOT EXISTS _migrations (nome text PRIMARY KEY, aplicada_em timestamptz NOT NULL DEFAULT now())",
+    );
     const files = (await readdir(target.directory)).filter((name) => name.endsWith(".sql")).sort();
     for (const file of files) {
       await client.query("BEGIN");

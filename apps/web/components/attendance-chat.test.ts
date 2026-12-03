@@ -27,13 +27,23 @@ process.stdout.write(JSON.stringify({
 const pastaWeb = fileURLToPath(new URL("../", import.meta.url));
 
 it("renderiza o cartão de confirmação recuperado mesmo sem mensagens", () => {
-  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", renderizar],
+    { cwd: pastaWeb, encoding: "utf8" },
+  );
   const resultado: unknown = JSON.parse(stdout);
   expect(resultado).toMatchObject({
     comRascunho: expect.stringContaining("Rascunho de chamado"),
     vazio: expect.stringContaining("Como posso ajudar?"),
   });
-  if (!resultado || typeof resultado !== "object" || !("comRascunho" in resultado) || !("vazio" in resultado)) return;
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("comRascunho" in resultado) ||
+    !("vazio" in resultado)
+  )
+    return;
   expect(String(resultado.comRascunho)).toContain("VPN não conecta no notebook");
   expect(String(resultado.comRascunho)).toContain("Confirmar");
   expect(String(resultado.comRascunho)).not.toContain("Como posso ajudar?");
@@ -41,7 +51,11 @@ it("renderiza o cartão de confirmação recuperado mesmo sem mensagens", () => 
 });
 
 it("mostra a consulta, o prazo decidido pelo servidor e a origem dos dados", () => {
-  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", renderizar],
+    { cwd: pastaWeb, encoding: "utf8" },
+  );
   const resultado: unknown = JSON.parse(stdout);
   expect(resultado).toMatchObject({
     consulta: expect.stringContaining("Escolha um chamado para consultar"),
@@ -51,15 +65,52 @@ it("mostra a consulta, o prazo decidido pelo servidor e a origem dos dados", () 
     semChamados: expect.stringContaining("Você não tem chamados"),
     carregandoChamados: expect.stringContaining("Carregando chamados"),
   });
-  if (!resultado || typeof resultado !== "object" || !("selecionado" in resultado) || !("consulta" in resultado)) return;
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("selecionado" in resultado) ||
+    !("consulta" in resultado)
+  )
+    return;
   expect(String(resultado.selecionado)).toContain("19 out, 14:20");
   expect(String(resultado.selecionado)).toContain("Vencido");
   expect(String(resultado.selecionado)).toContain("Nova previsão de atendimento");
   expect(String(resultado.consulta)).not.toContain("Vencido");
 });
 
+it("preserva os limites acessíveis do rascunho e do painel de chamados", () => {
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", renderizar],
+    { cwd: pastaWeb, encoding: "utf8" },
+  );
+  const resultado: unknown = JSON.parse(stdout);
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("selecionado" in resultado) ||
+    !("comRascunho" in resultado)
+  )
+    return;
+  expect(String(resultado.comRascunho)).toContain('aria-label="Rascunho de chamado"');
+  expect(String(resultado.comRascunho)).toContain('class="draft-actions"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Seus chamados"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Escolha um chamado para consultar"');
+  expect(String(resultado.selecionado)).toContain('aria-label="Detalhes do chamado INC-20311"');
+  expect(String(resultado.selecionado)).toContain('aria-pressed="true"');
+  expect(String(resultado.selecionado)).toContain("Solicitar reabertura");
+  expect(String(resultado.selecionado)).toContain("Adicionar informação");
+  expect(String(resultado.comRascunho)).toContain("Confirmar");
+  expect(String(resultado.comRascunho)).toContain("Editar");
+  expect(String(resultado.comRascunho)).toContain("Cancelar");
+});
+
 it("distingue complemento e reabertura em confirmação, espera e recibo", () => {
-  const stdout = execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" });
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", renderizar],
+    { cwd: pastaWeb, encoding: "utf8" },
+  );
   const resultado: unknown = JSON.parse(stdout);
   expect(resultado).toMatchObject({
     atualizacao: expect.stringContaining("As informações serão adicionadas ao chamado vinculado"),
@@ -69,7 +120,14 @@ it("distingue complemento e reabertura em confirmação, espera e recibo", () =>
     reaberturaRecibo: expect.stringContaining("Chamado INC-20311 reaberto"),
     selecionado: expect.stringContaining("Solicitar reabertura"),
   });
-  if (!resultado || typeof resultado !== "object" || !("atualizacaoRecibo" in resultado) || !("reaberturaRecibo" in resultado) || !("atualizacao" in resultado)) return;
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("atualizacaoRecibo" in resultado) ||
+    !("reaberturaRecibo" in resultado) ||
+    !("atualizacao" in resultado)
+  )
+    return;
   expect(String(resultado.atualizacaoRecibo)).not.toContain("Chamado INC-20311 criado");
   expect(String(resultado.reaberturaRecibo)).not.toContain("Chamado INC-20311 criado");
   expect(String(resultado.atualizacao)).toContain('aria-label="Rascunho de atualização"');

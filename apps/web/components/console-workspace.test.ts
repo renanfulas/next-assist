@@ -20,14 +20,25 @@ process.stdout.write(JSON.stringify({
 
 it("mostra ações somente quando Rafael pode atuar e apresenta conflito atualizado", () => {
   const pastaWeb = fileURLToPath(new URL("../", import.meta.url));
-  const resultado: unknown = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], { cwd: pastaWeb, encoding: "utf8" }));
+  const resultado: unknown = JSON.parse(
+    execFileSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", renderizar], {
+      cwd: pastaWeb,
+      encoding: "utf8",
+    }),
+  );
   expect(resultado).toMatchObject({
     fila: expect.stringContaining("Assumir atendimento"),
     conflito: expect.stringContaining("A conversa mudou."),
     minha: expect.stringContaining("Encerrar atendimento"),
     vazio: expect.stringContaining("Nenhuma conversa neste filtro."),
   });
-  if (!resultado || typeof resultado !== "object" || !("conflito" in resultado) || !("minha" in resultado)) return;
+  if (
+    !resultado ||
+    typeof resultado !== "object" ||
+    !("conflito" in resultado) ||
+    !("minha" in resultado)
+  )
+    return;
   expect(String(resultado.conflito)).not.toContain("Encerrar atendimento");
   expect(String(resultado.minha)).toContain("Mensagem para o funcionário");
 });

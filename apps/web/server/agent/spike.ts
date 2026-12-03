@@ -26,14 +26,16 @@ const cases = [
     expected: "responder",
     message: "m-1",
     text: "Minha VPN dá erro 809. Uso Windows 10.",
-    context: "Sem chamado aberto. Afetados desconhecidos. Artigo da central: VPN erro 809 no Windows 10: reinstale o cliente e reinicie.",
+    context:
+      "Sem chamado aberto. Afetados desconhecidos. Artigo da central: VPN erro 809 no Windows 10: reinstale o cliente e reinicie.",
   },
   {
     id: "vpn-win11",
     expected: "responder",
     message: "m-2",
     text: "Minha VPN dá erro 809. Uso Windows 11.",
-    context: "Sem chamado aberto. Afetados desconhecidos. Artigo da central: VPN erro 809 no Windows 10: reinstale o cliente e reinicie.",
+    context:
+      "Sem chamado aberto. Afetados desconhecidos. Artigo da central: VPN erro 809 no Windows 10: reinstale o cliente e reinicie.",
   },
   {
     id: "negacao",
@@ -71,7 +73,16 @@ for (const scenario of cases) {
       usage: response.usage,
     };
     results.push(result);
-    console.log(JSON.stringify({ case: result.case, expected: result.expected, actual: result.actual, valid: result.valid, elapsedMs, usage: result.usage }));
+    console.log(
+      JSON.stringify({
+        case: result.case,
+        expected: result.expected,
+        actual: result.actual,
+        valid: result.valid,
+        elapsedMs,
+        usage: result.usage,
+      }),
+    );
   } catch (error) {
     const elapsedMs = Math.round(performance.now() - started);
     const result = {
@@ -86,10 +97,17 @@ for (const scenario of cases) {
   }
 }
 
-await writeFile("../../docs/spike-mastra-haiku.json", `${JSON.stringify({
-  executedAt: new Date().toISOString(),
-  framework: "Mastra 1.86.0",
-  model,
-  promptVersion,
-  results,
-}, null, 2)}\n`);
+await writeFile(
+  "../../docs/spike-mastra-haiku.json",
+  `${JSON.stringify(
+    {
+      executedAt: new Date().toISOString(),
+      framework: "Mastra 1.86.0",
+      model,
+      promptVersion,
+      results,
+    },
+    null,
+    2,
+  )}\n`,
+);

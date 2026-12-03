@@ -19,7 +19,12 @@ export function detectarPedidoAbertura(texto: string): PedidoAbertura {
       padrao.lastIndex = 0;
       for (const correspondencia of fragmento.matchAll(padrao)) {
         if (negadoAntes(fragmento, correspondencia.index)) continue;
-        if (/\b(?:nao|nunca|jamais)\s+(?:\w+\s+){0,2}(?:abrir|abra|criar|crie|registrar|registre)\b/.test(correspondencia[0])) continue;
+        if (
+          /\b(?:nao|nunca|jamais)\s+(?:\w+\s+){0,2}(?:abrir|abra|criar|crie|registrar|registre)\b/.test(
+            correspondencia[0],
+          )
+        )
+          continue;
         return { pedidoExplicito: true, regraId: "abertura.pedido-explicito" };
       }
     }

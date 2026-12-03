@@ -19,9 +19,11 @@ depois da decisão do kernel. O orquestrador executa o efeito autorizado. Uma co
 ## Regras de código
 
 - TypeScript `strict` e `noUncheckedIndexedAccess`. Sem `any`; use `unknown` + Zod nas fronteiras.
-- `apps/web/server/domain` e `apps/web/server/kernel` são puros: não importam banco, rede, modelo,
+- `apps/web/server/domain`, `apps/web/server/kernel` e `apps/web/server/redacao` são puros: não importam banco, rede, modelo,
   Next nem Mastra. O lint (`eslint-plugin-boundaries`) bloqueia.
-- Regras do Anexo A só em `apps/web/server/domain/regras.ts`, cada uma com id e texto legível.
+- Regras do Anexo A só em `apps/web/server/domain/regras.ts`, cada uma com id e texto legível. Os
+  números de política (prazos, expediente, limiar, limite de mensagens, janela de reabertura) ficam
+  no objeto `POLITICA` do mesmo arquivo; ninguém repete esses números em outro lugar.
 - O dono de um chamado vem sempre da sessão. Nenhuma rota ou ferramenta aceita id de funcionário vindo
   do cliente ou do modelo.
 - Nada de chaves no código. Toda variável nova entra no `.env.example`.
@@ -31,8 +33,10 @@ depois da decisão do kernel. O orquestrador executa o efeito autorizado. Uma co
 
 ## Commits
 
-- Mensagens em português, no imperativo, um passo com sentido por commit
-  ("Calcula prazo em horas úteis", "Converte proposta duplicada em atualização").
+- Mensagens em português, com o verbo na 3ª pessoa do presente, como quem completa "este commit…",
+  e um passo com sentido por commit ("Calcula prazo em horas úteis", "Converte proposta duplicada
+  em atualização"). Não use "Implemente", "Crie" ou "Atualize"; os commits antigos nessa forma
+  ficam como estão, sem reescrever o histórico publicado.
 - Sem "wip", "fix" solto ou mudanças sem relação no mesmo commit.
 - Uma branch por trilha ou marco (`m1/esqueleto`, `trilha/dominio`); `main` sempre roda.
 - Atualize o README e `docs/decisoes.md` na mesma branch quando a mudança afetar o que eles dizem.
@@ -54,7 +58,8 @@ instruções do modelo só depois de a suíte de evals existir.
 
 ## Referências externas
 
-O console do time em `D:\Octobox\ask-host-genius` (rotas `/team`) e a ponte WhatsApp do
-`D:\Octobox\supportfaqagent` servem só de referência de padrões para o console do analista
-(cliente HTTP com Zod, tipos de erro, filtros, transições com conflito). Não copie arquivos: são de
-outro projeto e outra marca.
+O console do time do projeto `ask-host-genius` (rotas `/team`) e a ponte WhatsApp do projeto
+`supportfaqagent` servem só de referência de padrões para o console do analista (cliente HTTP com
+Zod, tipos de erro, filtros, transições com conflito). Ambos ficam fora deste repositório, em
+checkouts locais à parte; peça o caminho a quem estiver orientando a tarefa se precisar abri-los.
+Não copie arquivos: são de outro projeto e outra marca.

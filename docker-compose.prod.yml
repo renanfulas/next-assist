@@ -1,0 +1,84 @@
+# Compose de produção para a VPS. Ao contrário do docker-compose.yml (só o
+# Postgres, para rodar web e tickets direto no host em desenvolvimento), este
+# arquivo builda e roda os três serviços como containers.
+#
+# Diferenças deliberadas em relação ao dev:
+# - postgres e tickets não publicam porta nenhuma no host: só são alcançáveis
+#   pela rede interna do compose (nomes de serviço como hostname).
+# - web publica em 127.0.0.1, não em 0.0.0.0: o reverse proxy que já roda na
+#   VPS (para o resto do seu site) é que fica exposto à internet, e encaminha
+#   para 127.0.0.1:${WEB_PORT:-3000}. Veja docs/deploy.md.
+#
+# Uso:
+#   docker compose -f docker-compose.prod.yml --env-file .env.production build
+#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexo_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      WEB_DB_PASSWORD: ${WEB_DB_PASSWORD}
+      TICKETS_DB_PASSWORD: ${TICKETS_DB_PASSWORD}
+    volumes:
+      - nexo-postgres-prod:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexo_admin}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  tickets:
+    build:
+      context: .
+      dockerfile: services/tickets/Dockerfile
+    environment:
+      TICKETS_DATABASE_URL: postgresql://nexo_tickets:${TICKETS_DB_PASSWORD}@postgres:5432/nexo_chamados
+      TICKETS_SERVICE_TOKEN: ${TICKETS_SERVICE_TOKEN}
+      TICKETS_CACHE_TTL_MS: ${TICKETS_CACHE_TTL_MS:-30000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      WEB_DATABASE_URL: postgresql://nexo_web:${WEB_DB_PASSWORD}@postgres:5432/nexo_atendimento
+      TICKETS_BASE_URL: http://tickets:4000
+      TICKETS_SERVICE_TOKEN: ${TICKETS_SERVICE_TOKEN}
+      WEB_BASE_URL: ${WEB_BASE_URL}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-4-5-20251001}
+      FERIADOS_ATENDIMENTO: ${FERIADOS_ATENDIMENTO:-}
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      tickets:
+        condition: service_started
+    restart: unless-stopped
+
+  # Invocado à mão (migrate, seed) — não entra no `up`.
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/Dockerfile.tasks
+    environment:
+      WEB_DATABASE_URL: postgresql://nexo_web:${WEB_DB_PASSWORD}@postgres:5432/nexo_atendimento
+      TICKETS_DATABASE_URL: postgresql://nexo_tickets:${TICKETS_DB_PASSWORD}@postgres:5432/nexo_chamados
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["tools"]
+
+volumes:
+  nexo-postgres-prod:

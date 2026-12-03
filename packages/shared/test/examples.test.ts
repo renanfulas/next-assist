@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { EntradaSchema, EstadoConversaSchema, OperacaoSchema, PropostaSchema, ReciboSchema } from "../src/index.js";
-import { confirmacaoDupla, consentimentoPorTexto, disputaAnalistas, reciboPerdido, statusForaDeOrdem, transferenciaSemChamado } from "../src/examples.js";
+import {
+  CAMPOS_EDITAVEIS_RASCUNHO,
+  CamposEditaveisRascunhoSchema,
+  EntradaSchema,
+  EstadoConversaSchema,
+  OperacaoSchema,
+  PropostaSchema,
+  RascunhoSchema,
+  ReciboSchema,
+} from "../src/index.js";
+import {
+  confirmacaoDupla,
+  consentimentoPorTexto,
+  disputaAnalistas,
+  rascunhoTipado,
+  reciboPerdido,
+  statusForaDeOrdem,
+  transferenciaSemChamado,
+} from "../src/examples.js";
 
 describe("exemplos de contrato M0", () => {
   it("duas confirmações da mesma revisão apontam uma operação", () => {
-    confirmacaoDupla.entradas.forEach((entrada) => expect(EntradaSchema.safeParse(entrada).success).toBe(true));
+    confirmacaoDupla.entradas.forEach((entrada) =>
+      expect(EntradaSchema.safeParse(entrada).success).toBe(true),
+    );
     expect(OperacaoSchema.safeParse(confirmacaoDupla.operacao).success).toBe(true);
-    expect(confirmacaoDupla.entradas.map((entrada) => `${entrada.rascunhoId}:${entrada.revisao}`)).toEqual(["rascunho-vpn:2", "rascunho-vpn:2"]);
+    expect(
+      confirmacaoDupla.entradas.map((entrada) => `${entrada.rascunhoId}:${entrada.revisao}`),
+    ).toEqual(["rascunho-vpn:2", "rascunho-vpn:2"]);
     expect(confirmacaoDupla.operacao.revisao).toBe(2);
   });
 
@@ -33,7 +54,13 @@ describe("exemplos de contrato M0", () => {
   it("consentimento afirmativo aponta mensagem e revisão; demais sentidos não autorizam", () => {
     expect(PropostaSchema.safeParse(consentimentoPorTexto.afirmativo).success).toBe(true);
     expect(consentimentoPorTexto.afirmativo.consentimento.evidencia.autor).toBe("funcionario");
-    expect([consentimentoPorTexto.negado, consentimentoPorTexto.citado, consentimentoPorTexto.notaAnalista].every((caso) => caso.acaoEsperada === "responder")).toBe(true);
+    expect(
+      [
+        consentimentoPorTexto.negado,
+        consentimentoPorTexto.citado,
+        consentimentoPorTexto.notaAnalista,
+      ].every((caso) => caso.acaoEsperada === "responder"),
+    ).toBe(true);
     expect(consentimentoPorTexto.edicao.novaRevisao).toBe(3);
   });
 
@@ -41,7 +68,33 @@ describe("exemplos de contrato M0", () => {
     expect(OperacaoSchema.safeParse(statusForaDeOrdem.segunda).success).toBe(true);
     expect(OperacaoSchema.safeParse(statusForaDeOrdem.primeira).success).toBe(true);
     expect(ReciboSchema.safeParse(statusForaDeOrdem.reciboSuperado).success).toBe(true);
-    expect(statusForaDeOrdem.segunda.sequencia).toBeGreaterThan(statusForaDeOrdem.primeira.sequencia);
+    expect(statusForaDeOrdem.segunda.sequencia).toBeGreaterThan(
+      statusForaDeOrdem.primeira.sequencia,
+    );
     expect(statusForaDeOrdem.reciboSuperado.resultado).toBe("superada");
+  });
+
+  it("tipa o rascunho e limita a edição aos campos editáveis", () => {
+    expect(RascunhoSchema.safeParse(rascunhoTipado.rascunho).success).toBe(true);
+    expect(EntradaSchema.safeParse(rascunhoTipado.edicao).success).toBe(true);
+    expect(CAMPOS_EDITAVEIS_RASCUNHO).toEqual([
+      "titulo",
+      "descricao",
+      "tipo",
+      "categoria",
+      "afetados",
+    ]);
+    expect(
+      CamposEditaveisRascunhoSchema.parse({
+        ...rascunhoTipado.edicaoComCampoCalculado,
+        perguntasFeitas: 0,
+      }),
+    ).toEqual({ titulo: "VPN parada" });
+    expect(CamposEditaveisRascunhoSchema.parse(rascunhoTipado.edicaoComCampoCalculado)).toEqual({
+      titulo: "VPN parada",
+    });
+    expect(CamposEditaveisRascunhoSchema.safeParse(rascunhoTipado.categoriaInvalida).success).toBe(
+      false,
+    );
   });
 });
